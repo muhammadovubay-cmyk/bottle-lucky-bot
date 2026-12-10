@@ -1,0 +1,920 @@
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import random
+import re
+import secrets
+import time
+import zlib
+from urllib.parse import parse_qsl
+
+import logging
+
+import aiohttp
+from aiohttp import web, WSMsgType
+from aiogram import Bot, Dispatcher
+from aiogram.filters import Command, CommandStart
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    MenuButtonWebApp,
+    WebAppInfo,
+)
+
+import db
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("bottle")
+
+def need(name: str) -> str:
+    v = os.getenv(name, "").strip().strip('"').strip("'").strip()
+    if not v:
+        raise SystemExit(f"{name} berilmagan: Railway > Variables ichiga {name} ni yozing")
+    return v
+
+
+BOT_TOKEN = need("BOT_TOKEN")
+WEBAPP_URL = need("WEBAPP_URL")  # https://... manzil
+PORT = int(os.getenv("PORT", "8080"))
+DEV = os.getenv("DEV") == "1"  # brauzerda sinash uchun
+MAX_SEATS = 6  # bitta stolda eng ko'pi bilan 6 o'yinchi
+SPIN_SECONDS = 5
+PHOTO_PREFIX = "https://t.me/i/userpic/"
+YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+MEDIA_KINDS = {"yt", "yt_stop", "radio_add", "radio_play", "radio_stop", "media_end"}
+MAX_QUEUE = 30
+BOT_USERNAME = ""  # taklif havolasi uchun (main() da o'rnatiladi)
+BOT = None  # Telegram bot obyekti (admin e'lonlari uchun), main() da o'rnatiladi
+YT_API_KEY = os.getenv("YT_API_KEY", "")   # YouTube Data API v3 kaliti (qidiruv va mashhurlar ro'yxati uchun)
+YT_REGION = os.getenv("YT_REGION", "UZ")   # "mashhur" ro'yxati qaysi davlat bo'yicha
+
+
+# ---------- Telegram initData tekshiruvi ----------
+def check_init_data(init_data: str):
+    if DEV and init_data.startswith("dev:"):
+        name = init_data[4:][:20] or "Mehmon"
+        return {"id": zlib.crc32(name.encode()), "first_name": name}
+    data = dict(parse_qsl(init_data, keep_blank_values=True))
+    received = data.pop("hash", None)
+    if not received:
+        return None
+    check = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
+    secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calc, received):
+        return None
+    if time.time() - int(data.get("auth_date", 0)) > 86400:
+        return None
+    return json.loads(data["user"])
+
+
+# ---------- Xonalar ----------
+class Room:
+    def __init__(self):
+        self.players = {}  # uid -> {"name","photo","hearts","xp","ws"}
+        self.order = []  # o'tirish tartibi
+        self.turn = None
+        self.spinning = False
+        self.num = None       # stol raqami (ochiq stol: 1, 2, 3...; yopiq stol: 4 xonali kod)
+        self.private = False
+        self.rid = secrets.token_hex(3)  # xona belgisi (mijoz xonalarni adashtirmasligi uchun)
+        # stoldagi umumiy media: video yoki radio (navbat), hamma bir vaqtda eshitadi
+        self.media = {"mode": None, "id": None, "by": None, "byname": "", "seq": 0, "ts": 0.0, "queue": [], "now": -1}
+
+    def media_bump(self):
+        self.media["seq"] += 1
+        self.media["ts"] = time.time()
+
+    def media_snapshot(self):
+        mm = self.media
+        cur = None
+        if mm["mode"] == "video":
+            cur = mm["id"]
+        elif mm["mode"] == "radio" and 0 <= mm["now"] < len(mm["queue"]):
+            cur = mm["queue"][mm["now"]]["id"]
+        return {
+            "t": "media", "rid": self.rid, "mode": mm["mode"], "id": cur, "by": mm["by"], "byname": mm["byname"],
+            "seq": mm["seq"], "start": round(max(0.0, time.time() - mm["ts"]), 1) if mm["mode"] else 0,
+            "queue": mm["queue"], "now": mm["now"],
+        }
+
+    def state(self):
+        return {
+            "t": "state",
+            "players": [
+                {
+                    "id": u,
+                    "name": self.players[u]["name"],
+                    "photo": self.players[u]["photo"],
+                    "hearts": self.players[u]["hearts"],
+                    "xp": self.players[u]["xp"],
+                    "level": db.level_of(self.players[u]["xp"]),
+                    "frame": self.players[u].get("frame", ""),
+                }
+                for u in self.order if u in self.players
+            ],
+            "turn": self.turn,
+            "table": {"num": self.num, "private": self.private, "max": MAX_SEATS},
+        }
+
+    async def broadcast(self, msg):
+        text = json.dumps(msg)
+        for p in list(self.players.values()):
+            try:
+                await p["ws"].send_str(text)
+            except Exception:
+                pass
+
+    def next_turn(self, after=None):
+        if not self.order:
+            self.turn = None
+            return
+        if after in self.order:
+            i = self.order.index(after)
+            self.turn = self.order[(i + 1) % len(self.order)]
+        else:
+            self.turn = self.order[0]
+
+
+rooms: list[Room] = []
+
+
+def new_room(private: bool = False) -> Room:
+    """Yangi stol faqat kerak bo'lganda ochiladi (oldindan tayyor stollar yo'q)."""
+    r = Room()
+    r.private = private
+    used = {x.num for x in rooms}
+    if private:
+        while True:
+            r.num = random.randint(1000, 9999)
+            if r.num not in used:
+                break
+    else:
+        r.num = 1
+        while r.num in used:
+            r.num += 1
+    rooms.append(r)
+    return r
+
+
+def find_room() -> Room:
+    """Kirgan o'yinchini birinchi bo'sh ochiq stolga o'tkazadi; hammasi to'lsa yangi stol ochadi."""
+    for r in sorted((x for x in rooms if not x.private), key=lambda x: x.num):
+        if len(r.order) < MAX_SEATS:
+            return r
+    return new_room()
+
+
+async def leave_room(room: Room, uid: int, ws):
+    """O'yinchini stoldan chiqaradi (ulanish uzilganda yoki boshqa stolga o'tganda)."""
+    if uid in room.players and room.players[uid]["ws"] is ws:
+        del room.players[uid]
+        room.order.remove(uid)
+        if room.turn == uid:
+            room.next_turn(None)
+        if not room.order:
+            if room in rooms:
+                rooms.remove(room)
+        else:
+            await room.broadcast(room.state())
+
+
+def online_count() -> int:
+    return sum(len(r.order) for r in rooms)
+
+
+def frames_payload(uid: int) -> dict:
+    return {"t": "frames", "prices": db.FRAMES, "owned": db.owned_frames(uid), "sel": db.get_frame(uid)}
+
+
+def sit(room: Room, uid: int, entry: dict):
+    room.players[uid] = entry
+    if uid not in room.order:
+        room.order.append(uid)
+    if room.turn is None:
+        room.turn = uid
+
+
+async def handle_media(room: Room, uid: int, kind: str, data: dict):
+    mm = room.media
+    name = room.players[uid]["name"]
+    vid = str(data.get("id", ""))
+    changed = True
+    if kind == "yt":
+        if not YT_ID.match(vid):
+            return
+        mm.update(mode="video", id=vid, by=uid, byname=name)
+        room.media_bump()
+    elif kind == "yt_stop":
+        if mm["mode"] == "video" and (mm["by"] == uid or mm["by"] not in room.players):
+            mm["mode"] = None
+            room.media_bump()
+        else:
+            return
+    elif kind == "radio_add":
+        if not YT_ID.match(vid) or len(mm["queue"]) >= MAX_QUEUE:
+            return
+        mm["queue"].append({"id": vid, "by": name})
+        if mm["mode"] is None:  # hech narsa ijro etilmayotgan bo'lsa radio o'zi boshlanadi
+            mm.update(mode="radio", now=len(mm["queue"]) - 1, by=uid, byname=name)
+            room.media_bump()
+    elif kind == "radio_play":
+        try:
+            i = int(data.get("i", -1))
+        except (TypeError, ValueError):
+            return
+        if not 0 <= i < len(mm["queue"]):
+            return
+        mm.update(mode="radio", now=i, by=uid, byname=name)
+        room.media_bump()
+    elif kind == "radio_stop":
+        if mm["mode"] != "radio":
+            return
+        mm["mode"] = None
+        room.media_bump()
+    elif kind == "media_end":
+        # hamma mijozlar "tugadi" deb yuboradi, faqat birinchisi hisobga olinadi (seq mos kelsa)
+        if data.get("seq") != mm["seq"] or mm["mode"] is None:
+            return
+        if mm["mode"] == "radio" and mm["queue"]:
+            mm["now"] = (mm["now"] + 1) % len(mm["queue"])
+        else:
+            mm["mode"] = None
+        room.media_bump()
+    else:
+        changed = False
+    if changed:
+        await room.broadcast(room.media_snapshot())
+
+
+async def finish_spin(room: Room, spinner: int, target: int):
+    await asyncio.sleep(SPIN_SECONDS)
+    room.spinning = False
+    before = {u: db.level_of(db.load_user(u)["xp"]) for u in (spinner, target)}
+    # mukofotlar: aylantirgan +1 XP, tanlangan +1 ❤️ va +2 XP (bazaga saqlanadi)
+    db.add_stats(spinner, xp=1, spins=1)
+    db.add_stats(target, hearts=1, xp=2, picked=1)
+    up = []
+    for u in (spinner, target):
+        st = db.load_user(u)
+        lv = db.level_of(st["xp"])
+        if lv > before[u]:
+            up.append({"id": u, "level": lv})
+        if u in room.players:
+            room.players[u]["hearts"] = st["hearts"]
+            room.players[u]["xp"] = st["xp"]
+    await room.broadcast({"t": "result", "from": spinner, "target": target, "up": up})
+    room.pair = {"a": spinner, "b": target, "until": time.time() + 12, "sent": {}}
+    # shisha kimga tushsa, keyingi aylantirish navbati o'shaniki (u ketib qolgan bo'lsa, ro'yxatdagi keyingisiga)
+    if target in room.players:
+        room.turn = target
+    else:
+        room.next_turn(spinner)
+    await room.broadcast(room.state())
+
+
+async def sync_hearts_later(room: Room, uid: int):
+    await asyncio.sleep(4.8)
+    if uid in room.players:
+        st = db.load_user(uid)
+        room.players[uid]["hearts"] = st["hearts"]
+        await room.broadcast(room.state())
+
+
+# ====================== ADMIN PANEL (faqat ega va adminlar, Telegram ID bo'yicha) ======================
+REACTIONS = {"kiss", "cocktail", "tomato"}
+GIFTS = {"rose": ("🌹", 5), "choco": ("🍫", 10), "bear": ("🧸", 20), "gem": ("💎", 50)}
+REPORT_REASONS = {"spam", "haqorat", "soxta", "boshqa"}
+OWNER_ONLY = {"admin_add", "admin_del", "settings_set", "tgbroadcast", "give_all", "delete_user"}
+MOD_ACTIONS = {"ban", "unban", "mute", "kick", "delete_user"}
+
+
+def find_online(uid: int):
+    for r in rooms:
+        if uid in r.players:
+            return r, r.players[uid]
+    return None, None
+
+
+async def kick_online(uid: int, msg: str):
+    r, e = find_online(uid)
+    if e:
+        try:
+            await e["ws"].send_str(json.dumps({"t": "kicked", "msg": msg}))
+            await e["ws"].close()
+        except Exception:
+            pass
+
+
+async def refresh_online(uid: int):
+    """Bazadagi yangi yurak/XP ni jonli o'yinchiga ham ko'rsatadi."""
+    r, e = find_online(uid)
+    if e:
+        st = db.load_user(uid)
+        e["hearts"], e["xp"] = st["hearts"], st["xp"]
+        await r.broadcast(r.state())
+
+
+async def run_tg_broadcast(ws, rid, text: str):
+    sent = failed = 0
+    for tid in db.all_user_ids():
+        try:
+            await BOT.send_message(tid, text)
+            sent += 1
+        except Exception:
+            failed += 1
+        await asyncio.sleep(0.05)  # Telegram limiti (~30 xabar/soniya) dan oshmaslik uchun
+    try:
+        await ws.send_str(json.dumps({"t": "adm", "rid": rid, "a": "tgbroadcast", "done": True, "sent": sent, "failed": failed}))
+    except Exception:
+        pass
+
+
+async def handle_admin(ws, uid: int, data: dict):
+    role = db.role_of(uid)
+    if not role:
+        return  # oddiy o'yinchi: hech qanday javob berilmaydi
+    a = str(data.get("a", ""))
+    rid = data.get("rid")
+
+    async def out(**kw):
+        await ws.send_str(json.dumps({"t": "adm", "rid": rid, "a": a, **kw}))
+
+    if a in OWNER_ONLY and role != "owner":
+        return await out(err="Bu amal faqat ega uchun")
+    try:
+        tid = int(data.get("id")) if data.get("id") not in (None, "") else None
+    except (TypeError, ValueError):
+        return await out(err="ID noto'g'ri")
+    if tid is not None and a in MOD_ACTIONS:
+        trole = db.role_of(tid)
+        if trole == "owner":
+            return await out(err="Egaga bu amalni qilib bo'lmaydi")
+        if trole == "admin" and role != "owner":
+            return await out(err="Adminga faqat ega bu amalni qila oladi")
+
+    async def detail():
+        d = db.user_detail(tid)
+        if d:
+            r, _ = find_online(tid)
+            d["online"] = r is not None
+            d["table"] = r.num if r else None
+            d["role"] = db.role_of(tid)
+        return d
+
+    def need_user():
+        return tid is not None and db.user_exists(tid)
+
+    if a == "stats":
+        s = db.stats()
+        s["online"] = sum(len(r.order) for r in rooms)
+        s["tables"] = len(rooms)
+        return await out(stats=s)
+    if a == "users":
+        users = db.find_users(str(data.get("q", "")))
+        for u in users:
+            u["role"] = db.role_of(u["id"])
+            u["online"] = find_online(u["id"])[0] is not None
+        return await out(users=users)
+    if a == "user":
+        d = await detail()
+        return await out(user=d) if d else await out(err="Foydalanuvchi topilmadi")
+    if a in ("hearts", "sethearts", "setxp", "resetwheel", "ban", "unban", "mute", "kick", "delete_user"):
+        if not need_user():
+            return await out(err="Foydalanuvchi topilmadi")
+        if a == "hearts":
+            delta = max(-1_000_000, min(1_000_000, int(data.get("n", 0))))
+            db.adjust_hearts(tid, delta)
+            db.log_action(uid, a, tid, f"{delta:+d}")
+        elif a in ("sethearts", "setxp"):
+            n = max(0, min(10_000_000, int(data.get("n", 0))))
+            db.set_field(tid, "hearts" if a == "sethearts" else "xp", n)
+            db.log_action(uid, a, tid, str(n))
+        elif a == "resetwheel":
+            db.reset_wheel(tid)
+            db.log_action(uid, a, tid)
+        elif a == "ban":
+            why = str(data.get("reason", ""))[:100]
+            db.set_ban(tid, True, why)
+            db.log_action(uid, a, tid, why)
+            await kick_online(tid, "Siz bloklandingiz" + (f": {why}" if why else ""))
+        elif a == "unban":
+            db.set_ban(tid, False)
+            db.log_action(uid, a, tid)
+        elif a == "mute":
+            mins = max(0, min(int(data.get("minutes", 0)), 60 * 24 * 365))
+            db.set_mute(tid, mins)
+            db.log_action(uid, a, tid, f"{mins} daqiqa")
+        elif a == "kick":
+            db.log_action(uid, a, tid)
+            await kick_online(tid, "Admin sizni o'yindan chiqardi")
+        elif a == "delete_user":
+            db.log_action(uid, a, tid)
+            await kick_online(tid, "Hisobingiz o'chirildi")
+            db.delete_user(tid)
+            return await out(ok=True, deleted=True)
+        await refresh_online(tid)
+        return await out(ok=True, user=await detail())
+    if a == "tables":
+        return await out(tables=[
+            {"num": r.num, "private": r.private, "n": len(r.order), "max": MAX_SEATS,
+             "players": [{"id": u, "name": r.players[u]["name"], "role": db.role_of(u)} for u in r.order]}
+            for r in sorted(rooms, key=lambda r: (r.private, r.num))])
+    if a == "closetable":
+        room = next((r for r in rooms if r.num == tid), None)
+        if room is None:
+            return await out(err="Stol topilmadi")
+        for u in list(room.order):
+            await kick_online(u, "Stol admin tomonidan yopildi")
+        db.log_action(uid, a, tid)
+        return await out(ok=True)
+    if a == "announce":
+        text = str(data.get("text", "")).strip()[:300]
+        if not text:
+            return await out(err="Matn bo'sh")
+        n = 0
+        for r in rooms:
+            n += len(r.order)
+            await r.broadcast({"t": "announce", "text": text, "from": db.load_user(uid)["name"]})
+        db.log_action(uid, a, None, text)
+        return await out(ok=True, sent=n)
+    if a == "tgbroadcast":
+        text = str(data.get("text", "")).strip()[:1000]
+        if not text:
+            return await out(err="Matn bo'sh")
+        if BOT is None:
+            return await out(err="Bot ulanmagan")
+        db.log_action(uid, a, None, text)
+        asyncio.create_task(run_tg_broadcast(ws, rid, text))
+        return await out(ok=True, started=len(db.all_user_ids()))
+    if a == "give_all":
+        n = max(1, min(100_000, int(data.get("n", 0))))
+        count = db.give_all(n)
+        db.log_action(uid, a, None, f"+{n} ({count} kishi)")
+        for r in rooms:
+            for u in list(r.order):
+                st = db.load_user(u)
+                r.players[u]["hearts"], r.players[u]["xp"] = st["hearts"], st["xp"]
+            await r.broadcast(r.state())
+        return await out(ok=True, count=count)
+    if a == "admins":
+        return await out(admins=db.list_admins())
+    if a == "admin_add":
+        if tid is None or tid in db.OWNER_IDS:
+            return await out(err="ID noto'g'ri yoki u allaqachon ega")
+        db.add_admin(tid, uid)
+        db.log_action(uid, a, tid)
+        return await out(ok=True, admins=db.list_admins())
+    if a == "admin_del":
+        if tid is None:
+            return await out(err="ID noto'g'ri")
+        db.remove_admin(tid)
+        db.log_action(uid, a, tid)
+        return await out(ok=True, admins=db.list_admins())
+    if a == "settings_get":
+        return await out(settings=db.all_settings())
+    if a == "settings_set":
+        try:
+            val = db.set_setting(str(data.get("key", "")), data.get("value"))
+        except (ValueError, TypeError) as e:
+            return await out(err=str(e))
+        db.log_action(uid, a, None, f"{data.get('key')}={val}")
+        return await out(ok=True, settings=db.all_settings())
+    if a == "log":
+        return await out(log=db.get_log(50))
+    if a == "reports":
+        return await out(reports=db.list_reports(50))
+    if a == "report_close":
+        if tid is None:
+            return await out(err="ID kerak")
+        db.close_reports_for(tid)
+        db.log_action(uid, a, tid, "")
+        return await out(ok=True)
+    await out(err="Noma'lum amal")
+
+
+async def ws_handler(request):
+    ws = web.WebSocketResponse(heartbeat=25)
+    await ws.prepare(request)
+    room = None
+    uid = None
+    last_top = 0.0
+    last_prof = 0.0
+    last_media = 0.0
+    last_switch = 0.0
+    last_gift = 0.0
+    last_frame = 0.0
+    try:
+        async for msg in ws:
+            if msg.type != WSMsgType.TEXT:
+                continue
+            data = json.loads(msg.data)
+            kind = data.get("t")
+
+            if kind == "join" and room is None:
+                user = check_init_data(data.get("initData", ""))
+                if not user:
+                    await ws.close()
+                    break
+                uid = user["id"]
+                name = (user.get("first_name") or "Mehmon")[:20]
+                photo = user.get("photo_url") or ""
+                if not photo.startswith(PHOTO_PREFIX):
+                    photo = ""
+                role = db.role_of(uid)  # 'owner' / 'admin' / None (ID bo'yicha, serverda aniqlanadi)
+                banned, why = db.is_banned(uid)
+                if banned and role != "owner":
+                    await ws.send_str(json.dumps({"t": "banned", "reason": why}))
+                    await ws.close()
+                    break
+                if db.get_setting("maintenance") and not role:
+                    await ws.send_str(json.dumps({"t": "maint", "msg": db.get_setting("maintenance_msg")}))
+                    await ws.close()
+                    break
+                bonus = db.touch_user(uid, name, photo)  # bazaga yozamiz, bonus beramiz
+                st = db.load_user(uid)
+                # eski ulanishni yopamiz va eski o'rinni darhol bo'shatamiz (stolda ikki marta yozilib qolmasligi uchun)
+                for r in list(rooms):
+                    if uid in r.players:
+                        old_ws = r.players[uid]["ws"]
+                        await leave_room(r, uid, old_ws)
+                        try:
+                            await old_ws.close()
+                        except Exception:
+                            pass
+                room = find_room()
+                sit(room, uid, {
+                    "name": name, "photo": st["photo"], "hearts": st["hearts"], "xp": st["xp"], "ws": ws,
+                    "frame": db.get_frame(uid),
+                })
+                await ws.send_str(
+                    json.dumps({"t": "me", "id": uid, "bonus": bonus, "wheel": db.wheel_left(uid), "role": role,
+                                "bot": BOT_USERNAME, "online": online_count()})
+                )
+                await room.broadcast(room.state())
+                await ws.send_str(json.dumps(room.media_snapshot()))
+
+            elif room is None:
+                continue
+
+            elif kind == "spin":
+                if room.turn == uid and not room.spinning and len(room.order) > 1:
+                    room.spinning = True
+                    target = random.choice([u for u in room.order if u != uid])
+                    await room.broadcast({"t": "spin", "from": uid, "target": target})
+                    asyncio.create_task(finish_spin(room, uid, target))
+
+            elif kind == "chat":
+                text = str(data.get("text", ""))[:200].strip()
+                left = db.muted_left(uid)
+                if not db.get_setting("chat_enabled") and not db.role_of(uid):
+                    await ws.send_str(json.dumps({"t": "chat_denied", "msg": "Chat vaqtincha o'chirilgan"}))
+                elif left > 0:
+                    await ws.send_str(json.dumps({"t": "chat_denied", "msg": f"Siz chatdan o'chirilgansiz ({(left + 59) // 60} daqiqa)"}))
+                elif text:
+                    await room.broadcast(
+                        {"t": "chat", "id": uid, "name": room.players[uid]["name"], "text": text}
+                    )
+
+            elif kind == "wheel":
+                res = db.spin_wheel(uid)
+                if res is None:
+                    await ws.send_str(json.dumps({"t": "wheel", "ok": False, "left": db.wheel_left(uid)}))
+                else:
+                    idx, prize = res
+                    await ws.send_str(
+                        json.dumps({"t": "wheel", "ok": True, "index": idx, "prize": prize,
+                                    "left": db.wheel_cooldown()})
+                    )
+                    # boshqalar yangi yurak sonini baraban to'xtagach ko'radi
+                    asyncio.create_task(sync_hearts_later(room, uid))
+
+            elif kind in MEDIA_KINDS:
+                now = time.time()
+                if now - last_media < 0.4:
+                    continue
+                last_media = now
+                await handle_media(room, uid, kind, data)
+
+            elif kind == "tables":
+                pub = sorted((r for r in rooms if not r.private), key=lambda r: r.num)
+                await ws.send_str(json.dumps({
+                    "t": "tables", "max": MAX_SEATS, "cur": room.num, "online": online_count(),
+                    "list": [{"num": r.num, "n": len(r.order)} for r in pub],
+                    "private": [{"num": r.num, "n": len(r.order)} for r in rooms if r.private and uid in r.players],
+                }))
+
+            elif kind in ("switch", "create_private", "join_table"):
+                now = time.time()
+                if now - last_switch < 1:
+                    continue
+                last_switch = now
+                old = room
+                if kind == "switch":  # tasodifiy ochiq stol
+                    cand = [r for r in rooms if r is not old and not r.private and len(r.order) < MAX_SEATS]
+                    if cand:
+                        new = random.choice(cand)
+                    elif len(old.order) == 1 and not old.private:
+                        await ws.send_str(json.dumps({"t": "table_err", "msg": "Hozircha boshqa stol yo'q"}))
+                        continue
+                    else:
+                        new = new_room()
+                elif kind == "create_private":
+                    new = new_room(private=True)
+                else:  # raqam bilan kirish
+                    try:
+                        num = int(data.get("num"))
+                    except (TypeError, ValueError):
+                        await ws.send_str(json.dumps({"t": "table_err", "msg": "Stol raqamini kiriting"}))
+                        continue
+                    new = next((r for r in rooms if r.num == num), None)
+                    if new is None:
+                        await ws.send_str(json.dumps({"t": "table_err", "msg": "Bunday stol topilmadi"}))
+                        continue
+                    if new is old:
+                        await ws.send_str(json.dumps({"t": "table_err", "msg": "Siz allaqachon shu stoldasiz"}))
+                        continue
+                    if len(new.order) >= MAX_SEATS:
+                        await ws.send_str(json.dumps({"t": "table_err", "msg": "Stol to'lgan (6/6)"}))
+                        continue
+                entry = old.players[uid]
+                await leave_room(old, uid, ws)
+                sit(new, uid, entry)
+                room = new
+                await ws.send_str(json.dumps({"t": "switched", "num": room.num, "private": room.private}))
+                await room.broadcast(room.state())
+                await ws.send_str(json.dumps(room.media_snapshot()))
+
+            elif kind == "react":
+                e = str(data.get("e", ""))
+                pr = getattr(room, "pair", None)
+                if e not in REACTIONS or not pr or time.time() > pr["until"] or uid not in (pr["a"], pr["b"]) or uid in pr["sent"]:
+                    continue
+                other = pr["b"] if uid == pr["a"] else pr["a"]
+                if other not in room.players:
+                    continue
+                pr["sent"][uid] = e
+                await room.broadcast({"t": "react", "from": uid, "to": other, "e": e})
+                if len(pr["sent"]) == 2 and all(v == "kiss" for v in pr["sent"].values()):
+                    for u in (pr["a"], pr["b"]):  # ikkalasi ham o'pdi: ikkalasiga +2 yurak
+                        db.add_stats(u, hearts=2, xp=1)
+                        if u in room.players:
+                            st2 = db.load_user(u)
+                            room.players[u]["hearts"] = st2["hearts"]
+                            room.players[u]["xp"] = st2["xp"]
+                    await room.broadcast({"t": "pair", "a": pr["a"], "b": pr["b"], "hearts": 2})
+                    await room.broadcast(room.state())
+
+            elif kind == "gift":
+                now = time.time()
+                if now - last_gift < 1:
+                    continue
+                last_gift = now
+                g = GIFTS.get(str(data.get("g", "")))
+                try:
+                    to = int(data.get("to"))
+                except (TypeError, ValueError):
+                    continue
+                if not g or to == uid or to not in room.players:
+                    continue
+                emoji, cost = g
+                if not db.spend_hearts(uid, cost):
+                    await ws.send_str(json.dumps({"t": "gift_err", "msg": "Yurak yetarli emas"}))
+                    continue
+                db.add_stats(to, xp=cost)  # qabul qiluvchi XP oladi (yurak o'tkazilmaydi: akkaunt fermasiga yo'l qo'ymaslik uchun)
+                for u in (uid, to):
+                    st2 = db.load_user(u)
+                    room.players[u]["hearts"] = st2["hearts"]
+                    room.players[u]["xp"] = st2["xp"]
+                await room.broadcast({"t": "gift", "from": uid, "to": to, "g": emoji, "name": room.players[uid]["name"], "cost": cost})
+                await room.broadcast(room.state())
+
+            elif kind == "frames":
+                await ws.send_str(json.dumps(frames_payload(uid)))
+
+            elif kind in ("buy_frame", "set_frame"):
+                now = time.time()
+                if now - last_frame < 0.5:
+                    continue
+                last_frame = now
+                f = str(data.get("f", ""))
+                if kind == "buy_frame":
+                    err = db.buy_frame(uid, f)
+                    if err:
+                        await ws.send_str(json.dumps({"t": "frame_err", "msg": err}))
+                        continue
+                    db.set_frame(uid, f)  # sotib olingach darhol kiyiladi
+                elif not db.set_frame(uid, f):
+                    await ws.send_str(json.dumps({"t": "frame_err", "msg": "Bu ramka sizda yo'q"}))
+                    continue
+                st2 = db.load_user(uid)
+                room.players[uid]["hearts"] = st2["hearts"]
+                room.players[uid]["frame"] = db.get_frame(uid)
+                await ws.send_str(json.dumps(frames_payload(uid)))
+                await room.broadcast(room.state())
+
+            elif kind == "report":
+                try:
+                    to = int(data.get("to"))
+                except (TypeError, ValueError):
+                    continue
+                reason = str(data.get("reason", ""))
+                if reason not in REPORT_REASONS or to == uid or not db.user_exists(to):
+                    continue
+                ok = db.add_report(uid, to, reason)
+                await ws.send_str(json.dumps({"t": "report_ok" if ok else "report_dup"}))
+
+            elif kind == "adm":
+                try:
+                    await handle_admin(ws, uid, data)
+                except (TypeError, ValueError):
+                    await ws.send_str(json.dumps({"t": "adm", "rid": data.get("rid"), "a": data.get("a"), "err": "Qiymat noto'g'ri"}))
+
+            elif kind == "profile":
+                now = time.time()
+                if now - last_prof < 0.5:
+                    continue
+                last_prof = now
+                await ws.send_str(json.dumps({"t": "profile", **db.profile(uid)}))
+
+            elif kind == "top":
+                now = time.time()
+                if now - last_top < 1:
+                    continue
+                last_top = now
+                await ws.send_str(
+                    json.dumps({"t": "top", "users": db.top_users(20), "rank": db.rank_of(uid)})
+                )
+    finally:
+        if room:
+            await leave_room(room, uid, ws)
+    return ws
+
+
+# ---------- Telegram bot ----------
+dp = Dispatcher()
+
+
+@dp.message(Command("id"))
+async def my_id(m):
+    await m.answer(f"Sizning Telegram ID raqamingiz: <code>{m.from_user.id}</code>", parse_mode="HTML")
+
+
+@dp.message(CommandStart())
+async def start(m):
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="🎮 O'ynash", web_app=WebAppInfo(url=WEBAPP_URL))]
+        ]
+    )
+    text = (
+        "Salom! 🍾 Bottle Lucky Bot: yangi odamlar bilan tanishing, "
+        "yuraklar yig'ing va reytingda yuqoriga chiqing.\n\n"
+        "💬 Jonli chat\n🍾 Shisha aylantirish\n❤️ Yuraklar va darajalar\n\n"
+        "O'ynash tugmasini bosing!"
+    )
+    try:
+        await m.answer(text, reply_markup=kb)
+    except Exception as e:  # odatda WEBAPP_URL https emas yoki noto'g'ri
+        log.error("/start tugmasi yuborilmadi (WEBAPP_URL=%r): %s", WEBAPP_URL, e)
+        await m.answer(text + "\n\n⚠️ O'yin manzili (WEBAPP_URL) noto'g'ri sozlangan.")
+
+
+# ---------- YouTube qidiruv / mashhurlar (server orqali, kalit mijozga chiqmaydi) ----------
+_yt_cache: dict = {}
+_yt_hits: dict = {}
+
+
+def yt_duration(iso: str) -> str:
+    m = re.fullmatch(r"P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    if not m:
+        return ""
+    h, mi, s = (int(x or 0) for x in m.groups())
+    return f"{h}:{mi:02d}:{s:02d}" if h else f"{mi:02d}:{s:02d}"
+
+
+def yt_items(j: dict) -> list:
+    if "error" in j:
+        raise RuntimeError("youtube api error")
+    out = []
+    for v in j.get("items", []):
+        if v.get("status", {}).get("embeddable") is False:
+            continue  # joylashtirib bo'lmaydigan videolarni ko'rsatmaymiz
+        out.append({
+            "id": v["id"],
+            "title": v["snippet"]["title"][:120],
+            "dur": yt_duration(v.get("contentDetails", {}).get("duration", "")),
+        })
+    return out
+
+
+async def yt_get(path: str, params: dict) -> dict:
+    params = {**params, "key": YT_API_KEY}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as s:
+        async with s.get("https://www.googleapis.com/youtube/v3/" + path, params=params) as r:
+            return await r.json()
+
+
+async def yt_cached(key: str, ttl: int, make):
+    hit = _yt_cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    data = await make()  # xato bo'lsa keshga yozilmaydi
+    if len(_yt_cache) > 200:
+        _yt_cache.pop(min(_yt_cache, key=lambda k: _yt_cache[k][0]))
+    _yt_cache[key] = (time.time(), data)
+    return data
+
+
+async def yt_popular(request):
+    if not YT_API_KEY:
+        return web.json_response({"error": "no_key"})
+
+    async def make():
+        j = await yt_get("videos", {"part": "snippet,contentDetails,status", "chart": "mostPopular",
+                                    "videoCategoryId": "10", "regionCode": YT_REGION, "maxResults": 24})
+        return yt_items(j)
+
+    try:
+        return web.json_response({"items": await yt_cached("pop", 900, make)})
+    except Exception:
+        return web.json_response({"error": "fail"})
+
+
+async def yt_search(request):
+    if not YT_API_KEY:
+        return web.json_response({"error": "no_key"})
+    q = request.query.get("q", "").strip()[:80]
+    if len(q) < 2:
+        return web.json_response({"items": []})
+    ip = request.remote or "?"
+    now = time.time()
+    hits = [t for t in _yt_hits.get(ip, []) if now - t < 60]
+    if len(hits) >= 10:  # bir IP daqiqasiga 10 ta qidiruv (kvotani asrash uchun)
+        return web.json_response({"error": "rate"})
+    _yt_hits[ip] = hits + [now]
+    music = request.query.get("music") == "1"
+
+    async def make():
+        params = {"part": "snippet", "type": "video", "videoEmbeddable": "true", "maxResults": 20, "q": q}
+        if music:
+            params["videoCategoryId"] = "10"
+        s = await yt_get("search", params)
+        if "error" in s:
+            raise RuntimeError("youtube api error")
+        ids = ",".join(i["id"]["videoId"] for i in s.get("items", []) if i.get("id", {}).get("videoId"))
+        if not ids:
+            return []
+        return yt_items(await yt_get("videos", {"part": "snippet,contentDetails,status", "id": ids}))
+
+    try:
+        return web.json_response({"items": await yt_cached(f"s:{int(music)}:{q.lower()}", 3600, make)})
+    except Exception:
+        return web.json_response({"error": "fail"})
+
+
+async def health(_):
+    return web.Response(text="ok")
+
+
+async def main():
+    app = web.Application()
+    app.router.add_get("/ws", ws_handler)
+    app.router.add_get("/health", health)
+    app.router.add_get("/api/yt/popular", yt_popular)
+    app.router.add_get("/api/yt/search", yt_search)
+    app.router.add_get("/", lambda r: web.FileResponse("static/index.html"))
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", PORT).start()
+
+    global BOT
+    bot = BOT = Bot(BOT_TOKEN)
+    try:
+        me = await bot.get_me()
+        global BOT_USERNAME
+        BOT_USERNAME = me.username or ""
+        log.info("Bot ulandi: @%s", me.username)
+    except Exception as e:
+        log.error("BOT_TOKEN noto'g'ri yoki Telegram'ga ulanib bo'lmadi: %s", e)
+        raise
+    if not WEBAPP_URL.startswith("https://"):
+        log.warning("WEBAPP_URL https:// bilan boshlanishi kerak, hozir: %r", WEBAPP_URL)
+    try:
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text="O'ynash", web_app=WebAppInfo(url=WEBAPP_URL))
+        )
+    except Exception as e:  # bu xato botni to'xtatmasligi kerak
+        log.warning("Menyu tugmasi o'rnatilmadi (bot baribir ishlaydi): %s", e)
+    try:
+        await bot.delete_webhook()  # eski webhook bo'lsa, polling bilan to'qnashmasin
+    except Exception:
+        pass
+    log.info("Polling boshlandi, server port %s", PORT)
+    await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
