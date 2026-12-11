@@ -24,7 +24,7 @@ from aiogram.types import (
 )
 
 import db
-
+from backup import backup_loop
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bottle")
 
@@ -897,23 +897,43 @@ async def main():
         global BOT_USERNAME
         BOT_USERNAME = me.username or ""
         log.info("Bot ulandi: @%s", me.username)
-    except Exception as e:
+        except Exception as e:
         log.error("BOT_TOKEN noto'g'ri yoki Telegram'ga ulanib bo'lmadi: %s", e)
         raise
+
     if not WEBAPP_URL.startswith("https://"):
-        log.warning("WEBAPP_URL https:// bilan boshlanishi kerak, hozir: %r", WEBAPP_URL)
+        log.warning(
+            "WEBAPP_URL https:// bilan boshlanishi kerak, hozir: %r",
+            WEBAPP_URL
+        )
+
     try:
         await bot.set_chat_menu_button(
-            menu_button=MenuButtonWebApp(text="O'ynash", web_app=WebAppInfo(url=WEBAPP_URL))
+            menu_button=MenuButtonWebApp(
+                text="O'ynash",
+                web_app=WebAppInfo(url=WEBAPP_URL)
+            )
         )
-    except Exception as e:  # bu xato botni to'xtatmasligi kerak
-        log.warning("Menyu tugmasi o'rnatilmadi (bot baribir ishlaydi): %s", e)
+    except Exception as e:
+        log.warning(
+            "Menyu tugmasi o'rnatilmadi (bot baribir ishlaydi): %s",
+            e
+        )
+        
     try:
-        await bot.delete_webhook()  # eski webhook bo'lsa, polling bilan to'qnashmasin
+        await bot.delete_webhook()
     except Exception:
         pass
+
     log.info("Polling boshlandi, server port %s", PORT)
-    await dp.start_polling(bot)
+
+    backup_task = asyncio.create_task(backup_loop())
+
+    try:
+        await dp.start_polling(bot)
+    finally:
+        backup_task.cancel()
+        await asyncio.gather(backup_task, return_exceptions=True)
 
 
 if __name__ == "__main__":
