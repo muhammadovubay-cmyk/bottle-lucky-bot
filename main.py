@@ -886,13 +886,15 @@ async def main():
     app.router.add_get("/api/yt/popular", yt_popular)
     app.router.add_get("/api/yt/search", yt_search)
     app.router.add_get("/", lambda r: web.FileResponse("static/index.html"))
+
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
 
     global BOT
     bot = BOT = Bot(BOT_TOKEN)
-  try:
+
+    try:
         me = await bot.get_me()
         global BOT_USERNAME
         BOT_USERNAME = me.username or ""
@@ -919,7 +921,7 @@ async def main():
             "Menyu tugmasi o'rnatilmadi (bot baribir ishlaydi): %s",
             e
         )
-        
+
     try:
         await bot.delete_webhook()
     except Exception:
