@@ -892,12 +892,12 @@ async def main():
 
     global BOT
     bot = BOT = Bot(BOT_TOKEN)
-    try:
+  try:
         me = await bot.get_me()
         global BOT_USERNAME
         BOT_USERNAME = me.username or ""
         log.info("Bot ulandi: @%s", me.username)
-        except Exception as e:
+    except Exception as e:
         log.error("BOT_TOKEN noto'g'ri yoki Telegram'ga ulanib bo'lmadi: %s", e)
         raise
 
