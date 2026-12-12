@@ -352,11 +352,21 @@ def muted_left(uid: int) -> int:
     r = _db.execute("SELECT muted_until FROM users WHERE id=?", (uid,)).fetchone()
     return max(0, int(r["muted_until"] - time.time())) if r else 0
 
-
 def delete_user(uid: int) -> None:
-    _db.execute("DELETE FROM users WHERE id=?", (uid,))
-    _db.execute("DELETE FROM admins WHERE id=?", (uid,))
-    _db.commit()
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        _db.execute("DELETE FROM user_frames WHERE uid=?", (uid,))
+        _db.execute("DELETE FROM reports WHERE reporter=? OR target=?", (uid, uid))
+        _db.execute("DELETE FROM admins WHERE id=?", (uid,))
+        _db.execute("DELETE FROM users WHERE id=?", (uid,))
+
+        _db.commit()
+
+    except Exception:
+        _db.rollback()
+        raise
+
 
 
 def give_all(hearts: int) -> int:
