@@ -564,6 +564,8 @@ async def ws_handler(request):
     last_switch = 0.0
     last_gift = 0.0
     last_frame = 0.0
+    last_chat = 0.0
+    last_report = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
