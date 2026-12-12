@@ -789,6 +789,11 @@ async def ws_handler(request):
                 await room.broadcast(room.state())
 
             elif kind == "report":
+                now = time.time()
+                if now - last_report < 10:
+                    continue
+                last_report = now
+
                 try:
                     to = int(data.get("to"))
                 except (TypeError, ValueError):
