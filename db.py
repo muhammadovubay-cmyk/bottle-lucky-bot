@@ -94,13 +94,21 @@ def load_user(uid: int) -> dict:
         return {"name": "?", "photo": "", "hearts": 0, "xp": 0}
     return dict(row)
 
-
 def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: int = 0) -> None:
+    values = (hearts, xp, spins, picked)
+
+    if any(
+        isinstance(v, bool) or not isinstance(v, int) or v < 0
+        for v in values
+    ):
+        raise ValueError("Statistika qiymatlari manfiy bo'lishi mumkin emas")
+
     _db.execute(
         "UPDATE users SET hearts=hearts+?, xp=xp+?, spins=spins+?, picked=picked+? WHERE id=?",
         (hearts, xp, spins, picked, uid),
     )
     _db.commit()
+
 
 
 def top_users(limit: int = 20) -> list:
