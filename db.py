@@ -404,12 +404,30 @@ def spend_hearts(uid: int, n: int) -> bool:
 def add_report(reporter: int, target: int, reason: str) -> bool:
     """Bir foydalanuvchi bir kishiga 24 soatda 1 marta shikoyat qila oladi."""
     now = int(time.time())
-    dup = _db.execute("SELECT 1 FROM reports WHERE reporter=? AND target=? AND ts > ?", (reporter, target, now - 86400)).fetchone()
-    if dup:
-        return False
-    _db.execute("INSERT INTO reports(ts, reporter, target, reason) VALUES(?,?,?,?)", (now, reporter, target, reason))
-    _db.commit()
-    return True
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        dup = _db.execute(
+            "SELECT 1 FROM reports WHERE reporter=? AND target=? AND ts > ?",
+            (reporter, target, now - 86400)
+        ).fetchone()
+
+        if dup:
+            _db.rollback()
+            return False
+
+        _db.execute(
+            "INSERT INTO reports(ts, reporter, target, reason) VALUES(?,?,?,?)",
+            (now, reporter, target, reason)
+        )
+
+        _db.commit()
+        return True
+
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def list_reports(limit: int = 50) -> list:
