@@ -458,6 +458,11 @@ def buy_frame(uid: int, frame: str):
 def set_frame(uid: int, frame: str) -> bool:
     if frame != "" and frame not in owned_frames(uid):
         return False
-    _db.execute("UPDATE users SET frame=? WHERE id=?", (frame, uid))
+
+    cur = _db.execute(
+        "UPDATE users SET frame=? WHERE id=?",
+        (frame, uid)
+    )
     _db.commit()
-    return True
+
+    return cur.rowcount == 1
