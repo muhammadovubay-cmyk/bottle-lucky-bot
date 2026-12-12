@@ -139,14 +139,44 @@ def wheel_left(uid: int) -> int:
 
 
 def spin_wheel(uid: int):
-    """(indeks, mukofot) yoki None qaytaradi. Natijani server tanlaydi va darhol saqlaydi."""
-    if wheel_left(uid) > 0:
-        return None
-    idx = random.choices(range(len(WHEEL_PRIZES)), weights=WHEEL_WEIGHTS)[0]
-    prize = WHEEL_PRIZES[idx]
-    _db.execute("UPDATE users SET hearts=hearts+?, last_wheel=? WHERE id=?", (prize, int(time.time()), uid))
-    _db.commit()
-    return idx, prize
+    """Natijani atomik tanlaydi va bazaga saqlaydi."""
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        row = _db.execute(
+            "SELECT last_wheel FROM users WHERE id=?",
+            (uid,)
+        ).fetchone()
+
+        if row is None:
+            _db.rollback()
+            return None
+
+        now = int(time.time())
+        last = row["last_wheel"]
+
+        if last is not None and now - last < wheel_cooldown():
+            _db.rollback()
+            return None
+
+        idx = random.choices(
+            range(len(WHEEL_PRIZES)),
+            weights=WHEEL_WEIGHTS
+        )[0]
+
+        prize = WHEEL_PRIZES[idx]
+
+        _db.execute(
+            "UPDATE users SET hearts=hearts+?, last_wheel=? WHERE id=?",
+            (prize, now, uid)
+        )
+
+        _db.commit()
+        return idx, prize
+
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def profile(uid: int) -> dict:
