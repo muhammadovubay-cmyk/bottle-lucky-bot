@@ -549,9 +549,12 @@ async def handle_admin(ws, uid: int, data: dict):
         return await out(ok=True)
     await out(err="Noma'lum amal")
 
-
 async def ws_handler(request):
-    ws = web.WebSocketResponse(heartbeat=25)
+    ws = web.WebSocketResponse(
+        heartbeat=25,
+        max_msg_size=65536
+    )
+
     await ws.prepare(request)
     room = None
     uid = None
@@ -565,7 +568,15 @@ async def ws_handler(request):
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
                 continue
-            data = json.loads(msg.data)
+
+            try:
+                data = json.loads(msg.data)
+            except (json.JSONDecodeError, TypeError):
+                continue
+
+            if not isinstance(data, dict):
+                continue
+
             kind = data.get("t")
 
             if kind == "join" and room is None:
