@@ -635,6 +635,11 @@ async def ws_handler(request):
                     asyncio.create_task(finish_spin(room, uid, target))
 
             elif kind == "chat":
+                now = time.time()
+                if now - last_chat < 1:
+                    continue
+                last_chat = now
+
                 text = str(data.get("text", ""))[:200].strip()
                 left = db.muted_left(uid)
                 if not db.get_setting("chat_enabled") and not db.role_of(uid):
