@@ -53,21 +53,76 @@ YT_REGION = os.getenv("YT_REGION", "UZ")   # "mashhur" ro'yxati qaysi davlat bo'
 
 # ---------- Telegram initData tekshiruvi ----------
 def check_init_data(init_data: str):
+    if not isinstance(init_data, str) or not init_data:
+        return None
+
     if DEV and init_data.startswith("dev:"):
         name = init_data[4:][:20] or "Mehmon"
-        return {"id": zlib.crc32(name.encode()), "first_name": name}
-    data = dict(parse_qsl(init_data, keep_blank_values=True))
-    received = data.pop("hash", None)
-    if not received:
+        return {
+            "id": zlib.crc32(name.encode()),
+            "first_name": name
+        }
+
+    try:
+        pairs = parse_qsl(
+            init_data,
+            keep_blank_values=True,
+            max_num_fields=100
+        )
+
+        keys = [key for key, value in pairs]
+
+        if len(keys) != len(set(keys)):
+            return None
+
+        data = dict(pairs)
+
+        received = data.pop("hash", None)
+        if not received:
+            return None
+
+        check = "\n".join(
+            f"{k}={v}" for k, v in sorted(data.items())
+        )
+
+        secret = hmac.new(
+            b"WebAppData",
+            BOT_TOKEN.encode(),
+            hashlib.sha256
+        ).digest()
+
+        calc = hmac.new(
+            secret,
+            check.encode(),
+            hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(calc, received):
+            return None
+
+        auth_date = int(data.get("auth_date", ""))
+        now = int(time.time())
+
+        if auth_date <= 0 or auth_date > now + 60:
+            return None
+
+        if now - auth_date > 86400:
+            return None
+
+        user = json.loads(data.get("user", ""))
+
+        if not isinstance(user, dict):
+            return None
+
+        uid = user.get("id")
+
+        if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+            return None
+
+        return user
+
+    except (ValueError, TypeError, KeyError):
         return None
-    check = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
-    secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
-    calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(calc, received):
-        return None
-    if time.time() - int(data.get("auth_date", 0)) > 86400:
-        return None
-    return json.loads(data["user"])
 
 
 # ---------- Xonalar ----------
