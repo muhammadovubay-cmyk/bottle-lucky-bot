@@ -345,9 +345,21 @@ _db.commit()
 
 
 def spend_hearts(uid: int, n: int) -> bool:
-    """Yurak yetarli bo'lsagina ayiradi (sovg'a uchun). Muvaffaqiyatli bo'lsa True."""
-    cur = _db.execute("UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?", (n, uid, n))
+    """Yurak yetarli bo'lsagina xavfsiz ayiradi."""
+
+    if (
+        isinstance(n, bool)
+        or not isinstance(n, int)
+        or n <= 0
+    ):
+        return False
+
+    cur = _db.execute(
+        "UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?",
+        (n, uid, n)
+    )
     _db.commit()
+
     return cur.rowcount == 1
 
 
