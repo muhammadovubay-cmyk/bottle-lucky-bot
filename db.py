@@ -294,16 +294,28 @@ def user_detail(uid: int):
 
 
 def adjust_hearts(uid: int, delta: int) -> None:
-    _db.execute("UPDATE users SET hearts = MAX(0, hearts + ?) WHERE id=?", (delta, uid))
+    if isinstance(delta, bool) or not isinstance(delta, int):
+        raise ValueError("Yurak miqdori butun son bo'lishi kerak")
+
+    _db.execute(
+        "UPDATE users SET hearts = MAX(0, hearts + ?) WHERE id=?",
+        (delta, uid)
+    )
     _db.commit()
 
 
 def set_field(uid: int, field: str, value: int) -> None:
     if field not in ("hearts", "xp"):
-        raise ValueError("noto'g'ri maydon")
-    _db.execute(f"UPDATE users SET {field} = ? WHERE id=?", (max(0, int(value)), uid))
-    _db.commit()
+        raise ValueError("Noto'g'ri maydon")
 
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("Qiymat butun son bo'lishi kerak")
+
+    _db.execute(
+        f"UPDATE users SET {field} = ? WHERE id=?",
+        (max(0, value), uid)
+    )
+    _db.commit()
 
 def reset_wheel(uid: int) -> None:
     _db.execute("UPDATE users SET last_wheel = 0 WHERE id=?", (uid,))
@@ -321,8 +333,18 @@ def is_banned(uid: int):
 
 
 def set_mute(uid: int, minutes: int) -> None:
+    if isinstance(minutes, bool) or not isinstance(minutes, int):
+        raise ValueError("Mute muddati butun son bo'lishi kerak")
+
+    if minutes < 0:
+        raise ValueError("Mute muddati manfiy bo'lishi mumkin emas")
+
     until = int(time.time()) + minutes * 60 if minutes > 0 else 0
-    _db.execute("UPDATE users SET muted_until=? WHERE id=?", (until, uid))
+
+    _db.execute(
+        "UPDATE users SET muted_until=? WHERE id=?",
+        (until, uid)
+    )
     _db.commit()
 
 
