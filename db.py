@@ -415,17 +415,44 @@ def get_frame(uid: int) -> str:
 
 
 def buy_frame(uid: int, frame: str):
-    """Muvaffaqiyatli bo'lsa None, aks holda xato matnini qaytaradi."""
+    """Ramkani yurak evaziga atomik sotib oladi."""
     price = FRAMES.get(frame)
+
     if price is None:
         return "Bunday ramka yo'q"
-    if frame in owned_frames(uid):
-        return "Bu ramka sizda bor"
-    if not spend_hearts(uid, price):
-        return "Yurak yetarli emas (%d kerak)" % price
-    _db.execute("INSERT OR IGNORE INTO user_frames(uid, frame, ts) VALUES(?,?,?)", (uid, frame, int(time.time())))
-    _db.commit()
-    return None
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        owned = _db.execute(
+            "SELECT 1 FROM user_frames WHERE uid=? AND frame=?",
+            (uid, frame)
+        ).fetchone()
+
+        if owned:
+            _db.rollback()
+            return "Bu ramka sizda bor"
+
+        cur = _db.execute(
+            "UPDATE users SET hearts=hearts-? WHERE id=? AND hearts>=?",
+            (price, uid, price)
+        )
+
+        if cur.rowcount != 1:
+            _db.rollback()
+            return "Yurak yetarli emas (%d kerak)" % price
+
+        _db.execute(
+            "INSERT INTO user_frames(uid, frame, ts) VALUES(?,?,?)",
+            (uid, frame, int(time.time()))
+        )
+
+        _db.commit()
+        return None
+
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def set_frame(uid: int, frame: str) -> bool:
