@@ -472,7 +472,7 @@ def user_exists(uid: int) -> bool:
     )
 
 
- def find_users(q: str, limit: int = 20) -> list:
+def find_users(q: str, limit: int = 20) -> list:
     """Foydalanuvchilarni xavfsiz qidiradi."""
 
     if not isinstance(q, str):
