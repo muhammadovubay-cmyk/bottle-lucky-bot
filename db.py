@@ -418,7 +418,14 @@ def set_ban(uid: int, banned: bool, reason: str = "") -> bool:
     return cur.rowcount == 1
 
 def is_banned(uid: int):
-    r = _db.execute("SELECT banned, ban_reason FROM users WHERE id=?", (uid,)).fetchone()
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return False, ""
+
+    r = _db.execute(
+        "SELECT banned, ban_reason FROM users WHERE id=?",
+        (uid,)
+    ).fetchone()
+
     return (bool(r["banned"]), r["ban_reason"]) if r else (False, "")
 
 
