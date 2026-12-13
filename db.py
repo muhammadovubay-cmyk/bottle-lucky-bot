@@ -173,6 +173,10 @@ def wheel_left(uid: int) -> int:
 
 def spin_wheel(uid: int):
     """Natijani atomik tanlaydi va bazaga saqlaydi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return None
+
     try:
         _db.execute("BEGIN IMMEDIATE")
 
