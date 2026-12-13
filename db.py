@@ -553,11 +553,10 @@ _db.commit()
 def spend_hearts(uid: int, n: int) -> bool:
     """Yurak yetarli bo'lsagina xavfsiz ayiradi."""
 
-    if (
-        isinstance(n, bool)
-        or not isinstance(n, int)
-        or n <= 0
-    ):
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return False
+
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
         return False
 
     cur = _db.execute(
