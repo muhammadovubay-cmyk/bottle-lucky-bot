@@ -728,6 +728,12 @@ def buy_frame(uid: int, frame: str):
         raise
 
 def set_frame(uid: int, frame: str) -> bool:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return False
+
+    if not isinstance(frame, str):
+        return False
+
     if frame != "" and frame not in owned_frames(uid):
         return False
 
