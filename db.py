@@ -195,10 +195,22 @@ def rank_of(uid: int) -> int:
 
 def wheel_left(uid: int) -> int:
     """Baraban qayta aylantirilguncha qolgan soniyalar (0 = tayyor)."""
-    row = _db.execute("SELECT last_wheel FROM users WHERE id=?", (uid,)).fetchone()
-    if row is None:
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         return 0
-    return max(0, int(row["last_wheel"] + wheel_cooldown() - time.time()))
+
+    row = _db.execute(
+        "SELECT last_wheel FROM users WHERE id=?",
+        (uid,)
+    ).fetchone()
+
+    if row is None or row["last_wheel"] is None:
+        return 0
+
+    return max(
+        0,
+        int(row["last_wheel"] + wheel_cooldown() - time.time())
+    )
 
 
 def spin_wheel(uid: int):
