@@ -466,8 +466,10 @@ def muted_left(uid: int) -> int:
 
     return max(0, int(r["muted_until"] - time.time())) if r else 0
 
-
 def delete_user(uid: int) -> None:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
     try:
         _db.execute("BEGIN IMMEDIATE")
 
@@ -481,8 +483,6 @@ def delete_user(uid: int) -> None:
     except Exception:
         _db.rollback()
         raise
-
-
 
 def give_all(hearts: int) -> int:
     if (
