@@ -284,15 +284,34 @@ def spin_wheel(uid: int):
 
 
 def profile(uid: int) -> dict:
-    """Profil sahifasi uchun: yurak, XP, daraja, aylantirishlar, tanlanishlar, reyting o'rni."""
+    """Profil ma'lumotlarini xavfsiz qaytaradi."""
+
+    empty = {
+        "name": "?",
+        "photo": "",
+        "hearts": 0,
+        "xp": 0,
+        "spins": 0,
+        "picked": 0,
+        "level": 1,
+        "rank": 0
+    }
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return empty.copy()
+
     row = _db.execute(
-        "SELECT name, photo, hearts, xp, spins, picked FROM users WHERE id=?", (uid,)
+        "SELECT name, photo, hearts, xp, spins, picked FROM users WHERE id=?",
+        (uid,)
     ).fetchone()
+
     if row is None:
-        return {"name": "?", "photo": "", "hearts": 0, "xp": 0, "spins": 0, "picked": 0, "level": 1, "rank": 0}
+        return empty.copy()
+
     out = dict(row)
     out["level"] = level_of(out["xp"])
     out["rank"] = rank_of(uid)
+
     return out
 
 
