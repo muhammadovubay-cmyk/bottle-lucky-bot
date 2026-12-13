@@ -544,10 +544,35 @@ def spend_hearts(uid: int, n: int) -> bool:
 
 def add_report(reporter: int, target: int, reason: str) -> bool:
     """Bir foydalanuvchi bir kishiga 24 soatda 1 marta shikoyat qila oladi."""
+
+    for uid in (reporter, target):
+        if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+            raise ValueError("Foydalanuvchi ID noto'g'ri")
+
+    if reporter == target:
+        return False
+
+    if not isinstance(reason, str):
+        raise ValueError("Shikoyat sababi matn bo'lishi kerak")
+
+    reason = reason.strip()[:500]
+
+    if not reason:
+        return False
+
     now = int(time.time())
 
     try:
         _db.execute("BEGIN IMMEDIATE")
+
+        users = _db.execute(
+            "SELECT id FROM users WHERE id IN (?, ?)",
+            (reporter, target)
+        ).fetchall()
+
+        if len(users) != 2:
+            _db.rollback()
+            return False
 
         dup = _db.execute(
             "SELECT 1 FROM reports WHERE reporter=? AND target=? AND ts > ?",
