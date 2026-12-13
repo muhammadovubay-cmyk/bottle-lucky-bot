@@ -447,10 +447,17 @@ def set_mute(uid: int, minutes: int) -> None:
     )
     _db.commit()
 
-
 def muted_left(uid: int) -> int:
-    r = _db.execute("SELECT muted_until FROM users WHERE id=?", (uid,)).fetchone()
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return 0
+
+    r = _db.execute(
+        "SELECT muted_until FROM users WHERE id=?",
+        (uid,)
+    ).fetchone()
+
     return max(0, int(r["muted_until"] - time.time())) if r else 0
+
 
 def delete_user(uid: int) -> None:
     try:
