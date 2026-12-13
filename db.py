@@ -69,6 +69,19 @@ def level_of(xp: int) -> int:
 
 def touch_user(uid: int, name: str, photo: str) -> int:
     """Foydalanuvchini yaratadi/yangilaydi va bonusni atomik beradi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Foydalanuvchi nomi noto'g'ri")
+
+    if not isinstance(photo, str):
+        raise ValueError("Rasm ma'lumoti noto'g'ri")
+
+    name = name.strip()[:100]
+    photo = photo[:500]
+
     now = int(time.time())
     today = time.strftime("%Y-%m-%d", time.gmtime(now))
 
@@ -117,7 +130,6 @@ def touch_user(uid: int, name: str, photo: str) -> int:
     except Exception:
         _db.rollback()
         raise
-
 
 def load_user(uid: int) -> dict:
     row = _db.execute("SELECT name, photo, hearts, xp FROM users WHERE id=?", (uid,)).fetchone()
