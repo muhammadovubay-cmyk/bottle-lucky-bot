@@ -408,15 +408,46 @@ def user_exists(uid: int) -> bool:
     )
 
 
-def find_users(q: str, limit: int = 20) -> list:
-    q = (q or "").strip()[:40]
+ def find_users(q: str, limit: int = 20) -> list:
+    """Foydalanuvchilarni xavfsiz qidiradi."""
+
+    if not isinstance(q, str):
+        q = ""
+
+    q = q.strip()[:40]
+
+    if (
+        isinstance(limit, bool)
+        or not isinstance(limit, int)
+        or limit <= 0
+    ):
+        limit = 20
+
+    limit = min(limit, 100)
+
     if not q:
-        rows = _db.execute("SELECT * FROM users ORDER BY last_seen DESC LIMIT ?", (limit,)).fetchall()
+        rows = _db.execute(
+            "SELECT * FROM users ORDER BY last_seen DESC LIMIT ?",
+            (limit,)
+        ).fetchall()
+
     elif q.isdigit():
-        rows = _db.execute("SELECT * FROM users WHERE CAST(id AS TEXT) LIKE ? ORDER BY (id = ?) DESC, last_seen DESC LIMIT ?",
-                           (q + "%", int(q), limit)).fetchall()
+        rows = _db.execute(
+            """
+            SELECT * FROM users
+            WHERE CAST(id AS TEXT) LIKE ?
+            ORDER BY (CAST(id AS TEXT) = ?) DESC, last_seen DESC
+            LIMIT ?
+            """,
+            (q + "%", q, limit)
+        ).fetchall()
+
     else:
-        rows = _db.execute("SELECT * FROM users WHERE name LIKE ? ORDER BY last_seen DESC LIMIT ?", ("%" + q + "%", limit)).fetchall()
+        rows = _db.execute(
+            "SELECT * FROM users WHERE name LIKE ? ORDER BY last_seen DESC LIMIT ?",
+            ("%" + q + "%", limit)
+        ).fetchall()
+
     return [_brief(r) for r in rows]
 
 
