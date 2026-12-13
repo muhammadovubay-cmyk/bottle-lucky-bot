@@ -398,6 +398,9 @@ def reset_wheel(uid: int) -> bool:
 
 
 def set_ban(uid: int, banned: bool, reason: str = "") -> bool:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
     if not isinstance(banned, bool):
         raise ValueError("Ban qiymati True yoki False bo'lishi kerak")
 
@@ -413,7 +416,6 @@ def set_ban(uid: int, banned: bool, reason: str = "") -> bool:
 
     _db.commit()
     return cur.rowcount == 1
-
 
 def is_banned(uid: int):
     r = _db.execute("SELECT banned, ban_reason FROM users WHERE id=?", (uid,)).fetchone()
