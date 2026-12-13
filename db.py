@@ -132,11 +132,21 @@ def touch_user(uid: int, name: str, photo: str) -> int:
         raise
 
 def load_user(uid: int) -> dict:
-    row = _db.execute("SELECT name, photo, hearts, xp FROM users WHERE id=?", (uid,)).fetchone()
+    """Foydalanuvchi ma'lumotlarini xavfsiz yuklaydi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return {"name": "?", "photo": "", "hearts": 0, "xp": 0}
+
+    row = _db.execute(
+        "SELECT name, photo, hearts, xp FROM users WHERE id=?",
+        (uid,)
+    ).fetchone()
+
     if row is None:
         return {"name": "?", "photo": "", "hearts": 0, "xp": 0}
-    return dict(row)
 
+    return dict(row)
+    
 def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: int = 0) -> None:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
