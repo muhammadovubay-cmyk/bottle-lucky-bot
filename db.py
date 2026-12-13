@@ -375,8 +375,10 @@ def adjust_hearts(uid: int, delta: int) -> None:
     )
     _db.commit()
 
-
 def set_field(uid: int, field: str, value: int) -> None:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
     if field not in ("hearts", "xp"):
         raise ValueError("Noto'g'ri maydon")
 
@@ -388,6 +390,7 @@ def set_field(uid: int, field: str, value: int) -> None:
         (max(0, value), uid)
     )
     _db.commit()
+
 
 def reset_wheel(uid: int) -> bool:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
