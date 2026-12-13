@@ -348,11 +348,20 @@ def wheel_cooldown() -> int:
 
 # ====================== ROLLAR (ID bo'yicha) ======================
 def role_of(uid: int):
-    """'owner' (OWNER_ID), 'admin' (admin panel orqali qo'shilgan) yoki None."""
+    """'owner', 'admin' yoki None."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return None
+
     if uid in OWNER_IDS:
         return "owner"
-    if _db.execute("SELECT 1 FROM admins WHERE id=?", (uid,)).fetchone():
+
+    if _db.execute(
+        "SELECT 1 FROM admins WHERE id=?",
+        (uid,)
+    ).fetchone():
         return "admin"
+
     return None
 
 
