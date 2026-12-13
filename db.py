@@ -595,20 +595,46 @@ def add_report(reporter: int, target: int, reason: str) -> bool:
         _db.rollback()
         raise
 
-
 def list_reports(limit: int = 50) -> list:
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise ValueError("Limit butun son bo'lishi kerak")
+
+    limit = max(1, min(limit, 100))
+
     rows = _db.execute(
-        """SELECT r.id, r.ts, r.reporter, r.target, r.reason, ur.name AS rname, ut.name AS tname,
-                  (SELECT COUNT(*) FROM reports x WHERE x.target = r.target AND x.closed = 0) AS cnt
-           FROM reports r LEFT JOIN users ur ON ur.id = r.reporter LEFT JOIN users ut ON ut.id = r.target
-           WHERE r.closed = 0 ORDER BY r.id DESC LIMIT ?""", (limit,)).fetchall()
+        """
+        SELECT r.id, r.ts, r.reporter, r.target, r.reason,
+               ur.name AS rname, ut.name AS tname,
+               (
+                   SELECT COUNT(*)
+                   FROM reports x
+                   WHERE x.target = r.target AND x.closed = 0
+               ) AS cnt
+        FROM reports r
+        LEFT JOIN users ur ON ur.id = r.reporter
+        LEFT JOIN users ut ON ut.id = r.target
+        WHERE r.closed = 0
+        ORDER BY r.id DESC
+        LIMIT ?
+        """,
+        (limit,)
+    ).fetchall()
+
     return [dict(r) for r in rows]
 
 
-def close_reports_for(target: int) -> None:
-    _db.execute("UPDATE reports SET closed = 1 WHERE target = ?", (target,))
+
+def close_reports_for(target: int) -> int:
+    if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
+    cur = _db.execute(
+        "UPDATE reports SET closed = 1 WHERE target = ? AND closed = 0",
+        (target,)
+    )
     _db.commit()
 
+    return cur.rowcount
 
 # ---------- ramkalar do'koni ----------
 FRAMES = {"rose": 80, "gold": 100, "ice": 120, "neon": 150, "fire": 200, "royal": 300, "rainbow": 400}   # narx (yurak); xizmatda ham shu
