@@ -410,11 +410,41 @@ def role_of(uid: int):
 
 
 def add_admin(uid: int, by: int) -> None:
-    _db.execute("INSERT OR IGNORE INTO admins(id, added_by, added_at) VALUES(?,?,?)", (uid, by, int(time.time())))
+    """Yangi adminni xavfsiz qo'shadi."""
+
+    if (
+        isinstance(uid, bool)
+        or not isinstance(uid, int)
+        or uid <= 0
+    ):
+        raise ValueError("Admin ID noto'g'ri")
+
+    if (
+        isinstance(by, bool)
+        or not isinstance(by, int)
+        or by <= 0
+    ):
+        raise ValueError("Qo'shuvchi ID noto'g'ri")
+
+    if uid == by:
+        raise ValueError("O'zingizni admin qila olmaysiz")
+
+    _db.execute(
+        "INSERT OR IGNORE INTO admins(id, added_by, added_at) VALUES(?,?,?)",
+        (uid, by, int(time.time()))
+    )
     _db.commit()
 
 
 def remove_admin(uid: int) -> None:
+    """Adminni xavfsiz o'chiradi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+
+    if uid in OWNER_IDS:
+        raise ValueError("Ownerni adminlar ro'yxatidan o'chirib bo'lmaydi")
+
     _db.execute("DELETE FROM admins WHERE id=?", (uid,))
     _db.commit()
 
