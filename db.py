@@ -457,14 +457,25 @@ def _brief(r) -> dict:
 
 
 def user_detail(uid: int):
-    r = _db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    """Foydalanuvchi ma'lumotlarini xavfsiz qaytaradi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return None
+
+    r = _db.execute(
+        "SELECT * FROM users WHERE id=?",
+        (uid,)
+    ).fetchone()
+
     if r is None:
         return None
+
     d = dict(r)
     d["level"] = level_of(d["xp"])
     d["muted_left"] = max(0, int(d["muted_until"] - time.time()))
     d["wheel_left"] = wheel_left(uid)
     d["rank"] = rank_of(uid)
+
     return d
 
 
