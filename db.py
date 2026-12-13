@@ -384,9 +384,17 @@ def set_field(uid: int, field: str, value: int) -> None:
     )
     _db.commit()
 
-def reset_wheel(uid: int) -> None:
-    _db.execute("UPDATE users SET last_wheel = 0 WHERE id=?", (uid,))
+def reset_wheel(uid: int) -> bool:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
+    cur = _db.execute(
+        "UPDATE users SET last_wheel = 0 WHERE id=?",
+        (uid,)
+    )
     _db.commit()
+
+    return cur.rowcount == 1
 
 
 def set_ban(uid: int, banned: bool, reason: str = "") -> bool:
