@@ -738,9 +738,29 @@ def log_action(admin: int, action: str, target=None, detail: str = "") -> None:
 
 
 def get_log(limit: int = 50) -> list:
+    """Admin jurnalini xavfsiz qaytaradi."""
+
+    if (
+        isinstance(limit, bool)
+        or not isinstance(limit, int)
+        or limit <= 0
+    ):
+        limit = 50
+
+    limit = min(limit, 100)
+
     rows = _db.execute(
-        "SELECT l.ts, l.admin, COALESCE(u.name, '') AS aname, l.action, l.target, l.detail "
-        "FROM admin_log l LEFT JOIN users u ON u.id = l.admin ORDER BY l.id DESC LIMIT ?", (limit,)).fetchall()
+        """
+        SELECT l.ts, l.admin, COALESCE(u.name, '') AS aname,
+               l.action, l.target, l.detail
+        FROM admin_log l
+        LEFT JOIN users u ON u.id = l.admin
+        ORDER BY l.id DESC
+        LIMIT ?
+        """,
+        (limit,)
+    ).fetchall()
+
     return [dict(r) for r in rows]
 
 
