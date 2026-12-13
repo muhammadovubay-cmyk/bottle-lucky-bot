@@ -401,9 +401,30 @@ def delete_user(uid: int) -> None:
 
 
 def give_all(hearts: int) -> int:
-    cur = _db.execute("UPDATE users SET hearts = hearts + ? WHERE banned = 0", (hearts,))
-    _db.commit()
-    return cur.rowcount
+    if (
+        isinstance(hearts, bool)
+        or not isinstance(hearts, int)
+        or hearts < 0
+    ):
+        raise ValueError("Yurak miqdori noto'g'ri")
+
+    if hearts == 0:
+        return 0
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        cur = _db.execute(
+            "UPDATE users SET hearts = hearts + ? WHERE banned = 0",
+            (hearts,)
+        )
+
+        _db.commit()
+        return cur.rowcount
+
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def all_user_ids() -> list:
