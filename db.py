@@ -196,12 +196,27 @@ def top_users(limit: int = 20) -> list:
 
 
 def rank_of(uid: int) -> int:
-    me = load_user(uid)
+    """Foydalanuvchining reytingdagi o'rnini qaytaradi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return 0
+
+    me = _db.execute(
+        "SELECT hearts, xp FROM users WHERE id=?",
+        (uid,)
+    ).fetchone()
+
+    if me is None:
+        return 0
+
     return _db.execute(
-        "SELECT COUNT(*)+1 FROM users WHERE hearts > ? OR (hearts = ? AND xp > ?)",
+        """
+        SELECT COUNT(*) + 1
+        FROM users
+        WHERE hearts > ? OR (hearts = ? AND xp > ?)
+        """,
         (me["hearts"], me["hearts"], me["xp"]),
     ).fetchone()[0]
-
 
 def wheel_left(uid: int) -> int:
     """Baraban qayta aylantirilguncha qolgan soniyalar (0 = tayyor)."""
