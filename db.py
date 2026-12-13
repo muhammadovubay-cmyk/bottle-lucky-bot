@@ -430,6 +430,9 @@ def is_banned(uid: int):
 
 
 def set_mute(uid: int, minutes: int) -> None:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
     if isinstance(minutes, bool) or not isinstance(minutes, int):
         raise ValueError("Mute muddati butun son bo'lishi kerak")
 
