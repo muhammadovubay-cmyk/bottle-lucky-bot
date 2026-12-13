@@ -239,22 +239,58 @@ def all_settings() -> dict:
 
 
 def set_setting(key: str, value):
-    """Qiymatni tekshirib saqlaydi; to'g'rilangan qiymatni qaytaradi."""
+    """Qiymatni tekshirib, xavfsiz saqlaydi."""
+
     if key not in SETTING_DEFAULTS:
-        raise ValueError("noma'lum sozlama")
-    if isinstance(SETTING_DEFAULTS[key], int):
-        value = int(value)
+        raise ValueError("Noma'lum sozlama")
+
+    default = SETTING_DEFAULTS[key]
+
+    if isinstance(default, int):
+        if isinstance(value, bool) or not isinstance(value, (int, str)):
+            raise ValueError("Sozlama qiymati noto'g'ri")
+
+        try:
+            if isinstance(value, str):
+                value = value.strip()
+                if not value or not value.lstrip("+-").isdigit():
+                    raise ValueError
+            value = int(value)
+        except (ValueError, TypeError):
+            raise ValueError("Butun son talab qilinadi")
+
         if key in ("chat_enabled", "maintenance"):
             value = 1 if value else 0
+
+        elif key == "wheel_hours":
+            value = max(1, min(value, 24 * 30))
+
         else:
             value = max(0, min(value, 100000))
-        if key == "wheel_hours":
-            value = max(1, min(value, 24 * 30))
+
     else:
         value = str(value)[:200]
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        _db.execute(
+            """
+            INSERT INTO settings(key, value)
+            VALUES(?, ?)
+            ON CONFLICT(key)
+            DO UPDATE SET value=excluded.value
+            """,
+            (key, str(value))
+        )
+
+        _db.commit()
+
+    except Exception:
+        _db.rollback()
+        raise
+
     _settings[key] = value
-    _db.execute("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, str(value)))
-    _db.commit()
     return value
 
 
