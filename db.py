@@ -823,8 +823,17 @@ _db.commit()
 
 
 def owned_frames(uid: int) -> list:
-    return [r["frame"] for r in _db.execute("SELECT frame FROM user_frames WHERE uid=? ORDER BY ts", (uid,)).fetchall()]
+    """Foydalanuvchining ramkalarini xavfsiz qaytaradi."""
 
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return []
+
+    rows = _db.execute(
+        "SELECT frame FROM user_frames WHERE uid=? ORDER BY ts",
+        (uid,)
+    ).fetchall()
+
+    return [r["frame"] for r in rows]
 
 def get_frame(uid: int) -> str:
     row = _db.execute("SELECT frame FROM users WHERE id=?", (uid,)).fetchone()
