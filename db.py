@@ -712,8 +712,28 @@ def stats() -> dict:
 
 # ====================== JURNAL ======================
 def log_action(admin: int, action: str, target=None, detail: str = "") -> None:
-    _db.execute("INSERT INTO admin_log(ts, admin, action, target, detail) VALUES(?,?,?,?,?)",
-                (int(time.time()), admin, action, target, str(detail)[:200]))
+    """Admin harakatini xavfsiz jurnalga yozadi."""
+
+    if isinstance(admin, bool) or not isinstance(admin, int) or admin <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+
+    if not isinstance(action, str) or not action.strip():
+        raise ValueError("Harakat nomi noto'g'ri")
+
+    if target is not None:
+        if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
+            raise ValueError("Maqsad ID noto'g'ri")
+
+    if not isinstance(detail, str):
+        raise ValueError("Tafsilot noto'g'ri")
+
+    _db.execute(
+        """
+        INSERT INTO admin_log(ts, admin, action, target, detail)
+        VALUES(?,?,?,?,?)
+        """,
+        (int(time.time()), admin, action.strip()[:100], target, detail[:200])
+    )
     _db.commit()
 
 
