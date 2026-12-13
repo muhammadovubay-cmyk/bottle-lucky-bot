@@ -395,7 +395,17 @@ def list_admins() -> list:
 
 # ====================== FOYDALANUVCHILAR (admin uchun) ======================
 def user_exists(uid: int) -> bool:
-    return _db.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone() is not None
+    """Foydalanuvchi mavjudligini xavfsiz tekshiradi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return False
+
+    return (
+        _db.execute(
+            "SELECT 1 FROM users WHERE id=?",
+            (uid,)
+        ).fetchone() is not None
+    )
 
 
 def find_users(q: str, limit: int = 20) -> list:
