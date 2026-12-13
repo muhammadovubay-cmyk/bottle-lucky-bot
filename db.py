@@ -68,24 +68,55 @@ def level_of(xp: int) -> int:
 
 
 def touch_user(uid: int, name: str, photo: str) -> int:
-    """Kirganda chaqiriladi: foydalanuvchini yaratadi/yangilaydi. Bonus yuraklar sonini qaytaradi."""
+    """Foydalanuvchini yaratadi/yangilaydi va bonusni atomik beradi."""
     now = int(time.time())
     today = time.strftime("%Y-%m-%d", time.gmtime(now))
-    row = _db.execute("SELECT photo, last_bonus FROM users WHERE id=?", (uid,)).fetchone()
-    if row is None:
-        _db.execute(
-            "INSERT INTO users(id,name,photo,hearts,created,last_seen,last_bonus) VALUES(?,?,?,?,?,?,?)",
-            (uid, name, photo, get_setting("welcome_hearts"), now, now, today),
-        )
-        bonus = get_setting("welcome_hearts")
-    else:
-        bonus = get_setting("daily_hearts") if row["last_bonus"] != today else 0
-        _db.execute(
-            "UPDATE users SET name=?, photo=?, hearts=hearts+?, last_seen=?, last_bonus=? WHERE id=?",
-            (name, photo or row["photo"], bonus, now, today, uid),
-        )
-    _db.commit()
-    return bonus
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        row = _db.execute(
+            "SELECT photo, last_bonus FROM users WHERE id=?",
+            (uid,)
+        ).fetchone()
+
+        if row is None:
+            bonus = get_setting("welcome_hearts")
+
+            _db.execute(
+                """
+                INSERT INTO users(
+                    id, name, photo, hearts,
+                    created, last_seen, last_bonus
+                )
+                VALUES(?,?,?,?,?,?,?)
+                """,
+                (uid, name, photo, bonus, now, now, today)
+            )
+
+        else:
+            bonus = (
+                get_setting("daily_hearts")
+                if row["last_bonus"] != today
+                else 0
+            )
+
+            _db.execute(
+                """
+                UPDATE users
+                SET name=?, photo=?, hearts=hearts+?,
+                    last_seen=?, last_bonus=?
+                WHERE id=?
+                """,
+                (name, photo or row["photo"], bonus, now, today, uid)
+            )
+
+        _db.commit()
+        return bonus
+
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def load_user(uid: int) -> dict:
