@@ -126,6 +126,9 @@ def load_user(uid: int) -> dict:
     return dict(row)
 
 def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: int = 0) -> None:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
     values = (hearts, xp, spins, picked)
 
     if any(
@@ -139,7 +142,6 @@ def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: in
         (hearts, xp, spins, picked, uid),
     )
     _db.commit()
-
 
 
 def top_users(limit: int = 20) -> list:
