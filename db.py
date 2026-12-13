@@ -363,6 +363,9 @@ def user_detail(uid: int):
 
 
 def adjust_hearts(uid: int, delta: int) -> None:
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
     if isinstance(delta, bool) or not isinstance(delta, int):
         raise ValueError("Yurak miqdori butun son bo'lishi kerak")
 
