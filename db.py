@@ -682,6 +682,13 @@ def get_frame(uid: int) -> str:
 
 def buy_frame(uid: int, frame: str):
     """Ramkani yurak evaziga atomik sotib oladi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return "Foydalanuvchi ID noto'g'ri"
+
+    if not isinstance(frame, str):
+        return "Ramka nomi noto'g'ri"
+
     price = FRAMES.get(frame)
 
     if price is None:
@@ -719,7 +726,6 @@ def buy_frame(uid: int, frame: str):
     except Exception:
         _db.rollback()
         raise
-
 
 def set_frame(uid: int, frame: str) -> bool:
     if frame != "" and frame not in owned_frames(uid):
