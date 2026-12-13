@@ -157,12 +157,30 @@ def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: in
 
 
 def top_users(limit: int = 20) -> list:
+    """Reytingdagi foydalanuvchilarni xavfsiz qaytaradi."""
+
+    if (
+        isinstance(limit, bool)
+        or not isinstance(limit, int)
+        or limit <= 0
+    ):
+        limit = 20
+
+    limit = min(limit, 100)
+
     rows = _db.execute(
         "SELECT id, name, photo, hearts, xp FROM users ORDER BY hearts DESC, xp DESC, id LIMIT ?",
         (limit,),
     ).fetchall()
+
     return [
-        {"id": r["id"], "name": r["name"], "photo": r["photo"], "hearts": r["hearts"], "level": level_of(r["xp"])}
+        {
+            "id": r["id"],
+            "name": r["name"],
+            "photo": r["photo"],
+            "hearts": r["hearts"],
+            "level": level_of(r["xp"]),
+        }
         for r in rows
     ]
 
