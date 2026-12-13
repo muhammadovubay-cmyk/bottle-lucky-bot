@@ -389,9 +389,22 @@ def reset_wheel(uid: int) -> None:
     _db.commit()
 
 
-def set_ban(uid: int, banned: bool, reason: str = "") -> None:
-    _db.execute("UPDATE users SET banned=?, ban_reason=? WHERE id=?", (1 if banned else 0, reason[:100] if banned else "", uid))
+def set_ban(uid: int, banned: bool, reason: str = "") -> bool:
+    if not isinstance(banned, bool):
+        raise ValueError("Ban qiymati True yoki False bo'lishi kerak")
+
+    if not isinstance(reason, str):
+        raise ValueError("Ban sababi matn bo'lishi kerak")
+
+    reason = reason.strip()[:100] if banned else ""
+
+    cur = _db.execute(
+        "UPDATE users SET banned=?, ban_reason=? WHERE id=?",
+        (int(banned), reason, uid)
+    )
+
     _db.commit()
+    return cur.rowcount == 1
 
 
 def is_banned(uid: int):
