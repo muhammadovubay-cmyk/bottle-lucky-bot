@@ -422,7 +422,29 @@ def wheel_cooldown() -> int:
     return int(get_setting("wheel_hours")) * 3600
 
 
+def role_of(uid: int):
+    """Foydalanuvchining rolini aniqlaydi."""
 
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        return None
+
+    if uid in OWNER_IDS:
+        return "owner"
+
+    row = _db.execute(
+        "SELECT role FROM admins WHERE id=?",
+        (uid,)
+    ).fetchone()
+
+    if row is None:
+        return None
+
+    role = row["role"]
+
+    if role in ("admin", "chief"):
+        return role
+
+    return None
 # ====================== FOYDALANUVCHILAR (admin uchun) ======================
 def user_exists(uid: int) -> bool:
     """Foydalanuvchi mavjudligini xavfsiz tekshiradi."""
