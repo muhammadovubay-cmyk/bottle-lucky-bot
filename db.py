@@ -474,6 +474,31 @@ def add_admin(uid: int, by: int) -> bool:
     return cur.rowcount == 1
 
 
+def set_chief_admin(uid: int, by: int) -> bool:
+    """Faqat OWNER oddiy adminni CHIEF darajasiga ko'taradi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+
+    if isinstance(by, bool) or not isinstance(by, int) or by <= 0:
+        raise ValueError("Tayinlovchi ID noto'g'ri")
+
+    if role_of(by) != "owner":
+        raise PermissionError("Faqat OWNER bosh admin tayinlay oladi")
+
+    cur = _db.execute(
+        """
+        UPDATE admins
+        SET role='chief'
+        WHERE id=? AND role='admin'
+        """,
+        (uid,)
+    )
+
+    _db.commit()
+    return cur.rowcount == 1
+
+
 def remove_admin(uid: int, by: int) -> bool:
     """OWNER barcha adminlarni, CHIEF esa faqat oddiy adminni o'chiradi."""
 
