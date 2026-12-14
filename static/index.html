@@ -1878,16 +1878,28 @@ function admAdmins(body) {
     (m.admins || []).forEach(a => {
       const r = userRow({ id: a.id, name: a.name || "Noma'lum", role: a.role }, "ID " + a.id);
       r.onclick = null;
-      if (myRole === "owner" && a.role === "admin") {
+      if (
+  (myRole === "owner" && (a.role === "admin" || a.role === "chief")) ||
+  (myRole === "chief" && a.role === "admin")
+) {
         const x = ah("button", "abtn red", "Olib tashlash");
         confirmBtn(x, () => aSend("admin_del", { id: a.id }, r2 => r2.err ? admFlash(r2.err, true) : (admFlash("Admin olib tashlandi ✔"), load())));
         r.appendChild(x);
       }
+       if (myRole === "owner" && a.role === "admin") {
+        const promote = ah("button", "abtn green", "👑 CHIEF qilish");
+        confirmBtn(promote, () => aSend("admin_chief", { id: a.id }, r2 => {
+          if (r2.err) return admFlash(r2.err, true);
+          admFlash("Bosh admin tayinlandi ✔");
+          load();
+        }));
+        r.appendChild(promote);
+      } 
       box.appendChild(r);
     });
   });
   load();
-  if (myRole !== "owner") { body.appendChild(ah("div", "mnote", "Adminlarni faqat ega qo'sha va olib tashlay oladi.")); return; }
+  if (myRole !== "owner" && myRole !== "chief") { body.appendChild(ah("div", "mnote", "Adminlarni faqat ega va bosh admin boshqarishi mumkin.")); return; }
   const c = ah("div", "acard"), r = ah("div", "arow"), i = ah("input", "ain"), b = ah("button", "abtn green", "➕ Admin qo'shish");
   c.appendChild(ah("h4", null, "Telegram ID raqami bo'yicha admin qo'shish"));
   i.type = "number"; i.placeholder = "Masalan: 123456789"; r.append(i, b); c.append(r, ah("div", "mnote", "ID ni bilish uchun odam botga /id deb yozsin."));
