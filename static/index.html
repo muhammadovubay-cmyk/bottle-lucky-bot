@@ -1676,6 +1676,7 @@ function renderAdm() {
 }
 function tagsInto(el, u) {
   if (u.role === "owner") el.appendChild(ah("span", "tag own", "EGA"));
+  else if (u.role === "chief") el.appendChild(ah("span", "tag own", "BOSH ADMIN"));
   else if (u.role === "admin") el.appendChild(ah("span", "tag adm", "ADMIN"));
   if (u.online) el.appendChild(ah("span", "tag on", "ONLINE"));
   if (u.banned) el.appendChild(ah("span", "tag ban", "BAN"));
