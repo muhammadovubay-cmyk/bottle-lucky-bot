@@ -432,7 +432,7 @@ def role_of(uid: int):
 
 
 def add_admin(uid: int, by: int) -> None:
-    """Yangi adminni xavfsiz qo'shadi."""
+    """Yangi adminni faqat OWNER qo'sha oladi."""
 
     if (
         isinstance(uid, bool)
@@ -447,6 +447,9 @@ def add_admin(uid: int, by: int) -> None:
         or by <= 0
     ):
         raise ValueError("Qo'shuvchi ID noto'g'ri")
+
+    if role_of(by) != "owner":
+        raise PermissionError("Faqat OWNER admin qo'sha oladi")
 
     if uid == by:
         raise ValueError("O'zingizni admin qila olmaysiz")
