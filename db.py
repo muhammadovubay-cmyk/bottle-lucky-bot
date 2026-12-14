@@ -54,6 +54,13 @@ for _name, _ddl in (("banned", "INTEGER NOT NULL DEFAULT 0"), ("ban_reason", "TE
     if _name not in _cols:
         _db.execute(f"ALTER TABLE users ADD COLUMN {_name} {_ddl}")
 _db.execute("CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY, added_by INTEGER, added_at INTEGER NOT NULL)")
+# Adminlar uchun rol ustuni (eski bazalarni ham saqlab qoladi)
+_admin_cols = [r[1] for r in _db.execute("PRAGMA table_info(admins)")]
+
+if "role" not in _admin_cols:
+    _db.execute(
+        "ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'"
+    )
 _db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
 _db.execute("""CREATE TABLE IF NOT EXISTS admin_log(
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, admin INTEGER NOT NULL,
@@ -414,75 +421,6 @@ def set_setting(key: str, value):
 def wheel_cooldown() -> int:
     return int(get_setting("wheel_hours")) * 3600
 
-
-# ====================== ROLLAR (ID bo'yicha) ======================
-def role_of(uid: int):
-    """'owner', 'admin' yoki None."""
-
-    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
-        return None
-
-    if uid in OWNER_IDS:
-        return "owner"
-
-    if _db.execute(
-        "SELECT 1 FROM admins WHERE id=?",
-        (uid,)
-    ).fetchone():
-        return "admin"
-
-    return None
-
-
-def add_admin(uid: int, by: int) -> None:
-    """Yangi adminni faqat OWNER qo'sha oladi."""
-
-    if (
-        isinstance(uid, bool)
-        or not isinstance(uid, int)
-        or uid <= 0
-    ):
-        raise ValueError("Admin ID noto'g'ri")
-
-    if (
-        isinstance(by, bool)
-        or not isinstance(by, int)
-        or by <= 0
-    ):
-        raise ValueError("Qo'shuvchi ID noto'g'ri")
-
-    if role_of(by) != "owner":
-        raise PermissionError("Faqat OWNER admin qo'sha oladi")
-
-    if uid == by:
-        raise ValueError("O'zingizni admin qila olmaysiz")
-
-    _db.execute(
-        "INSERT OR IGNORE INTO admins(id, added_by, added_at) VALUES(?,?,?)",
-        (uid, by, int(time.time()))
-    )
-    _db.commit()
-
-
-def remove_admin(uid: int) -> None:
-    """Adminni xavfsiz o'chiradi."""
-
-    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
-        raise ValueError("Admin ID noto'g'ri")
-
-    if uid in OWNER_IDS:
-        raise ValueError("Ownerni adminlar ro'yxatidan o'chirib bo'lmaydi")
-
-    _db.execute("DELETE FROM admins WHERE id=?", (uid,))
-    _db.commit()
-
-
-def list_admins() -> list:
-    out = [{"id": i, "name": load_user(i)["name"] if user_exists(i) else "", "role": "owner"} for i in sorted(OWNER_IDS)]
-    for r in _db.execute("SELECT a.id, COALESCE(u.name, '') AS name FROM admins a LEFT JOIN users u ON u.id = a.id ORDER BY a.added_at"):
-        if r["id"] not in OWNER_IDS:
-            out.append({"id": r["id"], "name": r["name"], "role": "admin"})
-    return out
 
 
 # ====================== FOYDALANUVCHILAR (admin uchun) ======================
