@@ -445,6 +445,33 @@ def role_of(uid: int):
         return role
 
     return None
+
+
+def add_admin(uid: int, by: int) -> bool:
+    """Faqat OWNER yangi oddiy admin tayinlaydi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+
+    if isinstance(by, bool) or not isinstance(by, int) or by <= 0:
+        raise ValueError("Tayinlovchi ID noto'g'ri")
+
+    if role_of(by) != "owner":
+        raise PermissionError("Faqat OWNER admin tayinlay oladi")
+
+    if uid == by:
+        raise ValueError("O'zingizni admin qila olmaysiz")
+
+    cur = _db.execute(
+        """
+        INSERT OR IGNORE INTO admins(id, added_by, added_at, role)
+        VALUES(?,?,?,'admin')
+        """,
+        (uid, by, int(time.time()))
+    )
+
+    _db.commit()
+    return cur.rowcount == 1
 # ====================== FOYDALANUVCHILAR (admin uchun) ======================
 def user_exists(uid: int) -> bool:
     """Foydalanuvchi mavjudligini xavfsiz tekshiradi."""
