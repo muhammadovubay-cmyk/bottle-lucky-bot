@@ -456,9 +456,9 @@ def add_admin(uid: int, by: int) -> bool:
     if isinstance(by, bool) or not isinstance(by, int) or by <= 0:
         raise ValueError("Tayinlovchi ID noto'g'ri")
 
-    if role_of(by) != "owner":
-        raise PermissionError("Faqat OWNER admin tayinlay oladi")
-
+    if role_of(by) not in ("owner", "chief"):
+        raise PermissionError("Sizda admin tayinlash huquqi yo'q")
+        
     if uid == by:
         raise ValueError("O'zingizni admin qila olmaysiz")
 
@@ -472,6 +472,66 @@ def add_admin(uid: int, by: int) -> bool:
 
     _db.commit()
     return cur.rowcount == 1
+
+
+def remove_admin(uid: int, by: int) -> bool:
+    """OWNER barcha adminlarni, CHIEF esa faqat oddiy adminni o'chiradi."""
+
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+
+    if isinstance(by, bool) or not isinstance(by, int) or by <= 0:
+        raise ValueError("O'chiruvchi ID noto'g'ri")
+
+    actor_role = role_of(by)
+    target_role = role_of(uid)
+
+    if actor_role == "owner":
+        if target_role == "owner":
+            raise PermissionError("OWNER huquqini o'chirib bo'lmaydi")
+
+    elif actor_role == "chief":
+        if target_role != "admin":
+            raise PermissionError("CHIEF faqat oddiy adminni o'chira oladi")
+
+    else:
+        raise PermissionError("Sizda admin o'chirish huquqi yo'q")
+
+    cur = _db.execute(
+        "DELETE FROM admins WHERE id=?",
+        (uid,)
+    )
+
+    _db.commit()
+    return cur.rowcount == 1
+
+
+def list_admins():
+    """Barcha adminlarni rollari bilan qaytaradi."""
+
+    rows = _db.execute(
+        """
+        SELECT id, added_by, added_at, role
+        FROM admins
+        ORDER BY
+            CASE role
+                WHEN 'chief' THEN 0
+                WHEN 'admin' THEN 1
+                ELSE 2
+            END,
+            added_at ASC
+        """
+    ).fetchall()
+
+    return [
+        {
+            "id": row["id"],
+            "added_by": row["added_by"],
+            "added_at": row["added_at"],
+            "role": row["role"]
+        }
+        for row in rows
+    ]
 # ====================== FOYDALANUVCHILAR (admin uchun) ======================
 def user_exists(uid: int) -> bool:
     """Foydalanuvchi mavjudligini xavfsiz tekshiradi."""
