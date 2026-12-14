@@ -342,7 +342,7 @@ async def sync_hearts_later(room: Room, uid: int):
 REACTIONS = {"kiss", "cocktail", "tomato"}
 GIFTS = {"rose": ("🌹", 5), "choco": ("🍫", 10), "bear": ("🧸", 20), "gem": ("💎", 50)}
 REPORT_REASONS = {"spam", "haqorat", "soxta", "boshqa"}
-OWNER_ONLY = {"settings_set", "tgbroadcast", "give_all", "delete_user"}
+OWNER_ONLY = {"settings_set", "tgbroadcast", "give_all", "delete_user", "admin_chief"}
 MOD_ACTIONS = {"ban", "unban", "mute", "kick", "delete_user"}
 
 
@@ -520,7 +520,21 @@ async def handle_admin(ws, uid: int, data: dict):
         return await out(ok=True, count=count)
     if a == "admins":
         return await out(admins=db.list_admins())
+        
+    if a == "admin_chief":
+        if tid is None:
+            return await out(err="ID noto'g'ri")
 
+        try:
+            promoted = db.set_chief_admin(tid, uid)
+        except (ValueError, PermissionError) as e:
+            return await out(err=str(e))
+
+        if not promoted:
+            return await out(err="Bu foydalanuvchi oddiy admin emas")
+
+        db.log_action(uid, a, tid)
+        return await out(ok=True, admins=db.list_admins())
     if a == "admin_add":
         if tid is None or tid in db.OWNER_IDS:
             return await out(err="ID noto'g'ri yoki u allaqachon ega")
