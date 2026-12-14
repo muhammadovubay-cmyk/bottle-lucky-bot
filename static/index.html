@@ -1660,7 +1660,7 @@ function addAdminTile() {
 }
 function openAdmin() {
   $("adm").classList.add("on");
-  $("admtitle").textContent = "🛡️ Admin panel · " + (myRole === "owner" ? "Ega" : "Admin") + (demo ? " (demo)" : "");
+  $("admtitle").textContent = "🛡️ Admin panel · " + (myRole === "owner" ? "Ega" : myRole === "chief" ? "Bosh admin" : "Admin") + (demo ? " (demo)" : "");
   admUser = null; renderAdm();
 }
 function renderAdm() {
