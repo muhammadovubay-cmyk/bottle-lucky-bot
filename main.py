@@ -342,7 +342,7 @@ async def sync_hearts_later(room: Room, uid: int):
 REACTIONS = {"kiss", "cocktail", "tomato"}
 GIFTS = {"rose": ("🌹", 5), "choco": ("🍫", 10), "bear": ("🧸", 20), "gem": ("💎", 50)}
 REPORT_REASONS = {"spam", "haqorat", "soxta", "boshqa"}
-OWNER_ONLY = {"admin_add", "admin_del", "settings_set", "tgbroadcast", "give_all", "delete_user"}
+OWNER_ONLY = {"settings_set", "tgbroadcast", "give_all", "delete_user"}
 MOD_ACTIONS = {"ban", "unban", "mute", "kick", "delete_user"}
 
 
@@ -399,6 +399,10 @@ async def handle_admin(ws, uid: int, data: dict):
 
     if a in OWNER_ONLY and role != "owner":
         return await out(err="Bu amal faqat ega uchun")
+
+    if a in ("admin_add", "admin_del") and role not in ("owner", "chief"):
+        return await out(err="Sizda admin boshqarish huquqi yo'q")
+
     try:
         tid = int(data.get("id")) if data.get("id") not in (None, "") else None
     except (TypeError, ValueError):
