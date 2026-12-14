@@ -63,9 +63,12 @@ _db.commit()
 
 
 def level_of(xp: int) -> int:
-    """Daraja: 0 XP=1, 10 XP=2, 40 XP=3, 90 XP=4 ... (10*(L-1)^2 XP kerak)."""
-    return 1 + int((max(xp, 0) / 10) ** 0.5)
+    """Darajani XP qiymati asosida hisoblaydi."""
 
+    if isinstance(xp, bool) or not isinstance(xp, int):
+        raise ValueError("XP qiymati butun son bo'lishi kerak")
+
+    return 1 + int((max(xp, 0) / 10) ** 0.5)
 
 def touch_user(uid: int, name: str, photo: str) -> int:
     """Foydalanuvchini yaratadi/yangilaydi va bonusni atomik beradi."""
