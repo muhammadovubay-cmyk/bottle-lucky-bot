@@ -317,10 +317,32 @@ def profile(uid: int) -> dict:
 
 # ====================== SOZLAMALAR ======================
 _settings = dict(SETTING_DEFAULTS)
-for _r in _db.execute("SELECT key, value FROM settings"):
-    if _r["key"] in SETTING_DEFAULTS:
-        _settings[_r["key"]] = type(SETTING_DEFAULTS[_r["key"]])(_r["value"])
 
+for _r in _db.execute("SELECT key, value FROM settings"):
+    key = _r["key"]
+
+    if key not in SETTING_DEFAULTS:
+        continue
+
+    default = SETTING_DEFAULTS[key]
+
+    try:
+        if isinstance(default, int):
+            value = int(_r["value"])
+
+            if key in ("chat_enabled", "maintenance"):
+                value = 1 if value else 0
+            elif key == "wheel_hours":
+                value = max(1, min(value, 720))
+            else:
+                value = max(0, min(value, 100000))
+        else:
+            value = str(_r["value"])[:200]
+
+    except (ValueError, TypeError, OverflowError):
+        value = default
+
+    _settings[key] = value
 
 def get_setting(key: str):
     return _settings[key]
