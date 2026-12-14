@@ -520,18 +520,37 @@ async def handle_admin(ws, uid: int, data: dict):
         return await out(ok=True, count=count)
     if a == "admins":
         return await out(admins=db.list_admins())
+
     if a == "admin_add":
         if tid is None or tid in db.OWNER_IDS:
             return await out(err="ID noto'g'ri yoki u allaqachon ega")
-        db.add_admin(tid, uid)
+
+        try:
+            added = db.add_admin(tid, uid)
+        except (ValueError, PermissionError) as e:
+            return await out(err=str(e))
+
+        if not added:
+            return await out(err="Bu foydalanuvchi allaqachon admin")
+
         db.log_action(uid, a, tid)
         return await out(ok=True, admins=db.list_admins())
+
     if a == "admin_del":
         if tid is None:
             return await out(err="ID noto'g'ri")
-        db.remove_admin(tid)
+
+        try:
+            removed = db.remove_admin(tid, uid)
+        except (ValueError, PermissionError) as e:
+            return await out(err=str(e))
+
+        if not removed:
+            return await out(err="Admin topilmadi")
+
         db.log_action(uid, a, tid)
         return await out(ok=True, admins=db.list_admins())
+
     if a == "settings_get":
         return await out(settings=db.all_settings())
     if a == "settings_set":
