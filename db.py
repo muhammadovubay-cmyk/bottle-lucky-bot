@@ -23,6 +23,7 @@ SETTING_DEFAULTS = {
     "welcome_hearts": 5,      # birinchi kirganda beriladigan yurak
     "daily_hearts": 3,        # har kungi bonus
     "wheel_hours": 24,        # baraban qayta aylantirish oralig'i (soat)
+    "daily_earn_cap": 50,     # o'yin (aylantirish/o'pish) orqali kuniga eng ko'pi bilan yig'iladigan yurak
     "chat_enabled": 1,        # 1 = chat yoqiq
     "maintenance": 0,         # 1 = texnik ish rejimi (faqat adminlar kira oladi)
     "maintenance_msg": "Texnik ishlar olib borilmoqda. Tez orada qaytamiz!",
@@ -50,7 +51,8 @@ if "last_wheel" not in [r[1] for r in _db.execute("PRAGMA table_info(users)")]:
     _db.execute("ALTER TABLE users ADD COLUMN last_wheel INTEGER NOT NULL DEFAULT 0")
 _cols = [r[1] for r in _db.execute("PRAGMA table_info(users)")]
 for _name, _ddl in (("banned", "INTEGER NOT NULL DEFAULT 0"), ("ban_reason", "TEXT NOT NULL DEFAULT ''"),
-                    ("muted_until", "INTEGER NOT NULL DEFAULT 0")):
+                    ("muted_until", "INTEGER NOT NULL DEFAULT 0"),
+                    ("earn_day", "TEXT NOT NULL DEFAULT ''"), ("earn_hearts", "INTEGER NOT NULL DEFAULT 0")):
     if _name not in _cols:
         _db.execute(f"ALTER TABLE users ADD COLUMN {_name} {_ddl}")
 _db.execute("CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY, added_by INTEGER, added_at INTEGER NOT NULL)")
@@ -157,7 +159,11 @@ def load_user(uid: int) -> dict:
 
     return dict(row)
     
-def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: int = 0) -> None:
+def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: int = 0) -> int:
+    """O'yin natijasini yozadi. Yurak kunlik limit (daily_earn_cap) bilan cheklanadi.
+
+    Qaytaradi: haqiqatda berilgan yurak soni.
+    """
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
 
@@ -169,11 +175,39 @@ def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: in
     ):
         raise ValueError("Statistika qiymatlari manfiy bo'lishi mumkin emas")
 
-    _db.execute(
-        "UPDATE users SET hearts=hearts+?, xp=xp+?, spins=spins+?, picked=picked+? WHERE id=?",
-        (hearts, xp, spins, picked, uid),
-    )
-    _db.commit()
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+
+        row = _db.execute(
+            "SELECT earn_day, earn_hearts FROM users WHERE id=?",
+            (uid,)
+        ).fetchone()
+
+        if row is None:
+            _db.rollback()
+            return 0
+
+        used = row["earn_hearts"] if row["earn_day"] == today else 0
+        granted = min(hearts, max(0, int(get_setting("daily_earn_cap")) - used))
+
+        _db.execute(
+            """
+            UPDATE users
+            SET hearts=hearts+?, xp=xp+?, spins=spins+?, picked=picked+?,
+                earn_day=?, earn_hearts=?
+            WHERE id=?
+            """,
+            (granted, xp, spins, picked, today, used + granted, uid),
+        )
+
+        _db.commit()
+        return granted
+
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def top_users(limit: int = 20) -> list:
