@@ -278,7 +278,7 @@ async def handle_media(room: Room, uid: int, kind: str, data: dict):
     elif kind == "radio_play":
         try:
             i = int(data.get("i", -1))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return
         if not 0 <= i < len(mm["queue"]):
             return
@@ -405,7 +405,7 @@ async def handle_admin(ws, uid: int, data: dict):
 
     try:
         tid = int(data.get("id")) if data.get("id") not in (None, "") else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return await out(err="ID noto'g'ri")
     if tid is not None and a in MOD_ACTIONS:
         trole = db.role_of(tid)
@@ -736,7 +736,7 @@ async def ws_handler(request):
                 else:  # raqam bilan kirish
                     try:
                         num = int(data.get("num"))
-                    except (TypeError, ValueError):
+                    except (TypeError, ValueError, OverflowError):
                         await ws.send_str(json.dumps({"t": "table_err", "msg": "Stol raqamini kiriting"}))
                         continue
                     new = next((r for r in rooms if r.num == num), None)
@@ -785,7 +785,7 @@ async def ws_handler(request):
                 g = GIFTS.get(str(data.get("g", "")))
                 try:
                     to = int(data.get("to"))
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     continue
                 if not g or to == uid or to not in room.players:
                     continue
@@ -833,7 +833,7 @@ async def ws_handler(request):
 
                 try:
                     to = int(data.get("to"))
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     continue
                 reason = str(data.get("reason", ""))
                 if reason not in REPORT_REASONS or to == uid or not db.user_exists(to):
@@ -844,7 +844,7 @@ async def ws_handler(request):
             elif kind == "adm":
                 try:
                     await handle_admin(ws, uid, data)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     await ws.send_str(json.dumps({"t": "adm", "rid": data.get("rid"), "a": data.get("a"), "err": "Qiymat noto'g'ri"}))
 
             elif kind == "profile":
@@ -862,6 +862,8 @@ async def ws_handler(request):
                 await ws.send_str(
                     json.dumps({"t": "top", "users": db.top_users(20), "rank": db.rank_of(uid)})
                 )
+    except Exception:
+        log.exception("WebSocket xatosi (uid=%s)", uid)
     finally:
         if room:
             await leave_room(room, uid, ws)
@@ -966,6 +968,8 @@ async def yt_search(request):
         return web.json_response({"items": []})
     ip = request.remote or "?"
     now = time.time()
+    if len(_yt_hits) > 2000:  # xotira to'lib ketmasligi uchun
+        _yt_hits.clear()
     hits = [t for t in _yt_hits.get(ip, []) if now - t < 60]
     if len(hits) >= 10:  # bir IP daqiqasiga 10 ta qidiruv (kvotani asrash uchun)
         return web.json_response({"error": "rate"})
@@ -1017,6 +1021,9 @@ async def main():
     except Exception as e:
         log.error("BOT_TOKEN noto'g'ri yoki Telegram'ga ulanib bo'lmadi: %s", e)
         raise
+
+    if DEV:
+        log.warning("DEV=1 yoqilgan! Productionda o'chiring (dev: orqali kirish mumkin).")
 
     if not WEBAPP_URL.startswith("https://"):
         log.warning(
