@@ -52,6 +52,11 @@ BOT = None  # Telegram bot obyekti (admin e'lonlari uchun), main() da o'rnatilad
 YT_API_KEY = os.getenv("YT_API_KEY", "")   # YouTube Data API v3 kaliti (qidiruv va mashhurlar ro'yxati uchun)
 YT_REGION = os.getenv("YT_REGION", "UZ")   # "mashhur" ro'yxati qaysi davlat bo'yicha
 
+# Frontend: index.html ga tegmasdan, qo'shimcha fayllar sahifaga serverda qo'shiladi.
+STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+EXT_TAGS = '<link rel="stylesheet" href="/ext.css"><script src="/ext.js"></script>'
+SAFE_HEADERS = {"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"}
+
 
 # ---------- Telegram initData tekshiruvi ----------
 def check_init_data(init_data: str):
@@ -1022,13 +1027,46 @@ async def health(_):
     return web.Response(text="ok")
 
 
+_index_cache = {"mtime": None, "html": ""}
+
+
+async def index(request):
+    """static/index.html ni beradi; oxiriga kengaytma fayllari (ext.css/ext.js) teglarini qo'shadi."""
+    path = os.path.join(STATIC_DIR, "index.html")
+    try:
+        mtime = os.path.getmtime(path)
+        if _index_cache["mtime"] != mtime:
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            i = html.rfind("</body>")
+            html = (html[:i] + EXT_TAGS + html[i:]) if i != -1 else html + EXT_TAGS
+            _index_cache.update(mtime=mtime, html=html)
+    except OSError:
+        raise web.HTTPNotFound()
+    return web.Response(text=_index_cache["html"], content_type="text/html", charset="utf-8", headers=SAFE_HEADERS)
+
+
+def ext_file(name: str):
+    """Faqat bitta aniq faylni beradi (papka ochilmaydi, yo'l ko'rsatib bo'lmaydi)."""
+    path = os.path.join(STATIC_DIR, name)
+
+    async def handler(request):
+        if not os.path.isfile(path):
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers=SAFE_HEADERS)
+
+    return handler
+
+
 async def main():
     app = web.Application()
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/health", health)
     app.router.add_get("/api/yt/popular", yt_popular)
     app.router.add_get("/api/yt/search", yt_search)
-    app.router.add_get("/", lambda r: web.FileResponse("static/index.html"))
+    app.router.add_get("/", index)
+    app.router.add_get("/ext.js", ext_file("ext.js"))
+    app.router.add_get("/ext.css", ext_file("ext.css"))
 
     runner = web.AppRunner(app)
     await runner.setup()
