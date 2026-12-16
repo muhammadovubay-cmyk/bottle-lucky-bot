@@ -1,7 +1,11 @@
-"""Sovg'alar: atomik yuborish va tarix (yurak ayirish + XP berish + yozuv bitta tranzaksiyada)."""
+"""Sovg'alar: atomik yuborish va tarix (yurak ayirish + qabul qiluvchiga XP/yurak + yozuv bitta tranzaksiyada)."""
 import time
 
 import db
+
+# Qabul qiluvchi sovg'a narxining shuncha foizini YURAK sifatida oladi (qolgani yo'qoladi).
+# Yo'qolish akkauntlar o'rtasida sovg'a aylantirib XP/yurak yig'ishning oldini oladi.
+RECEIVER_HEART_PERCENT = 50
 
 _c = db._db  # db.py dagi umumiy ulanish (bitta oqim, asyncio)
 
@@ -15,6 +19,9 @@ _c.execute(
         cost     INTEGER NOT NULL
     )"""
 )
+# qabul qiluvchi olgan yurak (eski yozuvlar uchun 0)
+if "got" not in [r[1] for r in _c.execute("PRAGMA table_info(gifts)")]:
+    _c.execute("ALTER TABLE gifts ADD COLUMN got INTEGER NOT NULL DEFAULT 0")
 _c.execute("CREATE INDEX IF NOT EXISTS idx_gifts_sender ON gifts(sender, id DESC)")
 _c.execute("CREATE INDEX IF NOT EXISTS idx_gifts_receiver ON gifts(receiver, id DESC)")
 _c.commit()
@@ -28,12 +35,15 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
     """Sovg'ani atomik yuboradi.
 
     Qaytaradi: None = muvaffaqiyatli, "hearts" = yurak yetarli emas, "user" = noto'g'ri foydalanuvchi.
-    Yuboruvchidan `cost` yurak ayiriladi, qabul qiluvchiga `cost` XP beriladi va tarixga yoziladi.
+    Yuboruvchidan `cost` yurak ayiriladi; qabul qiluvchi `cost` XP va `cost * RECEIVER_HEART_PERCENT / 100`
+    yurak oladi; hammasi tarixga yoziladi.
     """
     if not (_valid_id(sender) and _valid_id(receiver)) or sender == receiver:
         return "user"
     if not isinstance(gift, str) or not gift or not _valid_id(cost):
         return "user"
+
+    got = cost * RECEIVER_HEART_PERCENT // 100
 
     try:
         _c.execute("BEGIN IMMEDIATE")
@@ -46,14 +56,17 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
             _c.rollback()
             return "hearts"
 
-        cur = _c.execute("UPDATE users SET xp = xp + ? WHERE id = ?", (cost, receiver))
+        cur = _c.execute(
+            "UPDATE users SET xp = xp + ?, hearts = hearts + ? WHERE id = ?",
+            (cost, got, receiver),
+        )
         if cur.rowcount != 1:
             _c.rollback()
             return "user"
 
         _c.execute(
-            "INSERT INTO gifts(ts, sender, receiver, gift, cost) VALUES(?,?,?,?,?)",
-            (int(time.time()), sender, receiver, gift[:16], cost),
+            "INSERT INTO gifts(ts, sender, receiver, gift, cost, got) VALUES(?,?,?,?,?,?)",
+            (int(time.time()), sender, receiver, gift[:16], cost, got),
         )
         _c.commit()
         return None
@@ -80,7 +93,7 @@ def list_gifts(uid: int, direction: str = "all", limit: int = 50) -> list:
 
     rows = _c.execute(
         f"""
-        SELECT g.id, g.ts, g.sender, g.receiver, g.gift, g.cost,
+        SELECT g.id, g.ts, g.sender, g.receiver, g.gift, g.cost, g.got,
                COALESCE(us.name, '?') AS sname, COALESCE(ur.name, '?') AS rname
         FROM gifts g
         LEFT JOIN users us ON us.id = g.sender
