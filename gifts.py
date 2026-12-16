@@ -3,9 +3,10 @@ import time
 
 import db
 
-# Qabul qiluvchi sovg'a narxining shuncha foizini YURAK sifatida oladi (qolgani yo'qoladi).
+# Qabul qiluvchi sovg'a narxining shuncha foizini YURAK va XP sifatida oladi (qolgani yo'qoladi).
 # Yo'qolish akkauntlar o'rtasida sovg'a aylantirib XP/yurak yig'ishning oldini oladi.
 RECEIVER_HEART_PERCENT = 50
+RECEIVER_XP_PERCENT = 50
 
 _c = db._db  # db.py dagi umumiy ulanish (bitta oqim, asyncio)
 
@@ -35,8 +36,8 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
     """Sovg'ani atomik yuboradi.
 
     Qaytaradi: None = muvaffaqiyatli, "hearts" = yurak yetarli emas, "user" = noto'g'ri foydalanuvchi.
-    Yuboruvchidan `cost` yurak ayiriladi; qabul qiluvchi `cost` XP va `cost * RECEIVER_HEART_PERCENT / 100`
-    yurak oladi; hammasi tarixga yoziladi.
+    Yuboruvchidan `cost` yurak ayiriladi; qabul qiluvchi `cost` ning RECEIVER_XP_PERCENT foizini XP,
+    RECEIVER_HEART_PERCENT foizini yurak sifatida oladi; hammasi tarixga yoziladi.
     """
     if not (_valid_id(sender) and _valid_id(receiver)) or sender == receiver:
         return "user"
@@ -44,6 +45,7 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
         return "user"
 
     got = cost * RECEIVER_HEART_PERCENT // 100
+    xp = cost * RECEIVER_XP_PERCENT // 100
 
     try:
         _c.execute("BEGIN IMMEDIATE")
@@ -58,7 +60,7 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
 
         cur = _c.execute(
             "UPDATE users SET xp = xp + ?, hearts = hearts + ? WHERE id = ?",
-            (cost, got, receiver),
+            (xp, got, receiver),
         )
         if cur.rowcount != 1:
             _c.rollback()
