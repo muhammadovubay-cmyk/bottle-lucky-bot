@@ -904,6 +904,17 @@ _yt_cache: dict = {}
 _yt_hits: dict = {}
 
 
+def client_ip(request) -> str:
+    """Haqiqiy mijoz IP'si. Proxy (Railway) X-Forwarded-For ning OXIRGI qiymatini o'zi qo'shadi,
+    shuning uchun mijoz yuborgan soxta qiymatlarga ishonmaymiz."""
+    xff = request.headers.get("X-Forwarded-For", "")
+    if xff:
+        last = xff.split(",")[-1].strip()
+        if last:
+            return last[:64]
+    return request.remote or "?"
+
+
 def yt_duration(iso: str) -> str:
     m = re.fullmatch(r"P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
     if not m:
@@ -966,7 +977,7 @@ async def yt_search(request):
     q = request.query.get("q", "").strip()[:80]
     if len(q) < 2:
         return web.json_response({"items": []})
-    ip = request.remote or "?"
+    ip = client_ip(request)
     now = time.time()
     if len(_yt_hits) > 2000:  # xotira to'lib ketmasligi uchun
         _yt_hits.clear()
