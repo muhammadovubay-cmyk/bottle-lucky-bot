@@ -25,6 +25,7 @@ from aiogram.types import (
 
 import db
 import gifts
+import ratings
 from backup import backup_loop
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bottle")
@@ -771,6 +772,7 @@ async def ws_handler(request):
                 if len(pr["sent"]) == 2 and all(v == "kiss" for v in pr["sent"].values()):
                     for u in (pr["a"], pr["b"]):  # ikkalasi ham o'pdi: ikkalasiga +2 yurak
                         db.add_stats(u, hearts=2, xp=1)
+                        ratings.add_kiss(u)  # o'pichlar reytingi uchun hisob
                         if u in room.players:
                             st2 = db.load_user(u)
                             room.players[u]["hearts"] = st2["hearts"]
@@ -856,16 +858,23 @@ async def ws_handler(request):
                 if now - last_prof < 0.5:
                     continue
                 last_prof = now
-                await ws.send_str(json.dumps({"t": "profile", **db.profile(uid)}))
+                await ws.send_str(json.dumps({"t": "profile", **db.profile(uid), **ratings.profile_stats(uid)}))
 
             elif kind == "top":
                 now = time.time()
                 if now - last_top < 1:
                     continue
                 last_top = now
-                await ws.send_str(
-                    json.dumps({"t": "top", "users": db.top_users(20), "rank": db.rank_of(uid)})
-                )
+                rk = data.get("k")
+                if isinstance(rk, str) and rk in ratings.KINDS:
+                    # yangi reytinglar: "kisses" | "gifts" | "xp"
+                    await ws.send_str(json.dumps({
+                        "t": "top", "k": rk, "users": ratings.top(rk, 20), "rank": ratings.rank_in(rk, uid)
+                    }))
+                else:
+                    await ws.send_str(
+                        json.dumps({"t": "top", "users": db.top_users(20), "rank": db.rank_of(uid)})
+                    )
     except Exception:
         log.exception("WebSocket xatosi (uid=%s)", uid)
     finally:
