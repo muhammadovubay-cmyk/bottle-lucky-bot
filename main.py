@@ -24,6 +24,7 @@ from aiogram.types import (
 )
 
 import db
+import gifts
 from backup import backup_loop
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bottle")
@@ -790,10 +791,13 @@ async def ws_handler(request):
                 if not g or to == uid or to not in room.players:
                     continue
                 emoji, cost = g
-                if not db.spend_hearts(uid, cost):
+                # yurak ayirish + qabul qiluvchiga XP + tarixga yozish: bitta atomik tranzaksiya
+                res = gifts.send_gift(uid, to, emoji, cost)
+                if res == "hearts":
                     await ws.send_str(json.dumps({"t": "gift_err", "msg": "Yurak yetarli emas"}))
                     continue
-                db.add_stats(to, xp=cost)  # qabul qiluvchi XP oladi (yurak o'tkazilmaydi: akkaunt fermasiga yo'l qo'ymaslik uchun)
+                if res is not None:
+                    continue
                 for u in (uid, to):
                     st2 = db.load_user(u)
                     room.players[u]["hearts"] = st2["hearts"]
