@@ -96,12 +96,13 @@ def rank_in(kind: str, uid: int) -> int:
 
 
 def profile_stats(uid: int) -> dict:
-    """Profil statistikasi uchun: o'pichlar, olingan va yuborilgan sovg'alar soni."""
+    """Profil statistikasi uchun: o'pichlar, olingan/yuborilgan sovg'alar soni va XP bo'yicha o'rin."""
     if not _valid_id(uid):
-        return {"kisses": 0, "gifts_in": 0, "gifts_out": 0}
+        return {"kisses": 0, "gifts_in": 0, "gifts_out": 0, "xp_rank": 0}
     row = _c.execute("SELECT n FROM kiss_stats WHERE uid=?", (uid,)).fetchone()
     return {
         "kisses": row["n"] if row else 0,
         "gifts_in": _c.execute("SELECT COUNT(*) FROM gifts WHERE receiver=?", (uid,)).fetchone()[0],
         "gifts_out": _c.execute("SELECT COUNT(*) FROM gifts WHERE sender=?", (uid,)).fetchone()[0],
+        "xp_rank": rank_in("xp", uid),
     }
