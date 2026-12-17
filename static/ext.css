@@ -1,2 +1,9 @@
 /* Bottle Lucky Bot: qo'shimcha uslublar (index.html ga tegmasdan).
    Server bu faylni sahifaga avtomatik qo'shadi (main.py: index()). */
+
+/* reyting oynasi tablari */
+#lbtabs { display: flex; gap: 6px; padding: 8px 12px; background: #fff6e6; border-bottom: 1px solid #f1e4cf; }
+#lbtabs button { flex: 1; border: 0; border-radius: 12px; padding: 8px 4px; font-weight: 800; font-size: 13px;
+                 background: #f5e6cc; color: #8a6a3f; }
+#lbtabs button.on { background: var(--orange); color: #fff; }
+#lbl .empty { padding: 24px 16px; text-align: center; color: #9a7b55; font-weight: 600; }
