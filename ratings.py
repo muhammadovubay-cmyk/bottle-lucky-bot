@@ -1,6 +1,7 @@
 """Reyting: eng ko'p o'pich, eng ko'p olingan sovg'a, XP. Yuraklar faqat balans (reytingga kirmaydi)."""
 import db
 import gifts  # noqa: F401  (gifts jadvalini yaratadi)
+import leagues
 
 _c = db._db
 KINDS = ("kisses", "gifts", "xp")
@@ -25,7 +26,7 @@ def add_kiss(uid: int) -> None:
 
 
 def top(kind: str, limit: int = 20) -> list:
-    """kind: 'kisses' | 'gifts' | 'xp'. Har qator: id, name, photo, level, score."""
+    """kind: 'kisses' | 'gifts' | 'xp'. Har qator: id, name, photo, level, league, score."""
     if kind not in KINDS:
         return []
     if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
@@ -54,7 +55,7 @@ def top(kind: str, limit: int = 20) -> list:
     rows = _c.execute(sql, (limit,)).fetchall()
     return [
         {"id": r["id"], "name": r["name"], "photo": r["photo"],
-         "level": db.level_of(r["xp"]), "score": r["score"]}
+         "level": db.level_of(r["xp"]), "league": leagues.brief(r["xp"]), "score": r["score"]}
         for r in rows
     ]
 
@@ -96,13 +97,15 @@ def rank_in(kind: str, uid: int) -> int:
 
 
 def profile_stats(uid: int) -> dict:
-    """Profil statistikasi uchun: o'pichlar, olingan/yuborilgan sovg'alar soni va XP bo'yicha o'rin."""
+    """Profil statistikasi uchun: o'pichlar, sovg'alar soni, XP bo'yicha o'rin va liga."""
     if not _valid_id(uid):
-        return {"kisses": 0, "gifts_in": 0, "gifts_out": 0, "xp_rank": 0}
+        return {"kisses": 0, "gifts_in": 0, "gifts_out": 0, "xp_rank": 0, "league": leagues.league_of(0)}
     row = _c.execute("SELECT n FROM kiss_stats WHERE uid=?", (uid,)).fetchone()
+    xrow = _c.execute("SELECT xp FROM users WHERE id=?", (uid,)).fetchone()
     return {
         "kisses": row["n"] if row else 0,
         "gifts_in": _c.execute("SELECT COUNT(*) FROM gifts WHERE receiver=?", (uid,)).fetchone()[0],
         "gifts_out": _c.execute("SELECT COUNT(*) FROM gifts WHERE sender=?", (uid,)).fetchone()[0],
         "xp_rank": rank_in("xp", uid),
+        "league": leagues.league_of(xrow["xp"] if xrow else 0),
     }
