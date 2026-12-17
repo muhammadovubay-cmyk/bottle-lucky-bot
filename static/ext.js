@@ -97,7 +97,8 @@
       var b = document.createElement("b");
       b.textContent = u.name;
       var sm = document.createElement("small");
-      sm.textContent = "⭐ " + u.level + " · " + titleOf(u.level);
+      sm.textContent = u.league ? u.league.icon + " " + u.league.name + " · ⭐ " + u.level
+                                : "⭐ " + u.level + " · " + titleOf(u.level);
       nn.append(b, sm);
       var sc = document.createElement("div");
       sc.className = "hh";
@@ -126,7 +127,7 @@
     render(kindDef(cur), users || [], rank | 0);
   };
 
-  /* ===== Profil: o'pichlar, sovg'alar va XP bo'yicha o'rin ===== */
+  /* ===== Profil: liga, o'pichlar, sovg'alar va XP bo'yicha o'rin ===== */
   function extendProfile(d) {
     var box = $("profbody");
     var grid = box && box.querySelector(".pg");
@@ -140,6 +141,17 @@
           sp.textContent = "XP bo'yicha o'rin";
         }
       }
+    }
+    var lgv = d.league;
+    if (lgv && typeof lgv === "object") { // liga kartasi
+      var card = document.createElement("div");
+      card.style.cssText = "padding:10px 12px;margin-bottom:10px;border-radius:14px;background:#fff1d6;font-weight:700;font-size:14px;";
+      var txt = lgv.icon + " " + lgv.name + " ligasi";
+      txt += typeof lgv.next === "number"
+        ? " · keyingi: " + lgv.next_name + " (yana " + Math.max(0, lgv.next - (d.xp || 0)) + " XP)"
+        : " · eng yuqori liga";
+      card.textContent = txt;
+      grid.parentNode.insertBefore(card, grid);
     }
     var g2 = document.createElement("div");
     g2.className = "pg";
