@@ -125,5 +125,46 @@
     if (lastK !== cur) return; // boshqa tabning (eskirgan) javobi
     render(kindDef(cur), users || [], rank | 0);
   };
+
+  /* ===== Profil: o'pichlar, sovg'alar va XP bo'yicha o'rin ===== */
+  function extendProfile(d) {
+    var box = $("profbody");
+    var grid = box && box.querySelector(".pg");
+    if (!grid || !grid.parentNode) return;
+    if (typeof d.xp_rank === "number") { // "Reyting o'rni" endi yuraklar bo'yicha emas, XP bo'yicha
+      var cells = grid.querySelectorAll(".pc");
+      for (var i = 0; i < cells.length; i++) {
+        var sp = cells[i].querySelector("span"), bb = cells[i].querySelector("b");
+        if (sp && bb && sp.textContent === "Reyting o'rni") {
+          bb.textContent = "🏆 #" + (d.xp_rank || "-");
+          sp.textContent = "XP bo'yicha o'rin";
+        }
+      }
+    }
+    var g2 = document.createElement("div");
+    g2.className = "pg";
+    g2.style.gridTemplateColumns = "repeat(3, 1fr)";
+    g2.style.marginTop = "10px";
+    [["💋", d.kisses || 0, "O'pichlar"], ["🎁", d.gifts_in || 0, "Olingan sovg'a"], ["🎀", d.gifts_out || 0, "Yuborilgan sovg'a"]]
+      .forEach(function (c) {
+        var cell = document.createElement("div");
+        cell.className = "pc";
+        var v = document.createElement("b");
+        v.textContent = c[0] + " " + fmt(c[1]);
+        var l = document.createElement("span");
+        l.textContent = c[2];
+        cell.append(v, l);
+        g2.appendChild(cell);
+      });
+    grid.parentNode.insertBefore(g2, grid.nextSibling);
+  }
+
+  if (typeof renderProfile === "function") {
+    var origProfile = renderProfile;
+    window.renderProfile = function (d) {
+      origProfile(d);
+      try { extendProfile(d || {}); } catch (e) {}
+    };
+  }
   paint();
 })();
