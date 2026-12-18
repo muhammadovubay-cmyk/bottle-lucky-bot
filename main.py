@@ -23,6 +23,8 @@ from aiogram.types import (
     WebAppInfo,
 )
 
+import clan_game
+import clans
 import db
 import duel_game
 import duels
@@ -384,6 +386,16 @@ async def refresh_online(uid: int):
         await r.broadcast(r.state())
 
 
+async def notify_user(uid: int, msg: dict):
+    """Onlayn o'yinchiga (qaysi stolda bo'lishidan qat'i nazar) xabar yuboradi."""
+    r, e = find_online(uid)
+    if e:
+        try:
+            await e["ws"].send_str(json.dumps(msg))
+        except Exception:
+            pass
+
+
 async def on_tour_settled(res: dict):
     """Turnir yakunlandi: onlayn g'oliblarga sovrin, bekor bo'lsa qatnashchilarga qaytarilgan to'lov haqida xabar."""
     notes = [(p["uid"], {"t": "tour_prize", "rank": p["rank"], "prize": p["prize"]}) for p in res["prizes"]]
@@ -499,6 +511,7 @@ async def handle_admin(ws, uid: int, data: dict):
             db.log_action(uid, a, tid)
             await kick_online(tid, "Hisobingiz o'chirildi")
             db.delete_user(tid)
+            clans.purge_orphans()  # o'chirilgan hisobning klan a'zoligi tozalanadi
             return await out(ok=True, deleted=True)
         await refresh_online(tid)
         return await out(ok=True, user=await detail())
@@ -631,6 +644,7 @@ async def ws_handler(request):
     last_report = 0.0
     last_duel = 0.0
     last_tour = 0.0
+    last_clan = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -846,6 +860,14 @@ async def ws_handler(request):
                     continue
                 last_tour = now
                 if await tournament_game.handle(ws, uid, kind):  # qo'shilganda kirish to'lovi ayiriladi
+                    await refresh_online(uid)
+
+            elif kind in ("clan_info", "clan_find", "clan_create", "clan_join", "clan_leave", "clan_kick"):
+                now = time.time()
+                if now - last_clan < 1:
+                    continue
+                last_clan = now
+                if await clan_game.handle(ws, uid, kind, data, notify_user):  # klan yaratishda yurak ayiriladi
                     await refresh_online(uid)
 
             elif kind == "frames":
@@ -1098,6 +1120,9 @@ async def main():
     stale = duels.refund_stale()  # server qayta ishga tushdi: tugallanmagan duel tikishlari qaytariladi
     if stale:
         log.warning("Tugallanmagan %d ta duel taklifi bekor qilindi, tikishlar qaytarildi", stale)
+    orphans = clans.purge_orphans()  # o'chirilgan hisoblarning klan a'zoligi tozalanadi
+    if orphans:
+        log.info("Klanlardan %d ta eskirgan yozuv tozalandi", orphans)
 
     app = web.Application()
     app.router.add_get("/ws", ws_handler)
