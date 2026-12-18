@@ -5,9 +5,13 @@ Server -> mijoz:  duel_sent, duel_invite, duel_start, duel_result, duel_end, due
 """
 import asyncio
 import json
+import logging
 
 import db
 import duels
+import tournaments
+
+log = logging.getLogger("bottle")
 
 DUEL_SPIN_SECONDS = 4
 pending: dict = {}  # duel_id -> {"a", "b", "room", "task"}
@@ -99,6 +103,10 @@ async def handle(ws, room, uid: int, kind: str, data: dict):
             return await err(e)
         pending.pop(duel_id, None)
         info["task"].cancel()
+        try:  # turnir balli (xato bo'lsa duelga ta'sir qilmaydi)
+            tournaments.record_duel_win(res["winner"], res["b"] if res["winner"] == res["a"] else res["a"])
+        except Exception:
+            log.exception("Turnir balli yozilmadi")
         await room.broadcast({"t": "duel_start", "id": duel_id, "a": res["a"], "b": res["b"],
                               "an": room.players[res["a"]]["name"], "bn": room.players[res["b"]]["name"],
                               "stake": res["stake"], "secs": DUEL_SPIN_SECONDS})
