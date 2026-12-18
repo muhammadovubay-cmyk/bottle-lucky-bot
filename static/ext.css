@@ -50,3 +50,16 @@
 .dbottle.stop { animation: none; }
 .dres { font-size: 18px; font-weight: 800; min-height: 26px; margin-top: 6px; }
 @keyframes dspin { to { transform: rotate(360deg); } }
+
+/* Turnir */
+.tbox { max-height: 60vh; overflow-y: auto; }
+.tgrid { margin-bottom: 10px; }
+.tme { text-align: center; font-weight: 800; margin: 8px 0; color: #8a6a3f; }
+.tjoin { width: 100%; border: 0; border-radius: 14px; padding: 13px; font-size: 16px; font-weight: 800; background: #22a35a; color: #fff; }
+.tjoin:disabled { opacity: .45; }
+.dh { font-weight: 800; margin: 12px 0 6px; }
+.dsc { font-weight: 800; color: #c2410c; white-space: nowrap; }
+.drow.me { background: #fff1d6; }
+#dtoast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 60; display: none; max-width: 90%;
+          padding: 10px 16px; border-radius: 14px; background: #2b2b35; color: #fff; font-weight: 700; text-align: center; }
+#dtoast.on { display: block; }
