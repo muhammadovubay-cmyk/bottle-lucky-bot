@@ -180,3 +180,184 @@
   }
   paint();
 })();
+
+/* ===== Liga menyusi: ⚔️ Duel (bottle challenge) ===== */
+(function () {
+  "use strict";
+
+  if (typeof $ !== "function" || typeof mkAvatar !== "function" || typeof fmt !== "function") return;
+
+  var STAKES = [5, 10, 20, 50], FEE = 10; // FEE serverdagi komissiya bilan bir xil (faqat ko'rsatish uchun)
+  var stake = 10, waiting = 0, status = "", sig = "", listTimer = 0, invTimer = 0, closeTimer = 0, cur = null;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(cls, text, fn) {
+    var b = el("button", cls, text);
+    b.type = "button";
+    if (fn) b.onclick = fn;
+    return b;
+  }
+  function send(o) { if (typeof ws !== "undefined" && ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function overlay(id) { var o = el("div", "ov mid duelov"); o.id = id; document.body.appendChild(o); return o; }
+  function findP(id) { for (var i = 0; i < players.length; i++) if (players[i].id === id) return players[i]; return null; }
+  function myHearts() { var p = findP(me); return p ? (p.hearts || 0) : 0; }
+  function prize(s) { return Math.floor(s * 2 * (100 - FEE) / 100); }
+
+  /* --- Liga oynasi (⚔️ Duel / 🏆 Turnir) --- */
+  var panel = overlay("duelpanel"), card = el("div", "mcard duelcard");
+  var heartsLine = el("div", "dhearts"), chips = el("div", "dchips"), listBox = el("div", "dlist"), stat = el("div", "dstat");
+  var tabs = el("div", "dtabs");
+  var turnir = btn("", "🏆 Turnir · tez kunda");
+  turnir.disabled = true;
+  tabs.append(btn("on", "⚔️ Duel"), turnir);
+  var STAKE_BTNS = STAKES.map(function (s) {
+    var b = btn("", s + " ❤", function () { stake = s; paintChips(); renderList(true); });
+    chips.appendChild(b);
+    return b;
+  });
+  card.append(btn("mx", "✕", closePanel), el("div", "mt", "🏅 Liga"), tabs, heartsLine, chips,
+    el("div", "dnote", "G'olib bankning " + (100 - FEE) + "% ini oladi. Chaqiruv 30 soniya amal qiladi."), listBox, stat);
+  panel.appendChild(card);
+  panel.onclick = function (e) { if (e.target === panel) closePanel(); };
+
+  function paintChips() {
+    for (var i = 0; i < STAKE_BTNS.length; i++) STAKE_BTNS[i].classList.toggle("on", STAKES[i] === stake);
+  }
+
+  function renderList(force) {
+    var others = players.filter(function (p) { return p.id !== me; });
+    var s = [stake, waiting, status, demo, myHearts()].concat(others.map(function (p) { return p.id + ":" + p.name + ":" + (p.level || 1); })).join("|");
+    if (!force && s === sig) return; // o'zgarmagan bo'lsa qayta chizmaymiz (bosish yo'qolmasligi uchun)
+    sig = s;
+    heartsLine.textContent = "Sizda: ❤ " + fmt(myHearts());
+    stat.textContent = status;
+    listBox.textContent = "";
+    if (demo) { listBox.appendChild(el("div", "dempty", "Duel faqat onlayn rejimda ishlaydi")); return; }
+    if (!others.length) { listBox.appendChild(el("div", "dempty", "Stolda boshqa o'yinchi yo'q")); return; }
+    others.forEach(function (p) {
+      var row = el("div", "drow"), nn = el("div", "dnn");
+      nn.append(el("b", null, p.name), el("small", null, "⭐ " + (p.level || 1)));
+      var go = btn("dgo", "⚔️", function () { send({ t: "duel_challenge", to: p.id, stake: stake }); });
+      go.disabled = !!waiting || myHearts() < stake;
+      row.append(mkAvatar(p, 36), nn, go);
+      listBox.appendChild(row);
+    });
+    if (waiting) listBox.appendChild(btn("dcancel", "Chaqiruvni bekor qilish", function () { send({ t: "duel_decline", id: waiting }); }));
+  }
+
+  function openPanel() {
+    paintChips();
+    panel.classList.add("on");
+    renderList(true);
+    clearInterval(listTimer);
+    listTimer = setInterval(function () { renderList(false); }, 1200);
+  }
+  function closePanel() { panel.classList.remove("on"); clearInterval(listTimer); }
+
+  /* --- kiruvchi chaqiruv --- */
+  var inv = overlay("duelinv");
+  function hideInvite() { inv.classList.remove("on"); inv.textContent = ""; clearInterval(invTimer); }
+  function showInvite(m) {
+    hideInvite();
+    var c = el("div", "mcard duelcard dcenter"), left = m.ttl | 0, note = el("div", "dstat", left + " soniya");
+    var yes = btn("dyes", "✅ Qabul qilish", function () { send({ t: "duel_accept", id: m.id }); });
+    var no = btn("dno", "❌ Rad etish", function () { send({ t: "duel_decline", id: m.id }); hideInvite(); });
+    c.append(el("div", "dbig", "⚔️"), el("div", "mt", "Duelga chaqiruv!"),
+      el("div", "dtxt", m.name + " sizni duelga chaqirdi"),
+      el("div", "dstake", "Tikish: ❤ " + m.stake + " · g'olib ❤ " + prize(m.stake) + " oladi"), note, el("div", "dbtns"));
+    c.lastChild.append(yes, no);
+    inv.appendChild(c);
+    inv.classList.add("on");
+    inv.setAttribute("data-id", String(m.id));
+    invTimer = setInterval(function () {
+      left -= 1;
+      note.textContent = left > 0 ? left + " soniya" : "Vaqt tugadi";
+      if (left <= -2) hideInvite();
+    }, 1000);
+  }
+
+  /* --- duel maydoni (barcha stol ko'radi) --- */
+  var ar = overlay("duelarena"), arRes = null, arSides = {}, arBottle = null;
+  ar.onclick = function () { if (closeTimer) hideArena(); };
+  function hideArena() { clearTimeout(closeTimer); closeTimer = 0; ar.classList.remove("on"); ar.textContent = ""; }
+  function side(id, name) {
+    var d = el("div", "dside"), p = findP(id) || { id: id, name: name || "?", photo: "" };
+    d.append(mkAvatar(p, 64), el("b", null, name || p.name || "?"));
+    arSides[id] = d;
+    return d;
+  }
+  function showArena(m) {
+    hideArena();
+    cur = { a: m.a, b: m.b, an: m.an, bn: m.bn, stake: m.stake };
+    arSides = {};
+    var c = el("div", "mcard duelcard dcenter"), row = el("div", "darena");
+    arBottle = el("div", "dbottle", "🍾");
+    row.append(side(m.a, m.an), arBottle, side(m.b, m.bn));
+    arRes = el("div", "dres", "Shisha aylanmoqda...");
+    c.append(el("div", "mt", "⚔️ Duel"), row, el("div", "dstake", "Tikish: ❤ " + m.stake + " + ❤ " + m.stake), arRes);
+    ar.appendChild(c);
+    ar.classList.add("on");
+  }
+  function showResult(m) {
+    if (!ar.classList.contains("on") || !cur || cur.a + cur.b !== m.winner + m.loser) {
+      var pw = findP(m.winner), pl = findP(m.loser);
+      showArena({ a: m.winner, b: m.loser, an: pw ? pw.name : "?", bn: pl ? pl.name : "?", stake: m.stake });
+    }
+    if (arBottle) arBottle.classList.add("stop");
+    if (arSides[m.winner]) arSides[m.winner].classList.add("win");
+    var wname = (cur && (m.winner === cur.a ? cur.an : cur.bn)) || "?";
+    if (arRes) {
+      arRes.textContent = m.winner === me ? "🎉 Siz yutdingiz! +❤ " + m.payout
+        : m.loser === me ? "😔 Yutqazdingiz: −❤ " + m.stake
+        : "🏆 " + wname + " yutdi (+❤ " + m.payout + ")";
+    }
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(hideArena, 4500);
+  }
+
+  /* --- server xabarlari --- */
+  var END = {
+    declined: "Rad etildi. Tikish qaytarildi.", expired: "Javob kelmadi. Tikish qaytarildi.",
+    left: "O'yinchi stoldan chiqdi. Tikish qaytarildi.", cancelled: "Bekor qilindi. Tikish qaytarildi."
+  };
+  function onMsg(m) {
+    if (m.t === "duel_sent") { waiting = m.id; status = "⏳ " + m.name + " javobi kutilmoqda..."; }
+    else if (m.t === "duel_invite") { showInvite(m); return; }
+    else if (m.t === "duel_start") {
+      waiting = 0; status = ""; hideInvite(); closePanel(); showArena(m); return;
+    }
+    else if (m.t === "duel_result") { showResult(m); return; }
+    else if (m.t === "duel_end") {
+      if (m.id === waiting) waiting = 0;
+      if (inv.getAttribute("data-id") === String(m.id)) hideInvite();
+      status = END[m.reason] || "Duel tugadi.";
+    }
+    else if (m.t === "duel_err") { status = String(m.msg || "Xatolik"); }
+    else return;
+    renderList(true);
+  }
+
+  var prevParse = JSON.parse;
+  JSON.parse = function (text, reviver) {
+    var v = prevParse.call(JSON, text, reviver);
+    try { if (v && typeof v === "object" && typeof v.t === "string" && v.t.indexOf("duel_") === 0) onMsg(v); } catch (e) {}
+    return v;
+  };
+
+  /* --- menyudagi "Liga" bandini yoqamiz (menyu index.html da oldindan chizilgan) --- */
+  var items = document.querySelectorAll("#mgrid .mt2");
+  for (var i = 0; i < items.length; i++) {
+    var lab = items[i].children[1];
+    if (lab && lab.textContent === "Liga") {
+      var b = items[i], sm = b.querySelector("small");
+      b.classList.remove("soon");
+      if (sm) sm.remove();
+      b.onclick = function () { $("menu").classList.remove("on"); openPanel(); };
+    }
+  }
+})();
