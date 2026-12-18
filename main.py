@@ -24,6 +24,8 @@ from aiogram.types import (
 )
 
 import db
+import duel_game
+import duels
 import gifts
 import ratings
 from backup import backup_loop
@@ -234,6 +236,7 @@ async def leave_room(room: Room, uid: int, ws):
     if uid in room.players and room.players[uid]["ws"] is ws:
         del room.players[uid]
         room.order.remove(uid)
+        await duel_game.drop_duels(uid)  # ochiq duel takliflari bekor qilinadi, tikish qaytariladi
         if room.turn == uid:
             room.next_turn(None)
         if not room.order:
@@ -610,6 +613,7 @@ async def ws_handler(request):
     last_frame = 0.0
     last_chat = 0.0
     last_report = 0.0
+    last_duel = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -811,6 +815,13 @@ async def ws_handler(request):
                     room.players[u]["xp"] = st2["xp"]
                 await room.broadcast({"t": "gift", "from": uid, "to": to, "g": emoji, "name": room.players[uid]["name"], "cost": cost})
                 await room.broadcast(room.state())
+
+            elif kind in ("duel_challenge", "duel_accept", "duel_decline"):
+                now = time.time()
+                if now - last_duel < 1:
+                    continue
+                last_duel = now
+                await duel_game.handle(ws, room, uid, kind, data)
 
             elif kind == "frames":
                 await ws.send_str(json.dumps(frames_payload(uid)))
@@ -1059,6 +1070,10 @@ def ext_file(name: str):
 
 
 async def main():
+    stale = duels.refund_stale()  # server qayta ishga tushdi: tugallanmagan duel tikishlari qaytariladi
+    if stale:
+        log.warning("Tugallanmagan %d ta duel taklifi bekor qilindi, tikishlar qaytarildi", stale)
+
     app = web.Application()
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/health", health)
