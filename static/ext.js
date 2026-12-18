@@ -211,17 +211,21 @@
   /* --- Liga oynasi (⚔️ Duel / 🏆 Turnir) --- */
   var panel = overlay("duelpanel"), card = el("div", "mcard duelcard");
   var heartsLine = el("div", "dhearts"), chips = el("div", "dchips"), listBox = el("div", "dlist"), stat = el("div", "dstat");
+  var duelView = el("div", "dview"), tourView = el("div", "dview"), tourBox = el("div", "tbox");
   var tabs = el("div", "dtabs");
-  var turnir = btn("", "🏆 Turnir · tez kunda");
-  turnir.disabled = true;
-  tabs.append(btn("on", "⚔️ Duel"), turnir);
+  var tabDuel = btn("on", "⚔️ Duel", function () { showTab("duel"); });
+  var tabTour = btn("", "🏆 Turnir", function () { showTab("tour"); });
+  tabs.append(tabDuel, tabTour);
   var STAKE_BTNS = STAKES.map(function (s) {
     var b = btn("", s + " ❤", function () { stake = s; paintChips(); renderList(true); });
     chips.appendChild(b);
     return b;
   });
-  card.append(btn("mx", "✕", closePanel), el("div", "mt", "🏅 Liga"), tabs, heartsLine, chips,
+  duelView.append(heartsLine, chips,
     el("div", "dnote", "G'olib bankning " + (100 - FEE) + "% ini oladi. Chaqiruv 30 soniya amal qiladi."), listBox, stat);
+  tourView.appendChild(tourBox);
+  tourView.style.display = "none";
+  card.append(btn("mx", "✕", closePanel), el("div", "mt", "🏅 Liga"), tabs, duelView, tourView);
   panel.appendChild(card);
   panel.onclick = function (e) { if (e.target === panel) closePanel(); };
 
@@ -253,11 +257,100 @@
   function openPanel() {
     paintChips();
     panel.classList.add("on");
-    renderList(true);
+    showTab(curTab);
     clearInterval(listTimer);
-    listTimer = setInterval(function () { renderList(false); }, 1200);
+    listTimer = setInterval(function () { if (curTab === "duel") renderList(false); }, 1200);
   }
-  function closePanel() { panel.classList.remove("on"); clearInterval(listTimer); }
+  function closePanel() { panel.classList.remove("on"); clearInterval(listTimer); clearInterval(tourTimer); }
+
+  /* --- 🏆 Turnir --- */
+  var curTab = "duel", tourInfo = null, tourAt = 0, tourTimer = 0, tourTick = 0, lastTourSend = 0, tourLeftEl = null, tourStat = "";
+  function tourSend(kind) {
+    var wait = lastTourSend + 1200 - Date.now(); // server 1 soniyadan tez so'rovlarni tashlab yuboradi
+    if (wait > 0) { setTimeout(function () { tourSend(kind); }, wait); return; }
+    lastTourSend = Date.now();
+    send({ t: kind });
+  }
+  function leftText(sec) {
+    var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    return d > 0 ? d + " kun " + h + " soat" : h > 0 ? h + " soat " + m + " daq" : m + " daq";
+  }
+  function leftNow() { return tourInfo ? Math.max(0, tourInfo.left - Math.floor((Date.now() - tourAt) / 1000)) : 0; }
+  function showTab(name) {
+    curTab = name;
+    tabDuel.classList.toggle("on", name === "duel");
+    tabTour.classList.toggle("on", name === "tour");
+    duelView.style.display = name === "duel" ? "" : "none";
+    tourView.style.display = name === "tour" ? "" : "none";
+    clearInterval(tourTimer);
+    if (name === "duel") { renderList(true); return; }
+    tourBox.textContent = "";
+    tourBox.appendChild(el("div", "dempty", "Yuklanmoqda..."));
+    tourSend("tour_info");
+    tourTick = 0;
+    tourTimer = setInterval(function () {
+      tourTick += 1;
+      if (tourLeftEl) tourLeftEl.textContent = leftText(leftNow());
+      if (tourTick % 30 === 0) tourSend("tour_info"); // 30 soniyada bir yangilab turamiz
+    }, 1000);
+  }
+  function renderTour() {
+    var m = tourInfo;
+    tourBox.textContent = "";
+    if (!m) return;
+    var grid = el("div", "pg tgrid");
+    tourLeftEl = el("b", null, leftText(leftNow()));
+    function cell(label, valueNode) { var c = el("div", "pc"); c.append(valueNode, el("span", null, label)); grid.appendChild(c); }
+    cell("Tugashiga", tourLeftEl);
+    cell("Sovrin fondi", el("b", null, "❤ " + fmt(m.prize_pool)));
+    cell("Qatnashchilar", el("b", null, "👥 " + m.players + " (kamida " + m.min_players + ")"));
+    cell("Kirish to'lovi", el("b", null, "❤ " + m.fee));
+    tourBox.appendChild(grid);
+
+    var me1 = el("div", "tme");
+    if (m.joined) {
+      me1.textContent = "Siz qatnashyapsiz · o'rningiz: #" + (m.my_rank || "-") + " · ball: " + m.my_score;
+    } else if (m.can_join) {
+      var enough = myHearts() >= m.fee;
+      var j = btn("tjoin", enough ? "Qatnashish (❤ " + m.fee + ")" : "Yurak yetarli emas", function () { tourSend("tour_join"); });
+      j.disabled = !enough;
+      me1.appendChild(j);
+    } else {
+      me1.textContent = "Ro'yxatdan o'tish yopilgan (hafta oxiriga 12 soatdan kam qoldi)";
+    }
+    tourBox.appendChild(me1);
+    if (tourStat) tourBox.appendChild(el("div", "dstat", tourStat));
+
+    tourBox.appendChild(el("div", "dnote", "Ball: turnir qatnashchisiga duelda g'alaba (bir raqibga kuniga 1 ball). Top-3: 50/30/20%. 3 tadan kam qatnashchi bo'lsa, to'lov qaytariladi."));
+    tourBox.appendChild(el("div", "dh", "Turnir jadvali"));
+    if (!m.top.length) tourBox.appendChild(el("div", "dempty", "Hali qatnashchi yo'q"));
+    m.top.forEach(function (r, i) {
+      var row = el("div", "drow" + (r.id === me ? " me" : ""));
+      var nn = el("div", "dnn");
+      nn.appendChild(el("b", null, (i < 3 ? ["🥇", "🥈", "🥉"][i] : String(i + 1) + ".") + " " + r.name));
+      row.append(nn, el("div", "dsc", r.score + " ball"));
+      tourBox.appendChild(row);
+    });
+    if (m.last && m.last.length) {
+      tourBox.appendChild(el("div", "dh", "Oxirgi turnir g'oliblari"));
+      m.last.forEach(function (r, i) {
+        var row = el("div", "drow");
+        var nn = el("div", "dnn");
+        nn.appendChild(el("b", null, ["🥇", "🥈", "🥉"][i] + " " + r.name));
+        row.append(nn, el("div", "dsc", "+❤ " + r.prize));
+        tourBox.appendChild(row);
+      });
+    }
+  }
+  var toast = el("div", "dtoast"), toastTimer = 0;
+  toast.id = "dtoast";
+  document.body.appendChild(toast);
+  function say(text) {
+    toast.textContent = text;
+    toast.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove("on"); }, 6000);
+  }
 
   /* --- kiruvchi chaqiruv --- */
   var inv = overlay("duelinv");
@@ -326,6 +419,10 @@
     left: "O'yinchi stoldan chiqdi. Tikish qaytarildi.", cancelled: "Bekor qilindi. Tikish qaytarildi."
   };
   function onMsg(m) {
+    if (m.t === "tour_info") { tourInfo = m; tourAt = Date.now(); tourStat = ""; if (curTab === "tour" && panel.classList.contains("on")) renderTour(); return; }
+    if (m.t === "tour_err") { tourStat = String(m.msg || "Xatolik"); if (curTab === "tour" && panel.classList.contains("on")) renderTour(); return; }
+    if (m.t === "tour_prize") { say("🏆 Turnirda " + m.rank + "-o'rin! Sovrin: +❤ " + m.prize); return; }
+    if (m.t === "tour_refund") { say("Turnir bekor qilindi: kirish to'lovi qaytarildi (+❤ " + m.fee + ")"); return; }
     if (m.t === "duel_sent") { waiting = m.id; status = "⏳ " + m.name + " javobi kutilmoqda..."; }
     else if (m.t === "duel_invite") { showInvite(m); return; }
     else if (m.t === "duel_start") {
@@ -345,7 +442,7 @@
   var prevParse = JSON.parse;
   JSON.parse = function (text, reviver) {
     var v = prevParse.call(JSON, text, reviver);
-    try { if (v && typeof v === "object" && typeof v.t === "string" && v.t.indexOf("duel_") === 0) onMsg(v); } catch (e) {}
+    try { if (v && typeof v === "object" && typeof v.t === "string" && (v.t.indexOf("duel_") === 0 || v.t.indexOf("tour_") === 0)) onMsg(v); } catch (e) {}
     return v;
   };
 
