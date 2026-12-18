@@ -28,6 +28,8 @@ import duel_game
 import duels
 import gifts
 import ratings
+import tournament_game
+import tournaments
 from backup import backup_loop
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("bottle")
@@ -382,6 +384,20 @@ async def refresh_online(uid: int):
         await r.broadcast(r.state())
 
 
+async def on_tour_settled(res: dict):
+    """Turnir yakunlandi: onlayn g'oliblarga sovrin, bekor bo'lsa qatnashchilarga qaytarilgan to'lov haqida xabar."""
+    notes = [(p["uid"], {"t": "tour_prize", "rank": p["rank"], "prize": p["prize"]}) for p in res["prizes"]]
+    notes += [(u, {"t": "tour_refund", "fee": tournaments.ENTRY_FEE}) for u in res["refunded"]]
+    for u, msg in notes:
+        r, e = find_online(u)
+        if e:
+            try:
+                await e["ws"].send_str(json.dumps(msg))
+            except Exception:
+                pass
+            await refresh_online(u)
+
+
 async def run_tg_broadcast(ws, rid, text: str):
     sent = failed = 0
     for tid in db.all_user_ids():
@@ -614,6 +630,7 @@ async def ws_handler(request):
     last_chat = 0.0
     last_report = 0.0
     last_duel = 0.0
+    last_tour = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -822,6 +839,14 @@ async def ws_handler(request):
                     continue
                 last_duel = now
                 await duel_game.handle(ws, room, uid, kind, data)
+
+            elif kind in ("tour_info", "tour_join"):
+                now = time.time()
+                if now - last_tour < 1:
+                    continue
+                last_tour = now
+                if await tournament_game.handle(ws, uid, kind):  # qo'shilganda kirish to'lovi ayiriladi
+                    await refresh_online(uid)
 
             elif kind == "frames":
                 await ws.send_str(json.dumps(frames_payload(uid)))
@@ -1129,12 +1154,14 @@ async def main():
     log.info("Polling boshlandi, server port %s", PORT)
 
     backup_task = asyncio.create_task(backup_loop())
+    tour_task = asyncio.create_task(tournament_game.settle_loop(on_tour_settled))  # haftalik turnirni avtomatik yakunlash
 
     try:
         await dp.start_polling(bot)
     finally:
         backup_task.cancel()
-        await asyncio.gather(backup_task, return_exceptions=True)
+        tour_task.cancel()
+        await asyncio.gather(backup_task, tour_task, return_exceptions=True)
 
 
 if __name__ == "__main__":
