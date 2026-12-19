@@ -458,3 +458,194 @@
     }
   }
 })();
+
+/* ===== Klan menyusi: 🏰 yaratish, qo'shilish, a'zolar, klanlar reytingi ===== */
+(function () {
+  "use strict";
+
+  if (typeof $ !== "function" || typeof fmt !== "function") return;
+
+  var info = null, list = null, tab = "my", status = "", icon = "🏰", confirmKey = "", confirmTimer = 0;
+  var queue = [], qTimer = 0, lastSend = 0;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(cls, text, fn) {
+    var b = el("button", cls, text);
+    b.type = "button";
+    if (fn) b.onclick = fn;
+    return b;
+  }
+  function findP(id) { for (var i = 0; i < players.length; i++) if (players[i].id === id) return players[i]; return null; }
+  function myHearts() { var p = findP(me); return p ? (p.hearts || 0) : 0; }
+  function say(text) {
+    var t = document.getElementById("dtoast");
+    if (!t) return;
+    t.textContent = text;
+    t.classList.add("on");
+    setTimeout(function () { t.classList.remove("on"); }, 5000);
+  }
+
+  // server 1 soniyadan tez so'rovlarni tashlab yuboradi: so'rovlar navbat bilan, oralig'i 1.2 soniya
+  function cq(msg) { queue.push(msg); pump(); }
+  function pump() {
+    if (qTimer || !queue.length) return;
+    qTimer = setTimeout(function () {
+      qTimer = 0;
+      lastSend = Date.now();
+      var m = queue.shift();
+      if (typeof ws !== "undefined" && ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+      pump();
+    }, Math.max(0, lastSend + 1200 - Date.now()));
+  }
+
+  /* --- oyna --- */
+  var panel = el("div", "ov mid duelov"), card = el("div", "mcard duelcard"), body = el("div", "cbody"), stat = el("div", "dstat");
+  panel.id = "clanpanel";
+  document.body.appendChild(panel);
+  var tabs = el("div", "dtabs");
+  var tabMy = btn("on", "🏰 Klan", function () { showTab("my"); });
+  var tabTop = btn("", "🏆 Reyting", function () { showTab("top"); });
+  tabs.append(tabMy, tabTop);
+  card.append(btn("mx", "✕", close), el("div", "mt", "🏰 Klan"), tabs, body, stat);
+  panel.appendChild(card);
+  panel.onclick = function (e) { if (e.target === panel) close(); };
+
+  var nameInput = el("input", "cinput"), searchInput = el("input", "cinput");
+  nameInput.maxLength = 16; nameInput.placeholder = "Klan nomi (3-16 belgi)"; nameInput.setAttribute("autocomplete", "off");
+  searchInput.maxLength = 16; searchInput.placeholder = "Klan nomi bo'yicha qidirish"; searchInput.setAttribute("autocomplete", "off");
+
+  function open() {
+    panel.classList.add("on");
+    showTab("my");
+  }
+  function close() { panel.classList.remove("on"); confirmKey = ""; }
+
+  function showTab(name) {
+    tab = name;
+    tabMy.classList.toggle("on", name === "my");
+    tabTop.classList.toggle("on", name === "top");
+    status = "";
+    confirmKey = "";
+    if (name === "my") cq({ t: "clan_info" }); else { list = null; cq({ t: "clan_find", q: "" }); }
+    render();
+  }
+
+  // ikki bosqichli tasdiqlash (chiqish / chiqarish): birinchi bosishda "Aniqmi?", ikkinchisida bajariladi
+  function confirmed(key, fn) {
+    if (confirmKey === key) { confirmKey = ""; fn(); return; }
+    confirmKey = key;
+    clearTimeout(confirmTimer);
+    confirmTimer = setTimeout(function () { confirmKey = ""; render(); }, 4000);
+    render();
+  }
+
+  function render() {
+    stat.textContent = status;
+    body.textContent = "";
+    if (tab === "my") renderMy(); else renderTop();
+  }
+
+  function renderMy() {
+    if (!info) { body.appendChild(el("div", "dempty", "Yuklanmoqda...")); return; }
+    var c = info.clan;
+    if (!c) {
+      if (info.cooldown > 0) body.appendChild(el("div", "dnote", "Boshqa klanga qo'shilish uchun " + Math.ceil(info.cooldown / 3600) + " soat kuting"));
+      var cc = el("div", "ccard");
+      cc.append(el("div", "dh", "Klan yaratish"), nameInput);
+      var row = el("div", "dchips");
+      (info.icons || [icon]).forEach(function (ic) {
+        row.appendChild(btn(ic === icon ? "on" : "", ic, function () { icon = ic; render(); }));
+      });
+      cc.appendChild(row);
+      var enough = myHearts() >= info.create_cost;
+      var mk = btn("tjoin", enough ? "Yaratish (❤ " + info.create_cost + ")" : "Yurak yetarli emas", function () {
+        var n = nameInput.value.trim();
+        if (n.length < 3) { status = "Klan nomi kamida 3 belgi bo'lsin"; render(); return; }
+        status = "";
+        cq({ t: "clan_create", name: n, icon: icon });
+      });
+      mk.disabled = !enough;
+      cc.appendChild(mk);
+      body.appendChild(cc);
+      body.appendChild(el("div", "dnote", "Klanda " + info.max_members + " tagacha o'yinchi bo'ladi. Klan reytingi a'zolar XP yig'indisi bo'yicha. Tayyor klanga \"Reyting\" bo'limidan ham qo'shilishingiz mumkin."));
+      return;
+    }
+    var head = el("div", "chead");
+    head.append(el("span", "cicon", c.icon), el("b", null, c.name));
+    body.appendChild(head);
+    var grid = el("div", "pg tgrid");
+    grid.style.gridTemplateColumns = "repeat(3, 1fr)";
+    [["Reyting o'rni", "🏆 #" + c.rank], ["Klan XP", "⭐ " + fmt(c.xp)], ["A'zolar", "👥 " + c.count + "/" + info.max_members]].forEach(function (x) {
+      var cell = el("div", "pc");
+      cell.append(el("b", null, x[1]), el("span", null, x[0]));
+      grid.appendChild(cell);
+    });
+    body.appendChild(grid);
+    c.members.forEach(function (m) {
+      var r = el("div", "drow" + (m.id === me ? " me" : "")), nn = el("div", "dnn");
+      nn.append(el("b", null, (m.leader ? "👑 " : "") + m.name), el("small", null, "⭐ " + m.level + " · " + fmt(m.xp) + " XP"));
+      r.appendChild(nn);
+      if (c.is_leader && !m.leader) {
+        var key = "kick:" + m.id;
+        r.appendChild(btn("ckick", confirmKey === key ? "Aniqmi?" : "✖", function () {
+          confirmed(key, function () { cq({ t: "clan_kick", id: m.id }); });
+        }));
+      }
+      body.appendChild(r);
+    });
+    body.appendChild(btn("cdanger", confirmKey === "leave" ? "Aniqmi? Chiqish" : "Klandan chiqish", function () {
+      confirmed("leave", function () { cq({ t: "clan_leave" }); });
+    }));
+  }
+
+  function renderTop() {
+    var sr = el("div", "csearch");
+    sr.append(searchInput, btn("", "🔍", function () { list = null; render(); cq({ t: "clan_find", q: searchInput.value }); }));
+    body.appendChild(sr);
+    if (list === null) { body.appendChild(el("div", "dempty", "Yuklanmoqda...")); return; }
+    if (!list.length) { body.appendChild(el("div", "dempty", "Klan topilmadi")); return; }
+    var canJoin = info && !info.clan && info.cooldown <= 0;
+    list.forEach(function (r, i) {
+      var row = el("div", "drow"), nn = el("div", "dnn");
+      nn.append(el("b", null, (i < 3 ? ["🥇", "🥈", "🥉"][i] + " " : "") + r.icon + " " + r.name),
+        el("small", null, "👑 " + r.leader + " · 👥 " + r.members + "/" + (info ? info.max_members : 20) + " · ⭐ " + fmt(r.xp)));
+      row.appendChild(nn);
+      if (canJoin && !r.full) row.appendChild(btn("dgo", "➕", function () { cq({ t: "clan_join", id: r.id }); }));
+      body.appendChild(row);
+    });
+  }
+
+  /* --- server xabarlari --- */
+  function onMsg(m) {
+    if (m.t === "clan_info") { info = m; status = ""; confirmKey = ""; if (!m.clan && Array.isArray(m.list)) list = m.list; }
+    else if (m.t === "clan_list") { list = Array.isArray(m.list) ? m.list : []; }
+    else if (m.t === "clan_err") { status = String(m.msg || "Xatolik"); }
+    else if (m.t === "clan_kicked") { say("Siz klandan chiqarildingiz"); cq({ t: "clan_info" }); }
+    else return;
+    if (panel.classList.contains("on")) render();
+  }
+
+  var prevParse = JSON.parse;
+  JSON.parse = function (text, reviver) {
+    var v = prevParse.call(JSON, text, reviver);
+    try { if (v && typeof v === "object" && typeof v.t === "string" && v.t.indexOf("clan_") === 0) onMsg(v); } catch (e) {}
+    return v;
+  };
+
+  /* --- menyudagi "Klan" bandini yoqamiz --- */
+  var items = document.querySelectorAll("#mgrid .mt2");
+  for (var i = 0; i < items.length; i++) {
+    var lab = items[i].children[1];
+    if (lab && lab.textContent === "Klan") {
+      var b = items[i], sm = b.querySelector("small");
+      b.classList.remove("soon");
+      if (sm) sm.remove();
+      b.onclick = function () { $("menu").classList.remove("on"); open(); };
+    }
+  }
+})();
