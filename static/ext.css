@@ -63,3 +63,17 @@
 #dtoast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 60; display: none; max-width: 90%;
           padding: 10px 16px; border-radius: 14px; background: #2b2b35; color: #fff; font-weight: 700; text-align: center; }
 #dtoast.on { display: block; }
+
+/* Klan */
+.cbody { max-height: 62vh; overflow-y: auto; }
+.cinput { width: 100%; box-sizing: border-box; border: 2px solid #f1e4cf; border-radius: 12px; padding: 10px 12px;
+          font-size: 15px; font-weight: 700; margin: 6px 0; }
+.ccard { background: #f7f7fa; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+.chead { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; margin-bottom: 10px; }
+.cicon { font-size: 34px; }
+.csearch { display: flex; gap: 6px; margin-bottom: 8px; }
+.csearch .cinput { margin: 0; }
+.csearch button { border: 0; border-radius: 12px; padding: 0 14px; background: var(--orange); color: #fff; font-size: 16px; }
+.cdanger { margin-top: 10px; width: 100%; border: 0; border-radius: 12px; padding: 11px; font-weight: 800;
+           background: #fde8e8; color: #c02626; }
+.ckick { border: 0; border-radius: 10px; padding: 6px 10px; background: #fde8e8; color: #c02626; font-weight: 800; }
