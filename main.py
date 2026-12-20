@@ -29,6 +29,8 @@ import db
 import duel_game
 import duels
 import gifts
+import mission_game
+import missions
 import ratings
 import tournament_game
 import tournaments
@@ -325,6 +327,7 @@ async def finish_spin(room: Room, spinner: int, target: int):
     # mukofotlar: aylantirgan +1 XP, tanlangan +1 ❤️ va +2 XP (bazaga saqlanadi)
     db.add_stats(spinner, xp=1, spins=1)
     db.add_stats(target, hearts=1, xp=2, picked=1)
+    missions.record(spinner, "spin")  # missiya hisobi
     up = []
     for u in (spinner, target):
         st = db.load_user(u)
@@ -645,6 +648,7 @@ async def ws_handler(request):
     last_duel = 0.0
     last_tour = 0.0
     last_clan = 0.0
+    last_mission = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -736,6 +740,7 @@ async def ws_handler(request):
                     await ws.send_str(json.dumps({"t": "wheel", "ok": False, "left": db.wheel_left(uid)}))
                 else:
                     idx, prize = res
+                    missions.record(uid, "wheel")  # missiya hisobi
                     await ws.send_str(
                         json.dumps({"t": "wheel", "ok": True, "index": idx, "prize": prize,
                                     "left": db.wheel_cooldown()})
@@ -813,6 +818,7 @@ async def ws_handler(request):
                     for u in (pr["a"], pr["b"]):  # ikkalasi ham o'pdi: ikkalasiga +2 yurak
                         db.add_stats(u, hearts=2, xp=1)
                         ratings.add_kiss(u)  # o'pichlar reytingi uchun hisob
+                        missions.record(u, "kiss")  # missiya hisobi
                         if u in room.players:
                             st2 = db.load_user(u)
                             room.players[u]["hearts"] = st2["hearts"]
@@ -840,6 +846,7 @@ async def ws_handler(request):
                     continue
                 if res is not None:
                     continue
+                missions.record(uid, "gift")  # missiya hisobi
                 for u in (uid, to):
                     st2 = db.load_user(u)
                     room.players[u]["hearts"] = st2["hearts"]
@@ -868,6 +875,14 @@ async def ws_handler(request):
                     continue
                 last_clan = now
                 if await clan_game.handle(ws, uid, kind, data, notify_user):  # klan yaratishda yurak ayiriladi
+                    await refresh_online(uid)
+
+            elif kind in ("mission_info", "mission_claim"):
+                now = time.time()
+                if now - last_mission < 0.7:
+                    continue
+                last_mission = now
+                if await mission_game.handle(ws, uid, kind, data):  # mukofot olinganda yurak/XP yangilanadi
                     await refresh_online(uid)
 
             elif kind == "frames":
@@ -1143,6 +1158,9 @@ async def main():
     orphans = clans.purge_orphans()  # o'chirilgan hisoblarning klan a'zoligi tozalanadi
     if orphans:
         log.info("Klanlardan %d ta eskirgan yozuv tozalandi", orphans)
+    old_missions = missions.purge_old()  # 30 kundan eski missiya yozuvlari tozalanadi
+    if old_missions:
+        log.info("Eski missiya yozuvlaridan %d tasi tozalandi", old_missions)
 
     app = web.Application()
     app.router.add_get("/ws", ws_handler)
