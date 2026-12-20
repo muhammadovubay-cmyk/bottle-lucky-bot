@@ -55,8 +55,8 @@ MEDIA_KINDS = {"yt", "yt_stop", "radio_add", "radio_play", "radio_stop", "media_
 MAX_QUEUE = 30
 BOT_USERNAME = ""  # taklif havolasi uchun (main() da o'rnatiladi)
 BOT = None  # Telegram bot obyekti (admin e'lonlari uchun), main() da o'rnatiladi
-YT_API_KEY = os.getenv("YT_API_KEY", "")   # YouTube Data API v3 kaliti (qidiruv va mashhurlar ro'yxati uchun)
-YT_REGION = os.getenv("YT_REGION", "UZ")   # "mashhur" ro'yxati qaysi davlat bo'yicha
+YT_API_KEY = os.getenv("YT_API_KEY", "").strip().strip('"').strip("'").strip()  # YouTube Data API v3 kaliti (qidiruv va mashhurlar ro'yxati uchun)
+YT_REGION = (os.getenv("YT_REGION", "UZ").strip().strip('"').strip("'").strip() or "UZ").upper()   # "mashhur" ro'yxati qaysi davlat bo'yicha
 
 # Frontend: index.html ga tegmasdan, qo'shimcha fayllar sahifaga serverda qo'shiladi.
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -1018,7 +1018,15 @@ async def yt_get(path: str, params: dict) -> dict:
     params = {**params, "key": YT_API_KEY}
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as s:
         async with s.get("https://www.googleapis.com/youtube/v3/" + path, params=params) as r:
-            return await r.json()
+            j = await r.json()
+    if isinstance(j, dict) and "error" in j:  # sababni Railway loglarida ko'rish uchun (kalit yozilmaydi)
+        e = j["error"]
+        msg = e.get("message") if isinstance(e, dict) else e
+        reason = ""
+        if isinstance(e, dict) and e.get("errors"):
+            reason = str(e["errors"][0].get("reason", ""))
+        log.warning("YouTube API xatosi (%s): %s [%s]", path, str(msg)[:200], reason)
+    return j
 
 
 async def yt_cached(key: str, ttl: int, make):
@@ -1034,12 +1042,24 @@ async def yt_cached(key: str, ttl: int, make):
 
 async def yt_popular(request):
     if not YT_API_KEY:
+        log.warning("YT_API_KEY berilmagan: Railway > Variables ga YT_API_KEY ni qo'shing")
         return web.json_response({"error": "no_key"})
 
     async def make():
-        j = await yt_get("videos", {"part": "snippet,contentDetails,status", "chart": "mostPopular",
-                                    "videoCategoryId": "10", "regionCode": YT_REGION, "maxResults": 24})
-        return yt_items(j)
+        base = {"part": "snippet,contentDetails,status", "chart": "mostPopular", "maxResults": 24}
+        # ba'zi davlatlarda musiqa toifasi bo'yicha trend yo'q bo'lishi mumkin: zaxira variantlar ketma-ket sinaladi
+        for extra in (
+            {"regionCode": YT_REGION, "videoCategoryId": "10"},   # tanlangan davlat, musiqa
+            {"regionCode": YT_REGION},                            # shu davlatning umumiy trendlari
+            {"regionCode": "US", "videoCategoryId": "10"},        # zaxira: AQSh musiqa trendlari
+        ):
+            j = await yt_get("videos", {**base, **extra})
+            if "error" in j:
+                continue
+            items = yt_items(j)
+            if items:
+                return items
+        raise RuntimeError("trend topilmadi")
 
     try:
         return web.json_response({"items": await yt_cached("pop", 900, make)})
@@ -1151,6 +1171,11 @@ async def main():
 
     if DEV:
         log.warning("DEV=1 yoqilgan! Productionda o'chiring (dev: orqali kirish mumkin).")
+
+    if YT_API_KEY:
+        log.info("YouTube API kaliti topildi (region: %s)", YT_REGION)
+    else:
+        log.warning("YT_API_KEY berilmagan: trendlar va qidiruv ishlamaydi (faqat havola orqali)")
 
     if not WEBAPP_URL.startswith("https://"):
         log.warning(
