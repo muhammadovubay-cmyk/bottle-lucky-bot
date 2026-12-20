@@ -9,6 +9,7 @@ import logging
 
 import db
 import duels
+import missions
 import tournaments
 
 log = logging.getLogger("bottle")
@@ -107,6 +108,7 @@ async def handle(ws, room, uid: int, kind: str, data: dict):
             tournaments.record_duel_win(res["winner"], res["b"] if res["winner"] == res["a"] else res["a"])
         except Exception:
             log.exception("Turnir balli yozilmadi")
+        missions.record(res["winner"], "duel_win")  # missiya hisobi (hech qachon istisno ko'tarmaydi)
         await room.broadcast({"t": "duel_start", "id": duel_id, "a": res["a"], "b": res["b"],
                               "an": room.players[res["a"]]["name"], "bn": room.players[res["b"]]["name"],
                               "stake": res["stake"], "secs": DUEL_SPIN_SECONDS})
