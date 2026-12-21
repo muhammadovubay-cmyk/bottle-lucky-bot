@@ -77,3 +77,17 @@
 .cdanger { margin-top: 10px; width: 100%; border: 0; border-radius: 12px; padding: 11px; font-weight: 800;
            background: #fde8e8; color: #c02626; }
 .ckick { border: 0; border-radius: 10px; padding: 6px 10px; background: #fde8e8; color: #c02626; font-weight: 800; }
+
+/* Missiyalar */
+.mrow { background: #f7f7fa; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.mrow.done { opacity: .6; }
+.mtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.mtop b { font-size: 14px; }
+.mrew { font-size: 12px; font-weight: 800; color: #c2410c; white-space: nowrap; }
+.mbar { height: 8px; background: #e5dfd2; border-radius: 6px; margin: 8px 0 6px; overflow: hidden; }
+.mfill { height: 100%; background: var(--orange); border-radius: 6px; }
+.mfoot { display: flex; justify-content: space-between; align-items: center; }
+.mfoot small { color: #8a8a95; font-weight: 700; }
+.mclaim { border: 0; border-radius: 10px; padding: 7px 16px; font-weight: 800; background: #22a35a; color: #fff; }
+.mclaim:disabled { background: #d9d6cf; }
+.mdone { font-weight: 800; color: #22a35a; font-size: 13px; }
