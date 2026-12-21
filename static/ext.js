@@ -649,3 +649,145 @@
     }
   }
 })();
+
+/* ===== Missiyalar: 🎯 kunlik va haftalik vazifalar ===== */
+(function () {
+  "use strict";
+
+  if (typeof $ !== "function" || typeof fmt !== "function") return;
+
+  var info = null, at = 0, tab = "daily", status = "", leftEl = null, tick = 0;
+  var queue = [], qTimer = 0, lastSend = 0;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(cls, text, fn) {
+    var b = el("button", cls, text);
+    b.type = "button";
+    if (fn) b.onclick = fn;
+    return b;
+  }
+  function say(text) {
+    var t = document.getElementById("dtoast");
+    if (!t) return;
+    t.textContent = text;
+    t.classList.add("on");
+    setTimeout(function () { t.classList.remove("on"); }, 5000);
+  }
+  function leftText(sec) {
+    var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    return d > 0 ? d + " kun " + h + " soat" : h > 0 ? h + " soat " + m + " daq" : m + " daq";
+  }
+
+  // server tez-tez so'rovlarni tashlab yuboradi: so'rovlar navbat bilan, oralig'i 0.9 soniya
+  function cq(msg) { queue.push(msg); pump(); }
+  function pump() {
+    if (qTimer || !queue.length) return;
+    qTimer = setTimeout(function () {
+      qTimer = 0;
+      lastSend = Date.now();
+      var m = queue.shift();
+      if (typeof ws !== "undefined" && ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+      pump();
+    }, Math.max(0, lastSend + 900 - Date.now()));
+  }
+
+  /* --- oyna --- */
+  var panel = el("div", "ov mid duelov"), card = el("div", "mcard duelcard"), body = el("div", "cbody"), stat = el("div", "dstat");
+  panel.id = "missionpanel";
+  document.body.appendChild(panel);
+  var tabs = el("div", "dtabs");
+  var tabD = btn("on", "☀️ Kunlik", function () { showTab("daily"); });
+  var tabW = btn("", "📅 Haftalik", function () { showTab("weekly"); });
+  tabs.append(tabD, tabW);
+  card.append(btn("mx", "✕", close), el("div", "mt", "🎯 Missiyalar"), tabs, body, stat);
+  panel.appendChild(card);
+  panel.onclick = function (e) { if (e.target === panel) close(); };
+
+  function open() {
+    panel.classList.add("on");
+    showTab(tab);
+    cq({ t: "mission_info" });
+    clearInterval(tick);
+    tick = setInterval(function () {
+      if (!info || !leftEl) return;
+      var left = (tab === "daily" ? info.daily_left : info.weekly_left) - Math.floor((Date.now() - at) / 1000);
+      leftEl.textContent = "Yangilanishiga: " + leftText(Math.max(0, left));
+      if (left === 0) cq({ t: "mission_info" });  // davr tugadi: yangi missiyalarni olamiz
+    }, 1000);
+  }
+  function close() { panel.classList.remove("on"); clearInterval(tick); }
+
+  function showTab(name) {
+    tab = name;
+    tabD.classList.toggle("on", name === "daily");
+    tabW.classList.toggle("on", name === "weekly");
+    status = "";
+    render();
+  }
+
+  function render() {
+    stat.textContent = status;
+    body.textContent = "";
+    leftEl = null;
+    if (!info) { body.appendChild(el("div", "dempty", "Yuklanmoqda...")); return; }
+    var left = (tab === "daily" ? info.daily_left : info.weekly_left) - Math.floor((Date.now() - at) / 1000);
+    leftEl = el("div", "dnote", "Yangilanishiga: " + leftText(Math.max(0, left)));
+    body.appendChild(leftEl);
+    var got = 0, total = 0;
+    info.missions.forEach(function (m) {
+      if (m.period !== tab) return;
+      total += 1;
+      if (m.claimed) got += 1;
+      var row = el("div", "mrow" + (m.claimed ? " done" : "")), top = el("div", "mtop");
+      top.append(el("b", null, m.title), el("span", "mrew", "+❤ " + m.hearts + " · +" + m.xp + " XP"));
+      var bar = el("div", "mbar"), fill = el("div", "mfill");
+      fill.style.width = Math.min(100, Math.round(100 * m.progress / m.goal)) + "%";
+      bar.appendChild(fill);
+      var foot = el("div", "mfoot");
+      foot.appendChild(el("small", null, Math.min(m.progress, m.goal) + " / " + m.goal));
+      if (m.claimed) {
+        foot.appendChild(el("span", "mdone", "✓ Olindi"));
+      } else {
+        var b = btn("mclaim", "Olish", function () { status = ""; cq({ t: "mission_claim", id: m.id }); });
+        b.disabled = !m.done;
+        foot.appendChild(b);
+      }
+      row.append(top, bar, foot);
+      body.appendChild(row);
+    });
+    body.appendChild(el("div", "dnote", "Olingan mukofotlar: " + got + " / " + total));
+  }
+
+  /* --- server xabarlari --- */
+  function onMsg(m) {
+    if (m.t === "mission_info") { info = m; at = Date.now(); status = ""; }
+    else if (m.t === "mission_claimed") { say("🎉 Mukofot: +❤ " + m.hearts + ", +" + m.xp + " XP"); return; }
+    else if (m.t === "mission_err") { status = String(m.msg || "Xatolik"); }
+    else return;
+    if (panel.classList.contains("on")) render();
+  }
+
+  var prevParse = JSON.parse;
+  JSON.parse = function (text, reviver) {
+    var v = prevParse.call(JSON, text, reviver);
+    try { if (v && typeof v === "object" && typeof v.t === "string" && v.t.indexOf("mission_") === 0) onMsg(v); } catch (e) {}
+    return v;
+  };
+
+  /* --- menyudagi "Missiyalar" bandini yoqamiz --- */
+  var items = document.querySelectorAll("#mgrid .mt2");
+  for (var i = 0; i < items.length; i++) {
+    var lab = items[i].children[1];
+    if (lab && lab.textContent === "Missiyalar") {
+      var b2 = items[i], sm = b2.querySelector("small");
+      b2.classList.remove("soon");
+      if (sm) sm.remove();
+      b2.onclick = function () { $("menu").classList.remove("on"); open(); };
+    }
+  }
+})();
