@@ -53,7 +53,7 @@ class SeasonalLeagueTests(unittest.TestCase):
         future = season["ends_at"] + 1
         result = leagues.season_info(users[0], now=future)
 
-        self.assertEqual(result["season_id"], sid[:4] + str(int(sid[5:]) % 12 + 1).zfill(2)
+        self.assertEqual(result["season_id"], sid[:4] + "-" + str(int(sid[5:]) % 12 + 1).zfill(2)
                          if sid[5:] != "12" else str(int(sid[:4]) + 1) + "-01")
         self.assertEqual(db.load_user(users[1])["hearts"], before[users[1]] + 100)
         self.assertEqual(db.load_user(users[2])["hearts"], before[users[2]] + 60)
