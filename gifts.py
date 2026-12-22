@@ -44,8 +44,9 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
     if not isinstance(gift, str) or not gift or not _valid_id(cost):
         return "user"
 
-    got = cost * RECEIVER_HEART_PERCENT // 100
+    requested_hearts = cost * RECEIVER_HEART_PERCENT // 100
     xp = cost * RECEIVER_XP_PERCENT // 100
+    today = time.strftime("%Y-%m-%d", time.gmtime())
 
     try:
         _c.execute("BEGIN IMMEDIATE")
@@ -58,9 +59,24 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
             _c.rollback()
             return "hearts"
 
+        receiver_row = _c.execute(
+            "SELECT earn_day, earn_hearts FROM users WHERE id = ?",
+            (receiver,),
+        ).fetchone()
+        if receiver_row is None:
+            _c.rollback()
+            return "user"
+
+        used = receiver_row["earn_hearts"] if receiver_row["earn_day"] == today else 0
+        daily_cap = int(db.get_setting("daily_earn_cap"))
+        got = min(requested_hearts, max(0, daily_cap - used))
+
         cur = _c.execute(
-            "UPDATE users SET xp = xp + ?, hearts = hearts + ? WHERE id = ?",
-            (xp, got, receiver),
+            """UPDATE users
+               SET xp = xp + ?, hearts = hearts + ?,
+                   earn_day = ?, earn_hearts = ?
+               WHERE id = ?""",
+            (xp, got, today, used + got, receiver),
         )
         if cur.rowcount != 1:
             _c.rollback()
