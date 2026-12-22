@@ -78,7 +78,8 @@ class SeasonalLeagueTests(unittest.TestCase):
         leader, member = 401, 402
         self._user(leader)
         self._user(member)
-        db.add_stats(leader, hearts=clans.CREATE_COST)
+        db._db.execute("UPDATE users SET hearts = ? WHERE id = ?", (clans.CREATE_COST, leader))
+        db._db.commit()
         clan_id, error = clans.create(leader, "Orion", now=1_000)
         self.assertIsNone(error)
         self.assertIsNotNone(clan_id)
