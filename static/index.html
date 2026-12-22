@@ -1619,7 +1619,7 @@ $("menubtn").onclick = () => $("menu").classList.add("on");
 let myRole = null, admRid = 0, admTab = "stats", admUser = null, admQ = "", admTimer = 0, admFlashT = 0, annT = 0;
 const admCb = {};
 const ATABS = [["stats", "📊", "Statistika"], ["users", "👥", "Foydalanuvchilar"], ["ann", "📣", "E'lon"], ["tables", "🪑", "Stollar"], ["reports", "🚩", "Shikoyatlar"],
-               ["admins", "🛡️", "Adminlar"], ["set", "⚙️", "Sozlamalar"], ["log", "📜", "Jurnal"]];
+               ["admins", "🛡️", "Adminlar"], ["staff", "💼", "Xodimlar"], ["set", "⚙️", "Sozlamalar"], ["log", "📜", "Jurnal"]];
 function ah(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function fmtT(ts) {
   if (!ts) return "-";
@@ -1672,7 +1672,7 @@ function renderAdm() {
     tb.appendChild(b);
   });
   const body = $("admbody"); body.textContent = "";
-  ({ stats: admStats, users: admUsers, ann: admAnn, tables: admTables, reports: admReports, admins: admAdmins, set: admSet, log: admLog })[admTab](body);
+  ({ stats: admStats, users: admUsers, ann: admAnn, tables: admTables, reports: admReports, admins: admAdmins, staff: admStaff, set: admSet, log: admLog })[admTab](body);
 }
 function tagsInto(el, u) {
   if (u.role === "owner") el.appendChild(ah("span", "tag own", "EGA"));
@@ -1914,6 +1914,62 @@ function admAdmins(body) {
   body.appendChild(c);
 }
 
+// --- 💼 Xodimlar va EGA hisoboti
+function admStaff(body) {
+  const box = ah("div"); body.appendChild(box);
+  const load = () => aSend("staff_report", null, m => {
+    if (!admOpen() || admTab !== "staff") return;
+    box.textContent = "";
+    if (m.err) { box.appendChild(emptyMsg(m.err)); return; }
+    const report = m.report || {}, limits = report.limits || { hearts: 100, xp: 100 };
+    if (myRole === "owner") {
+      const c = ah("div", "acard"); c.appendChild(ah("h4", null, "⚙️ Xodimlar kunlik limiti"));
+      const row = ah("div", "arow"), hearts = ah("input", "ain"), xp = ah("input", "ain"), save = ah("button", "abtn green", "Saqlash");
+      hearts.type = xp.type = "number"; hearts.min = xp.min = "0"; hearts.max = xp.max = "100000"; hearts.value = limits.hearts; xp.value = limits.xp;
+      hearts.placeholder = "Yurak limiti"; xp.placeholder = "XP limiti";
+      save.onclick = () => { const hv = Number(hearts.value), xv = Number(xp.value);
+        if (!Number.isInteger(hv) || !Number.isInteger(xv) || hv < 0 || xv < 0 || hv > 100000 || xv > 100000) return admFlash("Limit noto‘g‘ri", true);
+        aSend("staff_limits_set", { hearts: hv, xp: xv }, res => { if (res.err) return admFlash(res.err, true); admFlash("Limitlar saqlandi ✔"); load(); });
+      }; row.append(hearts, xp, save); c.append(row, ah("div", "mnote", "Har bir xodim uchun UTC kunida alohida. Limitdan oshgan so‘rov EGA tasdig‘iga boradi.")); box.appendChild(c);
+      const sum = ah("div", "acard"); sum.appendChild(ah("h4", null, "📊 Xodimlar bugungi hisoboti"));
+      (report.staff || []).forEach(s => sum.appendChild(ah("div", "alog", (s.staff_name || ("ID " + s.staff_id)) + " · ❤️ " + fmt(s.hearts_today || 0) + "/" + fmt(limits.hearts) + " · ⭐ " + fmt(s.xp_today || 0) + "/" + fmt(limits.xp) + " · ⏳ " + fmt(s.pending || 0))));
+      if (!(report.staff || []).length) sum.appendChild(emptyMsg("Hozircha xodimlar mukofot bermagan.")); box.appendChild(sum);
+    } else {
+      const mine = (report.staff || [])[0] || {}, c = ah("div", "acard"); c.appendChild(ah("h4", null, "📈 Mening bugungi me’yorim"));
+      c.appendChild(ah("div", "mnote", "❤️ " + fmt(mine.hearts_today || 0) + "/" + fmt(limits.hearts) + " · ⭐ " + fmt(mine.xp_today || 0) + "/" + fmt(limits.xp) + " · ⏳ " + fmt(mine.pending || 0))); box.appendChild(c);
+      const award = ah("div", "acard"); award.appendChild(ah("h4", null, "🎁 O‘yinchiga mukofot berish"));
+      const id = ah("input", "ain"), kind = ah("select", "ain"), amount = ah("input", "ain"), reason = ah("input", "ain"), send = ah("button", "abtn green", "Yuborish");
+      id.type = amount.type = "number"; id.placeholder = "O‘yinchi Telegram ID"; amount.placeholder = "Miqdor";
+      kind.innerHTML = '<option value="hearts">❤️ Yurak</option><option value="xp">⭐ XP</option>'; reason.placeholder = "Sabab (5–200 belgi)"; reason.maxLength = 200;
+      send.onclick = () => { const target = Number(id.value), value = Number(amount.value), why = reason.value.trim();
+        if (!Number.isSafeInteger(target) || target <= 0) return admFlash("ID noto‘g‘ri", true);
+        if (!Number.isInteger(value) || value <= 0 || value > 100000) return admFlash("Miqdor 1–100000 bo‘lsin", true);
+        if (why.length < 5 || why.length > 200) return admFlash("Sabab 5–200 belgi bo‘lsin", true);
+        aSend("staff_award", { id: target, kind: kind.value, amount: value, reason: why }, res => {
+          if (res.err) return admFlash(res.err, true);
+          admFlash(res.award.status === "pending" ? "So‘rov EGA tasdig‘iga yuborildi ⏳" : "Mukofot berildi va jurnalga yozildi ✔");
+          id.value = amount.value = reason.value = ""; load();
+        });
+      };
+      award.append(id, kind, amount, reason, send, ah("div", "mnote", "Faqat oddiy o‘yinchiga. O‘zingizga yoki xodimga berib bo‘lmaydi. Sabab majburiy.")); box.appendChild(award);
+    }
+    const hist = ah("div", "acard"); hist.appendChild(ah("h4", null, myRole === "owner" ? "📜 Barcha xodimlar harakatlari" : "📜 Mening mukofotlarim"));
+    (report.items || []).forEach(item => {
+      const line = ah("div", "alog"), state = item.status === "pending" ? "⏳ KUTILMOQDA" : item.status === "approved" ? "✅ TASDIQLANDI" : item.status === "rejected" ? "❌ RAD ETILDI" : "✅ BERILDI";
+      line.appendChild(ah("div", null, fmtT(item.ts) + " · " + (item.staff_name || ("ID " + item.staff_id)) + " → " + (item.target_name || ("ID " + item.target_id))));
+      line.appendChild(ah("div", null, (item.kind === "hearts" ? "❤️ " : "⭐ ") + "+" + fmt(item.amount) + " · " + state + " · Sabab: " + item.reason));
+      if (myRole === "owner" && item.status === "pending") {
+        const row = ah("div", "arow"), yes = ah("button", "abtn green", "Tasdiqlash"), no = ah("button", "abtn red", "Rad etish");
+        yes.onclick = () => aSend("staff_review", { award_id: item.id, decision: "approve" }, res => { if (res.err) return admFlash(res.err, true); admFlash("Mukofot tasdiqlandi ✔"); load(); });
+        no.onclick = () => aSend("staff_review", { award_id: item.id, decision: "reject" }, res => { if (res.err) return admFlash(res.err, true); admFlash("So‘rov rad etildi"); load(); });
+        row.append(yes, no); line.appendChild(row);
+      } hist.appendChild(line);
+    });
+    if (!(report.items || []).length) hist.appendChild(emptyMsg("Hisobot hozircha bo‘sh.")); box.appendChild(hist);
+    const refresh = ah("button", "abtn gray", "🔄 Hisobotni yangilash"); refresh.onclick = load; box.insertBefore(refresh, box.firstChild);
+  });
+  load();
+}
 // --- ⚙️ Sozlamalar
 function admSet(body) {
   aSend("settings_get", null, m => {
