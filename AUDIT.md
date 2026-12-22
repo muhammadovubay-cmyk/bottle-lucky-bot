@@ -27,6 +27,9 @@
 - [x] EGA kabinetidagi limit sozlash va mukofot tasdiqlash endpointlari owner-role hamda Origin tekshiruvi bilan himoyalangan
 
 ## 3-bo'lim (jarayonda)
+- [x] EGA kabinetida o'yinchilarni ism yoki Telegram ID bo'yicha qidirish
+- [x] EGA kabinetida o'yinchi statistikasi, faolligi va moderatsiya holatini ko'rish
+- [x] O'yinchi qidiruvi/profili uchun avtomatik DB testlari
 - [x] Sovg'a atomik tranzaksiya + tarix (gifts.py), avtomatik testlar qo'shildi
 - [x] Qabul qiluvchiga yurak kunlik `daily_earn_cap` limiti bilan beriladi
 - [ ] Soxta sovg'a / XP orqali aldashga qarshi limitlar
