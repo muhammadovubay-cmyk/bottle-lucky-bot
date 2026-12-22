@@ -30,7 +30,7 @@ class GiftTests(unittest.TestCase):
         sender_before = db.load_user(101)
         receiver_before = db.load_user(202)
 
-        result = gifts.send_gift(101, 202, "🌹", 10)
+        result = gifts.send_gift(101, 202, "🍫", 10)
 
         self.assertIsNone(result)
         sender_after = db.load_user(101)
@@ -58,7 +58,7 @@ class GiftTests(unittest.TestCase):
         db._db.commit()
         before = db.load_user(202)
 
-        result = gifts.send_gift(101, 202, "🎁", 10)
+        result = gifts.send_gift(101, 202, "🍫", 10)
 
         self.assertIsNone(result)
         after = db.load_user(202)
@@ -75,7 +75,7 @@ class GiftTests(unittest.TestCase):
         db._db.commit()
         before = db.load_user(202)
 
-        result = gifts.send_gift(101, 202, "🌹", 10)
+        result = gifts.send_gift(101, 202, "🍫", 10)
 
         self.assertEqual(result, "hearts")
         self.assertEqual(db.load_user(202), before)
@@ -85,15 +85,15 @@ class GiftTests(unittest.TestCase):
         before_sender = db.load_user(101)
         before_receiver = db.load_user(202)
 
-        self.assertEqual(gifts.send_gift(101, 202, "🎁", 10), "user")
+        self.assertEqual(gifts.send_gift(101, 202, "🍫", 10), "user")
         self.assertEqual(gifts.send_gift(101, 202, "🌹", 50), "user")
         self.assertEqual(db.load_user(101), before_sender)
         self.assertEqual(db.load_user(202), before_receiver)
         self.assertEqual(gifts.list_gifts(101), [])
 
     def test_invalid_ids_and_self_gifting_are_rejected(self):
-        self.assertEqual(gifts.send_gift(True, 202, "🌹", 10), "user")
-        self.assertEqual(gifts.send_gift(101, 101, "🌹", 10), "user")
+        self.assertEqual(gifts.send_gift(True, 202, "🍫", 10), "user")
+        self.assertEqual(gifts.send_gift(101, 101, "🍫", 10), "user")
         self.assertEqual(gifts.send_gift(101, 202, "🌹", True), "user")
         self.assertEqual(gifts.list_gifts(True), [])
 
@@ -102,7 +102,7 @@ class GiftTests(unittest.TestCase):
         db.set_setting("daily_earn_cap", 0)
         before = db.load_user(202)
 
-        result = gifts.send_gift(101, 202, "🎁", 10)
+        result = gifts.send_gift(101, 202, "🍫", 10)
 
         self.assertIsNone(result)
         after = db.load_user(202)
@@ -124,7 +124,7 @@ class GiftTests(unittest.TestCase):
         db._db.commit()
         before = db.load_user(202)
 
-        result = gifts.send_gift(101, 202, "🌹", 10)
+        result = gifts.send_gift(101, 202, "🍫", 10)
 
         self.assertIsNone(result)
         after = db.load_user(202)
@@ -155,7 +155,7 @@ class GiftTests(unittest.TestCase):
             (self.today,),
         )
         db._db.commit()
-        result = gifts.send_gift(101, 202, "🎁", 10)
+        result = gifts.send_gift(101, 202, "🍫", 10)
         self.assertIsNone(result)
         self.assertEqual(db.load_user(202)["xp"], 2)
         row = db._db.execute(
@@ -171,7 +171,7 @@ class GiftTests(unittest.TestCase):
             (yesterday,),
         )
         db._db.commit()
-        result = gifts.send_gift(101, 202, "🌹", 10)
+        result = gifts.send_gift(101, 202, "🍫", 10)
         self.assertIsNone(result)
         self.assertEqual(db.load_user(202)["xp"], 5)
         row = db._db.execute(
