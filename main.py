@@ -360,7 +360,7 @@ async def sync_hearts_later(room: Room, uid: int):
 REACTIONS = {"kiss", "cocktail", "tomato"}
 GIFTS = {"rose": ("🌹", 5), "choco": ("🍫", 10), "bear": ("🧸", 20), "gem": ("💎", 50)}
 REPORT_REASONS = {"spam", "haqorat", "soxta", "boshqa"}
-OWNER_ONLY = {"settings_set", "tgbroadcast", "give_all", "delete_user", "admin_chief"}
+OWNER_ONLY = {"settings_set", "tgbroadcast", "give_all", "delete_user", "admin_chief", "staff_limits_set", "staff_review"}
 MOD_ACTIONS = {"ban", "unban", "mute", "kick", "delete_user"}
 
 
@@ -448,6 +448,11 @@ async def handle_admin(ws, uid: int, data: dict):
     if a in ("admin_add", "admin_del") and role not in ("owner", "chief"):
         return await out(err="Sizda admin boshqarish huquqi yo'q")
 
+    if a == "staff_award" and role not in ("admin", "chief"):
+        return await out(err="Mukofot berish faqat xodimlar uchun")
+    if a == "staff_report" and role not in ("owner", "admin", "chief"):
+        return await out(err="Xodim kabinetiga ruxsat yo'q")
+
     try:
         tid = int(data.get("id")) if data.get("id") not in (None, "") else None
     except (TypeError, ValueError, OverflowError):
@@ -470,6 +475,47 @@ async def handle_admin(ws, uid: int, data: dict):
 
     def need_user():
         return tid is not None and db.user_exists(tid)
+
+    if a == "staff_award":
+        if not need_user():
+            return await out(err="Foydalanuvchi topilmadi")
+        try:
+            kind = str(data.get("kind", ""))
+            amount = int(data.get("amount"))
+            result = db.staff_award(uid, tid, kind, amount, str(data.get("reason", "")))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        db.log_action(uid, "staff_award", tid, "{} +{} · {}".format(kind, amount, str(data.get("reason", ""))[:200]))
+        if result["status"] == "applied":
+            await refresh_online(tid)
+        return await out(ok=True, award=result, user=await detail() if result["status"] == "applied" else None)
+
+    if a == "staff_report":
+        try:
+            return await out(report=db.staff_award_report(uid))
+        except PermissionError as e:
+            return await out(err=str(e))
+
+    if a == "staff_limits_set":
+        try:
+            hearts_limit = int(data.get("hearts"))
+            xp_limit = int(data.get("xp"))
+            limits = db.set_staff_limits(uid, hearts_limit, xp_limit)
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        db.log_action(uid, "staff_limits_set", None, "heart={} xp={}".format(limits["hearts"], limits["xp"]))
+        return await out(ok=True, limits=limits)
+
+    if a == "staff_review":
+        try:
+            award_id = int(data.get("award_id"))
+            result = db.staff_award_review(uid, award_id, str(data.get("decision", "")))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        db.log_action(uid, "staff_{}".format(result["status"]), result["target_id"], "so'rov #{}".format(award_id))
+        if result["status"] == "approved":
+            await refresh_online(result["target_id"])
+        return await out(ok=True, result=result)
 
     if a == "stats":
         s = db.stats()
