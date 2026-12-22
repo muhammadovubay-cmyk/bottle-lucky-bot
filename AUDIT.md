@@ -16,7 +16,7 @@
 - [ ] Admin: ADMIN roli o'ziga cheksiz yurak/XP bera oladi (jurnalga yoziladi)
 
 ## 3-bo'lim (jarayonda)
-- [ ] Sovg'a atomik tranzaksiya + tarix (gifts.py)
-- [ ] Qabul qiluvchiga yurak (kunlik limit bilan)
+- [x] Sovg'a atomik tranzaksiya + tarix (gifts.py), avtomatik testlar qo'shildi
+- [x] Qabul qiluvchiga yurak kunlik `daily_earn_cap` limiti bilan beriladi
 - [ ] Soxta sovg'a / XP orqali aldashga qarshi limitlar
 - [ ] Admin panelda tranzaksiyalar
