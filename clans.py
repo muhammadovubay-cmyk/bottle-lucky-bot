@@ -221,12 +221,18 @@ def kick(leader: int, target: int, now=None):
         raise
 
 
-def _clan_rank(total_xp: int) -> int:
+def _clan_rank(clan_id: int, total_xp: int, member_count: int) -> int:
+    """Klan reytingidagi o'rin top() tartibi bilan aynan bir xil bo'ladi."""
     return _c.execute(
         """SELECT COUNT(*) FROM (
-               SELECT SUM(u.xp) AS s FROM clan_members cm JOIN users u ON u.id = cm.uid GROUP BY cm.clan_id
-           ) WHERE s > ?""",
-        (total_xp,),
+               SELECT cm.clan_id AS id, COUNT(cm.uid) AS n, COALESCE(SUM(u.xp), 0) AS xp
+               FROM clan_members cm
+               JOIN users u ON u.id = cm.uid
+               GROUP BY cm.clan_id
+           ) WHERE xp > ?
+              OR (xp = ? AND n > ?)
+              OR (xp = ? AND n = ? AND id < ?)""",
+        (total_xp, total_xp, member_count, total_xp, member_count, clan_id),
     ).fetchone()[0] + 1
 
 
@@ -252,7 +258,7 @@ def info(uid: int, now=None) -> dict:
     total = sum(r["xp"] for r in rows)
     out["clan"] = {
         "id": m["clan_id"], "name": m["name"], "icon": m["icon"], "leader": m["leader"],
-        "is_leader": m["role"] == "leader", "xp": total, "rank": _clan_rank(total), "count": len(rows),
+        "is_leader": m["role"] == "leader", "xp": total, "rank": _clan_rank(m["clan_id"], total, len(rows)), "count": len(rows),
         "members": [{"id": r["id"], "name": r["name"], "level": db.level_of(r["xp"]), "xp": r["xp"],
                      "leader": r["role"] == "leader"} for r in rows],
     }
