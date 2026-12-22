@@ -139,5 +139,37 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(history[1]["gift"], "🌹")
 
 
+    def test_gift_xp_has_separate_daily_cap(self):
+        db._db.execute(
+            "UPDATE users SET gift_xp_day=?, gift_xp_earned=98 WHERE id=202",
+            (self.today,),
+        )
+        db._db.commit()
+        result = gifts.send_gift(101, 202, "🎁", 10)
+        self.assertIsNone(result)
+        self.assertEqual(db.load_user(202)["xp"], 2)
+        row = db._db.execute(
+            "SELECT gift_xp_day, gift_xp_earned FROM users WHERE id=202"
+        ).fetchone()
+        self.assertEqual(row["gift_xp_day"], self.today)
+        self.assertEqual(row["gift_xp_earned"], 100)
+
+    def test_gift_xp_cap_resets_on_new_utc_day(self):
+        yesterday = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400))
+        db._db.execute(
+            "UPDATE users SET gift_xp_day=?, gift_xp_earned=100 WHERE id=202",
+            (yesterday,),
+        )
+        db._db.commit()
+        result = gifts.send_gift(101, 202, "🌹", 10)
+        self.assertIsNone(result)
+        self.assertEqual(db.load_user(202)["xp"], 5)
+        row = db._db.execute(
+            "SELECT gift_xp_day, gift_xp_earned FROM users WHERE id=202"
+        ).fetchone()
+        self.assertEqual(row["gift_xp_day"], self.today)
+        self.assertEqual(row["gift_xp_earned"], 5)
+
+
 if __name__ == "__main__":
     unittest.main()
