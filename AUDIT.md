@@ -27,6 +27,10 @@
 - [x] EGA kabinetidagi limit sozlash va mukofot tasdiqlash endpointlari owner-role hamda Origin tekshiruvi bilan himoyalangan
 
 ## 3-bo'lim (jarayonda)
+- [x] EGA kabinetidan o'yinchiga sabab bilan BAN/MUTE berish va bekor qilish
+- [x] EGA kabinetidan yurak va XP balansini aniq qiymatga o'rnatish
+- [x] EGA kabineti boshqaruv amallarini admin jurnaliga yozish
+- [x] EGA va xodim hisoblarini o'yinchi boshqaruv amallaridan himoyalash
 - [x] EGA kabinetida o'yinchilarni ism yoki Telegram ID bo'yicha qidirish
 - [x] EGA kabinetida o'yinchi statistikasi, faolligi va moderatsiya holatini ko'rish
 - [x] O'yinchi qidiruvi/profili uchun avtomatik DB testlari
