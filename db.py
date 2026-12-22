@@ -27,6 +27,8 @@ SETTING_DEFAULTS = {
     "chat_enabled": 1,        # 1 = chat yoqiq
     "maintenance": 0,         # 1 = texnik ish rejimi (faqat adminlar kira oladi)
     "maintenance_msg": "Texnik ishlar olib borilmoqda. Tez orada qaytamiz!",
+    "staff_daily_hearts": 100,
+    "staff_daily_xp": 100,
 }
 
 _db = sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -68,6 +70,20 @@ _db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEX
 _db.execute("""CREATE TABLE IF NOT EXISTS admin_log(
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, admin INTEGER NOT NULL,
     action TEXT NOT NULL, target INTEGER, detail TEXT NOT NULL DEFAULT '')""")
+_db.execute("""CREATE TABLE IF NOT EXISTS staff_awards(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    staff_id INTEGER NOT NULL,
+    target_id INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('hearts','xp')),
+    amount INTEGER NOT NULL CHECK(amount > 0),
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('applied','pending','approved','rejected')),
+    reviewed_by INTEGER,
+    reviewed_at INTEGER
+)""")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_day ON staff_awards(staff_id, ts, kind, status)")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_status ON staff_awards(status, ts)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_users_rank ON users(hearts DESC, xp DESC)")
 _db.commit()
 
@@ -1122,3 +1138,144 @@ def set_frame(uid: int, frame: str) -> bool:
     _db.commit()
 
     return cur.rowcount == 1
+
+
+
+# ====================== XODIMLAR MUKOFOTLARI ======================
+def staff_award(staff_id: int, target_id: int, kind: str, amount: int, reason: str) -> dict:
+    """Xodim mukofotini limit, rol va audit bilan atomik qayd etadi."""
+    if any(isinstance(v, bool) or not isinstance(v, int) or v <= 0 for v in (staff_id, target_id)):
+        raise ValueError("ID noto'g'ri")
+    if kind not in ("hearts", "xp"):
+        raise ValueError("Mukofot turi noto'g'ri")
+    if isinstance(amount, bool) or not isinstance(amount, int) or not 1 <= amount <= 100000:
+        raise ValueError("Miqdor 1 dan 100000 gacha bo'lishi kerak")
+    if not isinstance(reason, str) or not 5 <= len(reason.strip()) <= 200:
+        raise ValueError("Sabab 5–200 belgi bo'lishi shart")
+    reason = reason.strip()
+    now = int(time.time())
+    today = time.strftime("%Y-%m-%d", time.gmtime(now))
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        role = role_of(staff_id)
+        if role not in ("admin", "chief"):
+            raise PermissionError("Faqat admin va bosh admin mukofot bera oladi")
+        if target_id == staff_id:
+            raise PermissionError("O'zingizga mukofot bera olmaysiz")
+        if role_of(target_id) is not None:
+            raise PermissionError("Mukofot faqat oddiy o'yinchiga beriladi")
+        target = _db.execute("SELECT id FROM users WHERE id=?", (target_id,)).fetchone()
+        if target is None:
+            raise ValueError("O'yinchi topilmadi")
+        pending = _db.execute(
+            "SELECT COUNT(*) FROM staff_awards WHERE staff_id=? AND status='pending'",
+            (staff_id,),
+        ).fetchone()[0]
+        if pending >= 10:
+            raise ValueError("Tasdiq kutayotgan 10 ta so'rov bor. Avval EGA ko'rib chiqsin.")
+        setting = "staff_daily_hearts" if kind == "hearts" else "staff_daily_xp"
+        limit = int(get_setting(setting))
+        used = _db.execute(
+            """SELECT COALESCE(SUM(amount),0) FROM staff_awards
+               WHERE staff_id=? AND kind=? AND status IN ('applied','approved')
+               AND strftime('%Y-%m-%d', ts, 'unixepoch')=?""",
+            (staff_id, kind, today),
+        ).fetchone()[0]
+        status = "applied" if used + amount <= limit else "pending"
+        if status == "applied":
+            field = "hearts" if kind == "hearts" else "xp"
+            _db.execute("UPDATE users SET {0}={0}+? WHERE id=?".format(field), (amount, target_id))
+        cur = _db.execute(
+            """INSERT INTO staff_awards(ts,staff_id,target_id,kind,amount,reason,status)
+               VALUES(?,?,?,?,?,?,?)""",
+            (now, staff_id, target_id, kind, amount, reason, status),
+        )
+        _db.commit()
+        return {"id": cur.lastrowid, "status": status, "used": used + (amount if status == "applied" else 0),
+                "limit": limit, "remaining": max(0, limit - used - (amount if status == "applied" else 0))}
+    except Exception:
+        _db.rollback()
+        raise
+
+
+def staff_award_review(actor_id: int, award_id: int, decision: str) -> dict:
+    """EGA pending mukofotni tasdiqlaydi yoki rad etadi."""
+    if role_of(actor_id) != "owner":
+        raise PermissionError("Faqat EGA tasdiqlashi mumkin")
+    if isinstance(award_id, bool) or not isinstance(award_id, int) or award_id <= 0:
+        raise ValueError("So'rov ID noto'g'ri")
+    if decision not in ("approve", "reject"):
+        raise ValueError("Qaror noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        row = _db.execute("SELECT * FROM staff_awards WHERE id=? AND status='pending'", (award_id,)).fetchone()
+        if row is None:
+            raise ValueError("Kutilayotgan so'rov topilmadi")
+        if decision == "approve":
+            if role_of(row["target_id"]) is not None:
+                raise ValueError("Qabul qiluvchi endi oddiy o'yinchi emas")
+            field = "hearts" if row["kind"] == "hearts" else "xp"
+            cur = _db.execute("UPDATE users SET {0}={0}+? WHERE id=?".format(field), (row["amount"], row["target_id"]))
+            if cur.rowcount != 1:
+                raise ValueError("Qabul qiluvchi topilmadi")
+            status = "approved"
+        else:
+            status = "rejected"
+        now = int(time.time())
+        _db.execute(
+            "UPDATE staff_awards SET status=?, reviewed_by=?, reviewed_at=? WHERE id=?",
+            (status, actor_id, now, award_id),
+        )
+        _db.commit()
+        return {"id": award_id, "status": status, "target_id": row["target_id"]}
+    except Exception:
+        _db.rollback()
+        raise
+
+
+def staff_award_report(actor_id: int) -> dict:
+    """Xodim faqat o'z hisobotini, EGA esa umumiy hisobotni ko'radi."""
+    role = role_of(actor_id)
+    if role not in ("owner", "admin", "chief"):
+        raise PermissionError("Ruxsat yo'q")
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    params = () if role == "owner" else (actor_id,)
+    where = "" if role == "owner" else "WHERE a.staff_id=?"
+    rows = _db.execute(
+        """SELECT a.*, s.name AS staff_name, t.name AS target_name
+            FROM staff_awards a
+            LEFT JOIN users s ON s.id=a.staff_id
+            LEFT JOIN users t ON t.id=a.target_id
+            {0}
+            ORDER BY a.ts DESC, a.id DESC LIMIT 100""".format(where),
+        params,
+    ).fetchall()
+    summary_rows = _db.execute(
+        """SELECT a.staff_id, s.name AS staff_name,
+            SUM(CASE WHEN a.kind='hearts' AND a.status IN ('applied','approved')
+                AND strftime('%Y-%m-%d',a.ts,'unixepoch')=? THEN a.amount ELSE 0 END) AS hearts_today,
+            SUM(CASE WHEN a.kind='xp' AND a.status IN ('applied','approved')
+                AND strftime('%Y-%m-%d',a.ts,'unixepoch')=? THEN a.amount ELSE 0 END) AS xp_today,
+            SUM(CASE WHEN a.status='pending' THEN 1 ELSE 0 END) AS pending
+            FROM staff_awards a LEFT JOIN users s ON s.id=a.staff_id
+            {0} GROUP BY a.staff_id ORDER BY a.staff_id""".format(where),
+        ((today, today) if role == "owner" else (today, today, actor_id)),
+    ).fetchall()
+    return {
+        "role": role,
+        "limits": {"hearts": int(get_setting("staff_daily_hearts")), "xp": int(get_setting("staff_daily_xp"))},
+        "items": [dict(r) for r in rows],
+        "staff": [dict(r) for r in summary_rows],
+        "today": today,
+    }
+
+
+def set_staff_limits(actor_id: int, hearts: int, xp: int) -> dict:
+    if role_of(actor_id) != "owner":
+        raise PermissionError("Limitlarni faqat EGA o'zgartiradi")
+    for value in (hearts, xp):
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000:
+            raise ValueError("Limit 0 dan 100000 gacha bo'lishi kerak")
+    set_setting("staff_daily_hearts", hearts)
+    set_setting("staff_daily_xp", xp)
+    return {"hearts": hearts, "xp": xp}
