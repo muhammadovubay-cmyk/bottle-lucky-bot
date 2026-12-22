@@ -148,6 +148,8 @@ def _settle_due(now: int) -> None:
                         "UPDATE users SET hearts = hearts + ? WHERE id = ? AND banned = 0",
                         (reward, row["uid"]),
                     )
+            # Natijalar jadvalga ko'chdi; batafsil ball qatorlarini saqlab o'tirish shart emas.
+            _c.execute("DELETE FROM league_season_scores WHERE season_id = ?", (sid,))
             _c.execute("UPDATE league_seasons SET settled = 1 WHERE id = ?", (sid,))
         _c.commit()
     except Exception:
