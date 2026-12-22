@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Bottle Lucky · EGA kabineti</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--panel2:#17263b;--line:#26364d;--text:#edf3fb;--muted:#9aabc0;--gold:#e8b85d;--green:#37c78a;--red:#ef6b75;--blue:#75aaff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% -10%,#1d3553 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(1100px,100%);margin:auto;padding:24px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:13px}.crown{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#f4d48a,#b87925);display:grid;place-items:center;font-size:25px;box-shadow:0 8px 26px #b8792533}
+h1{font-size:22px;margin:0;letter-spacing:.2px}.sub{color:var(--muted);font-size:13px}.tag{border:1px solid #85672e;color:var(--gold);border-radius:999px;padding:5px 10px;font-size:12px;white-space:nowrap}
+.actions{display:flex;gap:8px}.btn{border:1px solid var(--line);background:#1a2a40;color:var(--text);padding:10px 14px;border-radius:11px;font-weight:650;cursor:pointer}.btn:hover{filter:brightness(1.15)}.btn.gold{background:#b78335;color:#17120a;border-color:#d9a84f}.btn.green{background:#176344;border-color:#25875f}.btn.red{background:#612b36;border-color:#8b3d4a}
+.notice{margin:0 0 16px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:#101b2b}.notice.err{border-color:#8b3d4a;color:#ffb3ba}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 20px}.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.metric{color:var(--muted);font-size:12px}.value{font-size:27px;font-weight:800;margin-top:5px;letter-spacing:.3px}.goldtxt{color:var(--gold)}
+.section{margin-top:20px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}h2{font-size:17px;margin:0}.hint{color:var(--muted);font-size:12px}
+.limits{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.field label{display:block;color:var(--muted);font-size:12px;margin:0 0 5px}.field input{width:100%;padding:11px 12px;background:#0c1726;border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit}
+.rows{display:grid;gap:9px}.row{background:#101b2b;border:1px solid var(--line);border-radius:13px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.row-main{min-width:0}.row-title{font-weight:700;overflow-wrap:anywhere}.row-sub{font-size:12px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.status{font-size:11px;font-weight:800;letter-spacing:.3px;padding:4px 8px;border-radius:999px;white-space:nowrap;background:#203d32;color:#7de0b0}.status.pending{background:#4a3b20;color:#f2cc7d}.status.rejected{background:#482630;color:#ff9da7}.row-actions{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
+.staffline{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.staffline:last-child{border-bottom:0}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
+@media(max-width:760px){main{padding:17px 12px 40px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start}.tag{display:none}.value{font-size:23px}.limits{grid-template-columns:1fr 1fr}.limits .btn{grid-column:1/-1}.row{display:block}.row>.status{display:inline-block;margin-top:9px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+ <div class="brand"><div class="crown">♛</div><div><h1>EGA kabineti</h1><div class="sub">Bottle Lucky Bot · Boshqaruv markazi</div></div></div>
+ <div class="actions"><span class="tag">MAXFIY · OWNER ONLY</span><button class="btn" id="refresh">↻ Yangilash</button><button class="btn" id="logout">Chiqish</button></div>
+</header>
+<div id="notice" class="notice">Ma'lumotlar yuklanmoqda…</div>
+<section class="grid" id="metrics"></section>
+<section class="section card">
+ <div class="section-head"><h2>⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
+ <div class="limits">
+  <div class="field"><label for="heartLimit">❤️ Yurak limiti / xodim</label><input id="heartLimit" type="number" min="0" max="100000" value="100"></div>
+  <div class="field"><label for="xpLimit">⭐ XP limiti / xodim</label><input id="xpLimit" type="number" min="0" max="100000" value="100"></div>
+  <button class="btn gold" id="saveLimits">Limitlarni saqlash</button>
+ </div>
+ <div class="hint" style="margin-top:10px">Limitdan oshgan mukofotlar EGA tasdig'isiz o'yinchiga berilmaydi.</div>
+</section>
+<section class="section card">
+ <div class="section-head"><h2>📊 Xodimlar hisoboti</h2><span class="hint">Bugungi jami mukofotlar</span></div>
+ <div id="staffSummary" class="rows"></div>
+</section>
+<section class="section card">
+ <div class="section-head"><h2>⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
+ <div id="pending" class="rows"></div>
+</section>
+<section class="section card">
+ <div class="section-head"><h2>📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
+ <div id="history" class="rows"></div>
+</section>
+<footer>Himoyalangan EGA kabineti · Kirish 8 soatdan keyin tugaydi</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const number=n=>new Intl.NumberFormat("uz-UZ").format(Number(n||0));
+const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
+function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
+async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
+function render(data){
+ const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
+ $("metrics").textContent="";
+ [["👥","Jami o'yinchilar",st.users],["🟢","24 soatda faol",st.active_24h],["❤️","O'yinchilardagi yuraklar",st.hearts],["🛡️","Admin va bosh admin",st.admins]].forEach(x=>{const c=el("div","card");c.append(el("div","metric",x[0]+" "+x[1]),el("div","value",number(x[2])));$("metrics").append(c)});
+ $("heartLimit").value=lim.hearts;$("xpLimit").value=lim.xp;
+ $("staffSummary").textContent="";
+ if(!(rp.staff||[]).length)$("staffSummary").append(el("div","empty","Hozircha xodimlar mukofot bermagan."));
+ (rp.staff||[]).forEach(s=>{const n=el("div","staffline");n.append(el("strong","",s.staff_name||("ID "+s.staff_id)),el("span","hint","❤️ "+number(s.hearts_today)+"/"+number(lim.hearts)+" · ⭐ "+number(s.xp_today)+"/"+number(lim.xp)+" · ⏳ "+number(s.pending)));$("staffSummary").append(n)});
+ const pending=(rp.items||[]).filter(x=>x.status==="pending");$("pending").textContent="";
+ if(!pending.length)$("pending").append(el("div","empty","Tasdiq kutayotgan so'rov yo'q."));
+ pending.forEach(x=>$("pending").append(makeRow(x,true)));
+ $("history").textContent="";
+ if(!(rp.items||[]).length)$("history").append(el("div","empty","Jurnal hozircha bo'sh."));
+ (rp.items||[]).forEach(x=>$("history").append(makeRow(x,false)));
+ message("Ma'lumotlar yangilandi · "+new Date().toLocaleTimeString("uz-UZ"));
+}
+function makeRow(x,actions){
+ const n=el("div","row"),left=el("div","row-main");
+ left.append(el("div","row-title",date(x.ts)+" · "+(x.staff_name||("ID "+x.staff_id))+" → "+(x.target_name||("ID "+x.target_id))));
+ left.append(el("div","row-sub",(x.kind==="hearts"?"❤️ Yurak":"⭐ XP")+" · +"+number(x.amount)+" · Sabab: "+x.reason));
+ n.append(left);
+ const state=x.status==="pending"?"KUTILMOQDA":x.status==="approved"?"TASDIQLANDI":x.status==="rejected"?"RAD ETILDI":"BERILDI";
+ n.append(el("span","status"+(x.status==="pending"?" pending":x.status==="rejected"?" rejected":""),state));
+ if(actions){const a=el("div","row-actions"),yes=el("button","btn green","Tasdiqlash"),no=el("button","btn red","Rad etish");
+ yes.onclick=()=>review(x.id,"approve");no.onclick=()=>review(x.id,"reject");a.append(yes,no);left.append(a)}
+ return n;
+}
+async function load(){try{const d=await api("data");render(d)}catch(e){message(e.message,true)}}
+async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
+$("refresh").onclick=load;
+$("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
+$("logout").onclick=async()=>{try{await api("logout",{method:"POST",body:"{}"});location.href="/"}catch(e){message(e.message,true)}};
+load();setInterval(load,15000);
+</script>
+</body>
+</html>
