@@ -2341,7 +2341,7 @@ function handleMsg(e) {
   const m = JSON.parse(e.data);
   if (m.t === "me") {
     me = m.id; connected = true; window.hideLoad(); setWheelLeft(m.wheel || 0);
-    myRole = m.role || null; if (myRole) addAdminTile();
+    myRole = m.role || null; if (myRole === "admin" || myRole === "chief") addAdminTile();
     botName = m.bot || ""; updateInvite();
     if (m.bonus) setTimeout(() => addFeed("🎁", "", "Bonus: +" + m.bonus + " ❤️"), 600);
   }
