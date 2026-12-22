@@ -74,6 +74,16 @@ def _init_seasons() -> None:
             UNIQUE(season_id, uid)
         )"""
     )
+    _c.execute(
+        """CREATE TABLE IF NOT EXISTS league_season_notifications(
+            season_id TEXT NOT NULL,
+            uid INTEGER NOT NULL,
+            rank INTEGER NOT NULL,
+            reward INTEGER NOT NULL,
+            sent_at INTEGER,
+            PRIMARY KEY(season_id, uid)
+        )"""
+    )
     # Trigger DB orqali XP oshiriladigan barcha yo'llarni qamrab oladi.
     # XP kamaytirilsa, mavsumiy natija kamaymaydi.
     _c.execute(
@@ -148,6 +158,11 @@ def _settle_due(now: int) -> None:
                         "UPDATE users SET hearts = hearts + ? WHERE id = ? AND banned = 0",
                         (reward, row["uid"]),
                     )
+                    _c.execute(
+                        """INSERT OR IGNORE INTO league_season_notifications
+                           (season_id, uid, rank, reward, sent_at) VALUES(?,?,?,?,NULL)""",
+                        (sid, row["uid"], rank, reward),
+                    )
             # Natijalar jadvalga ko'chdi; batafsil ball qatorlarini saqlab o'tirish shart emas.
             _c.execute("DELETE FROM league_season_scores WHERE season_id = ?", (sid,))
             _c.execute("UPDATE league_seasons SET settled = 1 WHERE id = ?", (sid,))
@@ -220,3 +235,39 @@ def season_info(uid: int, now=None) -> dict:
         "left": max(0, season["ends_at"] - now), "my_xp": my_xp, "my_rank": my_rank,
         "league": league_of(my_xp), "top": top, "history": history,
     }
+
+
+def pending_notifications(limit: int = 50) -> list:
+    """Telegramga yuborilishi kerak bo'lgan mavsum sovrinlari xabarlari."""
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        limit = 50
+    limit = max(1, min(limit, 100))
+    rows = _c.execute(
+        """SELECT season_id, uid, rank, reward
+           FROM league_season_notifications
+           WHERE sent_at IS NULL
+           ORDER BY season_id, rank
+           LIMIT ?""",
+        (limit,),
+    ).fetchall()
+    return [
+        {"season_id": r["season_id"], "uid": r["uid"], "rank": r["rank"], "reward": r["reward"]}
+        for r in rows
+    ]
+
+
+def mark_notification_sent(season_id: str, uid: int) -> bool:
+    """Xabar Telegram tomonidan qabul qilingach navbatdan chiqaradi."""
+    if not isinstance(season_id, str) or not season_id or not _valid_uid(uid):
+        return False
+    cur = _c.execute(
+        """UPDATE league_season_notifications SET sent_at = ?
+           WHERE season_id = ? AND uid = ? AND sent_at IS NULL""",
+        (int(time.time()), season_id, uid),
+    )
+    _c.commit()
+    return cur.rowcount == 1
+
+
+def _valid_uid(uid) -> bool:
+    return isinstance(uid, int) and not isinstance(uid, bool) and uid > 0
