@@ -211,11 +211,13 @@
   /* --- Liga oynasi (⚔️ Duel / 🏆 Turnir) --- */
   var panel = overlay("duelpanel"), card = el("div", "mcard duelcard");
   var heartsLine = el("div", "dhearts"), chips = el("div", "dchips"), listBox = el("div", "dlist"), stat = el("div", "dstat");
-  var duelView = el("div", "dview"), tourView = el("div", "dview"), tourBox = el("div", "tbox");
+  var duelView = el("div", "dview"), tourView = el("div", "dview"), seasonView = el("div", "dview");
+  var tourBox = el("div", "tbox"), seasonBox = el("div", "tbox");
   var tabs = el("div", "dtabs");
   var tabDuel = btn("on", "⚔️ Duel", function () { showTab("duel"); });
   var tabTour = btn("", "🏆 Turnir", function () { showTab("tour"); });
-  tabs.append(tabDuel, tabTour);
+  var tabSeason = btn("", "🌟 Mavsum", function () { showTab("season"); });
+  tabs.append(tabDuel, tabTour, tabSeason);
   var STAKE_BTNS = STAKES.map(function (s) {
     var b = btn("", s + " ❤", function () { stake = s; paintChips(); renderList(true); });
     chips.appendChild(b);
@@ -225,7 +227,9 @@
     el("div", "dnote", "G'olib bankning " + (100 - FEE) + "% ini oladi. Chaqiruv 30 soniya amal qiladi."), listBox, stat);
   tourView.appendChild(tourBox);
   tourView.style.display = "none";
-  card.append(btn("mx", "✕", closePanel), el("div", "mt", "🏅 Liga"), tabs, duelView, tourView);
+  seasonView.appendChild(seasonBox);
+  seasonView.style.display = "none";
+  card.append(btn("mx", "✕", closePanel), el("div", "mt", "🏅 Liga"), tabs, duelView, tourView, seasonView);
   panel.appendChild(card);
   panel.onclick = function (e) { if (e.target === panel) closePanel(); };
 
@@ -265,6 +269,7 @@
 
   /* --- 🏆 Turnir --- */
   var curTab = "duel", tourInfo = null, tourAt = 0, tourTimer = 0, tourTick = 0, lastTourSend = 0, tourLeftEl = null, tourStat = "";
+  var seasonInfo = null, seasonAt = 0;
   function tourSend(kind) {
     var wait = lastTourSend + 1200 - Date.now(); // server 1 soniyadan tez so'rovlarni tashlab yuboradi
     if (wait > 0) { setTimeout(function () { tourSend(kind); }, wait); return; }
@@ -280,10 +285,18 @@
     curTab = name;
     tabDuel.classList.toggle("on", name === "duel");
     tabTour.classList.toggle("on", name === "tour");
+    tabSeason.classList.toggle("on", name === "season");
     duelView.style.display = name === "duel" ? "" : "none";
     tourView.style.display = name === "tour" ? "" : "none";
+    seasonView.style.display = name === "season" ? "" : "none";
     clearInterval(tourTimer);
     if (name === "duel") { renderList(true); return; }
+    if (name === "season") {
+      seasonBox.textContent = "";
+      seasonBox.appendChild(el("div", "dempty", "Mavsum ma'lumotlari yuklanmoqda..."));
+      send({ t: "season_info" });
+      return;
+    }
     tourBox.textContent = "";
     tourBox.appendChild(el("div", "dempty", "Yuklanmoqda..."));
     tourSend("tour_info");
@@ -294,6 +307,42 @@
       if (tourTick % 30 === 0) tourSend("tour_info"); // 30 soniyada bir yangilab turamiz
     }, 1000);
   }
+  function renderSeason() {
+    var m = seasonInfo;
+    seasonBox.textContent = "";
+    if (!m) { seasonBox.appendChild(el("div", "dempty", "Mavsum ma'lumotlari hozircha yo'q")); return; }
+    var grid = el("div", "pg tgrid");
+    function cell(label, value) {
+      var c = el("div", "pc");
+      c.append(el("b", null, value), el("span", null, label));
+      grid.appendChild(c);
+    }
+    cell("Mavsum", m.season_id);
+    cell("Tugashiga", leftText(Math.max(0, m.ends_at - Math.floor(Date.now() / 1000))));
+    cell("Mavsumiy XP", fmt(m.my_xp));
+    cell("O'rningiz", m.my_rank ? "#" + m.my_rank : "Hali yo'q");
+    seasonBox.appendChild(grid);
+    seasonBox.appendChild(el("div", "dnote",
+      m.league.icon + " " + m.league.name + " ligasi · Sovrinlar: 1-o'rin +❤ 100, 2-o'rin +❤ 60, 3-o'rin +❤ 30"));
+    seasonBox.appendChild(el("div", "dh", "Mavsum reytingi"));
+    if (!m.top.length) seasonBox.appendChild(el("div", "dempty", "Hali mavsumiy XP yig'ilmagan"));
+    m.top.forEach(function (r) {
+      var row = el("div", "drow" + (r.id === me ? " me" : ""));
+      var nn = el("div", "dnn");
+      nn.append(el("b", null, (r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank + ".") + " " + r.name),
+        el("small", null, r.league.icon + " " + r.league.name));
+      row.append(nn, el("div", "dsc", fmt(r.xp) + " XP"));
+      seasonBox.appendChild(row);
+    });
+    if (m.history && m.history.length) {
+      seasonBox.appendChild(el("div", "dh", "Oldingi mavsum natijalaringiz"));
+      m.history.forEach(function (h) {
+        seasonBox.appendChild(el("div", "drow",
+          "🏅 " + h.season_id + " · #" + h.rank + " · " + fmt(h.xp) + " XP · +❤ " + h.reward));
+      });
+    }
+  }
+
   function renderTour() {
     var m = tourInfo;
     tourBox.textContent = "";
@@ -419,6 +468,7 @@
     left: "O'yinchi stoldan chiqdi. Tikish qaytarildi.", cancelled: "Bekor qilindi. Tikish qaytarildi."
   };
   function onMsg(m) {
+    if (m.t === "season_info") { seasonInfo = m; seasonAt = Date.now(); if (curTab === "season" && panel.classList.contains("on")) renderSeason(); return; }
     if (m.t === "tour_info") { tourInfo = m; tourAt = Date.now(); tourStat = ""; if (curTab === "tour" && panel.classList.contains("on")) renderTour(); return; }
     if (m.t === "tour_err") { tourStat = String(m.msg || "Xatolik"); if (curTab === "tour" && panel.classList.contains("on")) renderTour(); return; }
     if (m.t === "tour_prize") { say("🏆 Turnirda " + m.rank + "-o'rin! Sovrin: +❤ " + m.prize); return; }
@@ -442,7 +492,7 @@
   var prevParse = JSON.parse;
   JSON.parse = function (text, reviver) {
     var v = prevParse.call(JSON, text, reviver);
-    try { if (v && typeof v === "object" && typeof v.t === "string" && (v.t.indexOf("duel_") === 0 || v.t.indexOf("tour_") === 0)) onMsg(v); } catch (e) {}
+    try { if (v && typeof v === "object" && typeof v.t === "string" && (v.t.indexOf("duel_") === 0 || v.t.indexOf("tour_") === 0 || v.t === "season_info")) onMsg(v); } catch (e) {}
     return v;
   };
 
