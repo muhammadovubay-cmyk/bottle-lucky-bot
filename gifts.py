@@ -106,6 +106,8 @@ def list_gifts(uid: int, direction: str = "all", limit: int = 50) -> list:
     """Foydalanuvchining sovg'alar tarixi. direction: 'sent' | 'received' | 'all'."""
     if not _valid_id(uid):
         return []
+    if direction not in ("all", "sent", "received"):
+        return []
     if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
         limit = 50
     limit = min(limit, 100)
