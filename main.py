@@ -1273,8 +1273,8 @@ async def owner_login(request):
     _OWNER_SESSIONS[hashlib.sha256(session.encode()).hexdigest()] = (uid, time.time() + OWNER_SESSION_TTL)
     response = web.HTTPFound("/kabinet")
     response.set_cookie(
-        "owner_session", session, max_age=OWNER_SESSION_TTL, path="/kabinet",
-        secure=True, httponly=True, samesite="Strict",
+        "owner_session", session, max_age=OWNER_SESSION_TTL, path="/",
+        secure=True, httponly=True, samesite="Lax",
     )
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1347,7 +1347,7 @@ async def owner_api_logout(request):
     raw = request.cookies.get("owner_session", "")
     _OWNER_SESSIONS.pop(hashlib.sha256(raw.encode()).hexdigest(), None)
     response = web.json_response({"ok": True})
-    response.del_cookie("owner_session", path="/kabinet")
+    response.del_cookie("owner_session", path="/")
     return response
 
 
