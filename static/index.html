@@ -1001,7 +1001,7 @@ function startDemoNow() {
   turn = 1; loadDemoFrames(); render(); setWheelLeft(0);
   addFeed("🧪", "", "Demo rejim: server ulanmadi, o'yinchilar sun'iy.");
   addFeed("💬", "Aziza", "Salom hammaga! 👋");
-  myRole = "owner"; addAdminTile();   // demo: admin panelni ko'rish uchun (soxta ma'lumot)
+  myRole = "admin"; addAdminTile();   // demo: xodimlar admin paneli
   window.hideLoad();
 }
 function demoSpin(from) {
@@ -1177,7 +1177,7 @@ function renderProfile(d) {
   cp.onclick = () => copyText(String(me), () => { cp.textContent = "✔ Nusxalandi"; setTimeout(() => { cp.textContent = "📋 Nusxalash"; }, 1500); });
   idRow.append(idt, cp);
   box.append(head, idRow, bar, bt, grid);
-  if (myRole) {
+  if (myRole === "admin" || myRole === "chief") {
     const b = ah("button", "abtn", "🛡️ Admin panelini ochish");
     b.onclick = () => { $("prof").classList.remove("on"); openAdmin(); openUser(me); };
     box.appendChild(ah("div", "arow")); box.appendChild(b);
@@ -1652,6 +1652,7 @@ function confirmBtn(btn, fn) {   // xavfli amallar: ikki marta bosish kerak
   };
 }
 function addAdminTile() {
+  if (myRole !== "admin" && myRole !== "chief") return;
   if ($("admtile")) return;
   const b = ah("button", "mt2"); b.id = "admtile";
   b.append(ah("div", "mi", "🛡️"), ah("div", null, "Admin"));
@@ -1659,8 +1660,9 @@ function addAdminTile() {
   $("mgrid").insertBefore(b, $("mgrid").firstChild);
 }
 function openAdmin() {
+  if (myRole !== "admin" && myRole !== "chief") return;
   $("adm").classList.add("on");
-  $("admtitle").textContent = "🛡️ Admin panel · " + (myRole === "owner" ? "Ega" : myRole === "chief" ? "Bosh admin" : "Admin") + (demo ? " (demo)" : "");
+  $("admtitle").textContent = "🛡️ Xodimlar paneli · " + (myRole === "chief" ? "Bosh admin" : "Admin") + (demo ? " (demo)" : "");
   admUser = null; renderAdm();
 }
 function renderAdm() {
@@ -2131,7 +2133,7 @@ function openCard(id) {
   row.append(bg, br, bb);
   pkWarn = ah("div", "amsg err");
   box.append(head, grid, ah("div", "arow"), row, pkWarn, sub);
-  if (myRole) {   // admin/ega uchun: ID, tezkor yurak/XP va admin panelda ochish
+  if (myRole === "admin" || myRole === "chief") {   // xodimlar uchun: ID va admin panel
     const ad = ah("div", "acard"), r = ah("div", "arow");
     ad.appendChild(ah("h4", null, "🛡️ Admin · ID: " + id));
     const cp = ah("button", "abtn gray", "📋 ID");
