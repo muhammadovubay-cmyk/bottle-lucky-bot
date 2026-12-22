@@ -13,7 +13,8 @@
 - [ ] Railway'da DEV=1 o'chiq ekanini tekshirish (Variables)
 - [ ] Ildizdagi eski index.html ni o'chirish (jonli fayl: static/index.html)
 - [ ] CSP sarlavhasi; three.js uchun SRI
-- [ ] Admin: ADMIN roli o'ziga cheksiz yurak/XP bera oladi (jurnalga yoziladi)
+- [x] Yurak/XP boshqaruvi faqat EGA uchun; ADMIN va BOSH ADMIN serverda rad etiladi, UI boshqaruvlarini yashiradi
+- [x] Iqtisodiy vakolat uchun avtomatik rol testi qo'shildi
 
 ## 3-bo'lim (jarayonda)
 - [x] Sovg'a atomik tranzaksiya + tarix (gifts.py), avtomatik testlar qo'shildi
