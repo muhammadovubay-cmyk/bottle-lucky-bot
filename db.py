@@ -52,7 +52,8 @@ if "last_wheel" not in [r[1] for r in _db.execute("PRAGMA table_info(users)")]:
 _cols = [r[1] for r in _db.execute("PRAGMA table_info(users)")]
 for _name, _ddl in (("banned", "INTEGER NOT NULL DEFAULT 0"), ("ban_reason", "TEXT NOT NULL DEFAULT ''"),
                     ("muted_until", "INTEGER NOT NULL DEFAULT 0"),
-                    ("earn_day", "TEXT NOT NULL DEFAULT ''"), ("earn_hearts", "INTEGER NOT NULL DEFAULT 0")):
+                    ("earn_day", "TEXT NOT NULL DEFAULT ''"), ("earn_hearts", "INTEGER NOT NULL DEFAULT 0"),
+                    ("gift_xp_day", "TEXT NOT NULL DEFAULT ''"), ("gift_xp_earned", "INTEGER NOT NULL DEFAULT 0")):
     if _name not in _cols:
         _db.execute(f"ALTER TABLE users ADD COLUMN {_name} {_ddl}")
 _db.execute("CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY, added_by INTEGER, added_at INTEGER NOT NULL)")
