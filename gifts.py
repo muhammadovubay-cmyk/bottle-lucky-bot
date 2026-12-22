@@ -8,6 +8,8 @@ import db
 RECEIVER_HEART_PERCENT = 50
 RECEIVER_XP_PERCENT = 50
 DAILY_GIFT_XP_CAP = 100  # sovg'alardan bir kunda olinadigan eng ko'p XP
+# Sovg'a nomi va narxi faqat serverdagi ushbu ro'yxatga mos bo'lishi shart.
+GIFT_COSTS = {"🌹": 5, "🍫": 10, "🧸": 20, "💎": 50}
 
 _c = db._db  # db.py dagi umumiy ulanish (bitta oqim, asyncio)
 
@@ -42,7 +44,9 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
     """
     if not (_valid_id(sender) and _valid_id(receiver)) or sender == receiver:
         return "user"
-    if not isinstance(gift, str) or not gift or not _valid_id(cost):
+    if not isinstance(gift, str) or not _valid_id(cost):
+        return "user"
+    if GIFT_COSTS.get(gift) != cost:
         return "user"
 
     requested_hearts = cost * RECEIVER_HEART_PERCENT // 100
