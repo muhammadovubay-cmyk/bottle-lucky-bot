@@ -7,6 +7,7 @@ import db
 # Yo'qolish akkauntlar o'rtasida sovg'a aylantirib XP/yurak yig'ishning oldini oladi.
 RECEIVER_HEART_PERCENT = 50
 RECEIVER_XP_PERCENT = 50
+DAILY_GIFT_XP_CAP = 100  # sovg'alardan bir kunda olinadigan eng ko'p XP
 
 _c = db._db  # db.py dagi umumiy ulanish (bitta oqim, asyncio)
 
@@ -45,7 +46,7 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
         return "user"
 
     requested_hearts = cost * RECEIVER_HEART_PERCENT // 100
-    xp = cost * RECEIVER_XP_PERCENT // 100
+    requested_xp = cost * RECEIVER_XP_PERCENT // 100
     today = time.strftime("%Y-%m-%d", time.gmtime())
 
     try:
@@ -60,7 +61,7 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
             return "hearts"
 
         receiver_row = _c.execute(
-            "SELECT earn_day, earn_hearts FROM users WHERE id = ?",
+            "SELECT earn_day, earn_hearts, gift_xp_day, gift_xp_earned FROM users WHERE id = ?",
             (receiver,),
         ).fetchone()
         if receiver_row is None:
@@ -70,13 +71,16 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
         used = receiver_row["earn_hearts"] if receiver_row["earn_day"] == today else 0
         daily_cap = int(db.get_setting("daily_earn_cap"))
         got = min(requested_hearts, max(0, daily_cap - used))
+        xp_used = receiver_row["gift_xp_earned"] if receiver_row["gift_xp_day"] == today else 0
+        got_xp = min(requested_xp, max(0, DAILY_GIFT_XP_CAP - xp_used))
 
         cur = _c.execute(
             """UPDATE users
                SET xp = xp + ?, hearts = hearts + ?,
-                   earn_day = ?, earn_hearts = ?
+                   earn_day = ?, earn_hearts = ?,
+                   gift_xp_day = ?, gift_xp_earned = ?
                WHERE id = ?""",
-            (xp, got, today, used + got, receiver),
+            (got_xp, got, today, used + got, today, xp_used + got_xp, receiver),
         )
         if cur.rowcount != 1:
             _c.rollback()
