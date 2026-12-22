@@ -920,14 +920,7 @@
     });
   }
 
-  var originalParse = JSON.parse;
-  JSON.parse = function (value, reviver) {
-    var parsed = originalParse.call(JSON, value, reviver);
-    try {
-      if (parsed && parsed.t === "gift_history") renderHistory(parsed);
-    } catch (e) {}
-    return parsed;
-  };
+  window.onGiftHistory = renderHistory;
 
   var originalRenderProfile = window.renderProfile;
   window.renderProfile = function (data) {
