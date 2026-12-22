@@ -88,5 +88,56 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(gifts.list_gifts(True), [])
 
 
+    def test_exhausted_daily_cap_still_records_gift_and_xp(self):
+        db.set_setting("daily_earn_cap", 0)
+        before = db.load_user(202)
+
+        result = gifts.send_gift(101, 202, "🎁", 10)
+
+        self.assertIsNone(result)
+        after = db.load_user(202)
+        self.assertEqual(after["hearts"], before["hearts"])
+        self.assertEqual(after["xp"], before["xp"] + 5)
+        history = gifts.list_gifts(202, "received")
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["got"], 0)
+
+    def test_daily_cap_resets_on_new_utc_day(self):
+        yesterday = time.strftime(
+            "%Y-%m-%d",
+            time.gmtime(time.time() - 86400),
+        )
+        db._db.execute(
+            "UPDATE users SET earn_day=?, earn_hearts=50 WHERE id=202",
+            (yesterday,),
+        )
+        db._db.commit()
+        before = db.load_user(202)
+
+        result = gifts.send_gift(101, 202, "🌹", 10)
+
+        self.assertIsNone(result)
+        after = db.load_user(202)
+        self.assertEqual(after["hearts"], before["hearts"] + 5)
+        row = db._db.execute(
+            "SELECT earn_day, earn_hearts FROM users WHERE id=202"
+        ).fetchone()
+        self.assertEqual(row["earn_day"], self.today)
+        self.assertEqual(row["earn_hearts"], 5)
+
+    def test_history_all_contains_both_names_and_newest_first(self):
+        self.assertIsNone(gifts.send_gift(101, 202, "🌹", 5))
+        self.assertIsNone(gifts.send_gift(101, 202, "🍫", 10))
+
+        history = gifts.list_gifts(202, "all")
+
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0]["gift"], "🍫")
+        self.assertEqual(history[0]["sname"], "Test 101")
+        self.assertEqual(history[0]["rname"], "Test 202")
+        self.assertIn("ts", history[0])
+        self.assertEqual(history[1]["gift"], "🌹")
+
+
 if __name__ == "__main__":
     unittest.main()
