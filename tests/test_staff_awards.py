@@ -67,6 +67,10 @@ class StaffAwardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             db.staff_award(301, 401, "hearts", True, "Yaxshi ish uchun")
 
+    def test_boolean_target_id_is_rejected(self):
+        with self.assertRaises(ValueError):
+            db.staff_award(301, True, "hearts", 1, "Tekshiruv uchun")
+
     def test_only_owner_can_review_or_change_limits(self):
         with self.assertRaises(PermissionError):
             db.set_staff_limits(301, 200, 200)
