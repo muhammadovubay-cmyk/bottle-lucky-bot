@@ -8,14 +8,21 @@ os.environ["DB_PATH"] = os.path.join(_TMP.name, "league-tests.sqlite3")
 
 import db
 import leagues
+import missions
+import clans
 
 
 class SeasonalLeagueTests(unittest.TestCase):
     def setUp(self):
         c = db._db
+        c.execute("DELETE FROM league_season_notifications")
         c.execute("DELETE FROM league_season_results")
         c.execute("DELETE FROM league_season_scores")
         c.execute("DELETE FROM league_seasons")
+        c.execute("DELETE FROM mission_progress")
+        c.execute("DELETE FROM clan_members")
+        c.execute("DELETE FROM clan_cooldown")
+        c.execute("DELETE FROM clans")
         c.execute("DELETE FROM users")
         c.commit()
 
@@ -31,6 +38,65 @@ class SeasonalLeagueTests(unittest.TestCase):
         db.set_field(uid, "xp", 0)
         db.add_stats(uid, xp=4)
         self.assertEqual(leagues.season_info(uid)["my_xp"], 21)
+
+    def test_mission_progress_is_server_recorded_and_claimed_once(self):
+        uid = 301
+        self._user(uid)
+
+        missions.record(uid, "spin", n=5, now=1_800_000_000)
+        state = missions.info(uid, now=1_800_000_000)
+        daily = next(m for m in state["missions"] if m["id"] == "d_spin")
+        weekly = next(m for m in state["missions"] if m["id"] == "w_spin")
+        self.assertEqual(daily["progress"], 5)
+        self.assertEqual(weekly["progress"], 5)
+        self.assertTrue(daily["done"])
+
+        before = db.load_user(uid)
+        reward, error = missions.claim(uid, "d_spin", now=1_800_000_000)
+        self.assertIsNone(error)
+        self.assertEqual(reward, {"id": "d_spin", "hearts": 2, "xp": 5})
+        after = db.load_user(uid)
+        self.assertEqual(after["hearts"], before["hearts"] + 2)
+        self.assertEqual(after["xp"], before["xp"] + 5)
+
+        reward, error = missions.claim(uid, "d_spin", now=1_800_000_000)
+        self.assertIsNone(reward)
+        self.assertIn("allaqachon", error)
+
+    def test_mission_daily_progress_resets_at_utc_day_boundary(self):
+        uid = 302
+        self._user(uid)
+        before_midnight = 1_800_000_000
+        next_day = (before_midnight // missions.DAY + 1) * missions.DAY
+        missions.record(uid, "wheel", now=before_midnight)
+        old = missions.info(uid, now=before_midnight)
+        new = missions.info(uid, now=next_day)
+        self.assertEqual(next(m for m in old["missions"] if m["id"] == "d_wheel")["progress"], 1)
+        self.assertEqual(next(m for m in new["missions"] if m["id"] == "d_wheel")["progress"], 0)
+
+    def test_clan_leadership_transfers_when_leader_leaves(self):
+        leader, member = 401, 402
+        self._user(leader)
+        self._user(member)
+        db.add_stats(leader, hearts=clans.CREATE_COST)
+        clan_id, error = clans.create(leader, "Orion", now=1_000)
+        self.assertIsNone(error)
+        self.assertIsNotNone(clan_id)
+
+        joined, error = clans.join(member, clan_id, now=1_001)
+        self.assertIsNotNone(joined)
+        self.assertIsNone(error)
+
+        result, error = clans.leave(leader, now=2_000)
+        self.assertEqual(result, "left")
+        self.assertIsNone(error)
+        state = clans.info(member, now=2_000)["clan"]
+        self.assertEqual(state["leader"], member)
+        self.assertTrue(next(m for m in state["members"] if m["id"] == member)["leader"])
+
+        joined, error = clans.join(leader, clan_id, now=2_001)
+        self.assertIsNone(joined)
+        self.assertIn("kuting", error)
 
     def test_monthly_settlement_rewards_top_three_once(self):
         users = (201, 202, 203)
