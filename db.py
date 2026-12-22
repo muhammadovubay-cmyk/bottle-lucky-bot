@@ -482,6 +482,11 @@ def role_of(uid: int):
     return None
 
 
+def economy_action_allowed(role: str) -> bool:
+    """Yurak va XP balansini faqat EGA boshqarishi mumkin."""
+    return role == "owner"
+
+
 def add_admin(uid: int, by: int) -> bool:
     """Faqat OWNER yangi oddiy admin tayinlaydi."""
 
