@@ -733,15 +733,36 @@
     return d > 0 ? d + " kun " + h + " soat" : h > 0 ? h + " soat " + m + " daq" : m + " daq";
   }
 
-  // server tez-tez so'rovlarni tashlab yuboradi: so'rovlar navbat bilan, oralig'i 0.9 soniya
-  function cq(msg) { queue.push(msg); pump(); }
+  // Server so'rovlarni tez-tez tashlab yubormasligi uchun navbat 0.9 soniya oralig'ida ishlaydi.
+  // WebSocket uzilgan bo'lsa, so'rov navbatdan o'chirilmaydi: qayta ulanishni kutadi.
+  function cq(msg) {
+    if (msg && msg.t === "mission_info" && queue.some(function (x) { return x.t === "mission_info"; })) return;
+    if (msg && msg.t === "mission_claim" && queue.some(function (x) { return x.t === "mission_claim" && x.id === msg.id; })) return;
+    if (queue.length >= 12) {
+      status = "So'rovlar navbati band. Birozdan keyin qayta urinib ko'ring.";
+      render();
+      return;
+    }
+    queue.push(msg);
+    pump();
+  }
   function pump() {
     if (qTimer || !queue.length) return;
     qTimer = setTimeout(function () {
       qTimer = 0;
-      lastSend = Date.now();
-      var m = queue.shift();
-      if (typeof ws !== "undefined" && ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+      if (!(typeof ws !== "undefined" && ws && ws.readyState === 1)) {
+        qTimer = setTimeout(function () { qTimer = 0; pump(); }, 1000);
+        return;
+      }
+      var m = queue[0];
+      try {
+        ws.send(JSON.stringify(m));
+        queue.shift();
+        lastSend = Date.now();
+      } catch (e) {
+        qTimer = setTimeout(function () { qTimer = 0; pump(); }, 1000);
+        return;
+      }
       pump();
     }, Math.max(0, lastSend + 900 - Date.now()));
   }
