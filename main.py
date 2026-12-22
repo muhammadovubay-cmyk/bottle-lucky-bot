@@ -498,6 +498,7 @@ async def handle_admin(ws, uid: int, data: dict):
         elif a == "ban":
             why = str(data.get("reason", ""))[:100]
             db.set_ban(tid, True, why)
+            clans.purge_orphans()  # ban qilingan o'yinchi klan tarkibidan ham chiqariladi
             db.log_action(uid, a, tid, why)
             await kick_online(tid, "Siz bloklandingiz" + (f": {why}" if why else ""))
         elif a == "unban":
