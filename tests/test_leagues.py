@@ -68,6 +68,15 @@ class SeasonalLeagueTests(unittest.TestCase):
         self.assertEqual([(r["uid"], r["rank"], r["reward"]) for r in rows],
                          [(users[1], 1, 100), (users[2], 2, 60), (users[0], 3, 30)])
 
+        notices = leagues.pending_notifications()
+        self.assertEqual(
+            [(n["uid"], n["rank"], n["reward"]) for n in notices],
+            [(users[1], 1, 100), (users[2], 2, 60), (users[0], 3, 30)],
+        )
+        self.assertTrue(leagues.mark_notification_sent(sid, users[1]))
+        self.assertFalse(leagues.mark_notification_sent(sid, users[1]))
+        self.assertEqual([n["uid"] for n in leagues.pending_notifications()], [users[2], users[0]])
+
 
 if __name__ == "__main__":
     unittest.main()
