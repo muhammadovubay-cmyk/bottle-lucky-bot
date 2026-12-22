@@ -85,7 +85,7 @@ class GiftTests(unittest.TestCase):
         before_sender = db.load_user(101)
         before_receiver = db.load_user(202)
 
-        self.assertEqual(gifts.send_gift(101, 202, "🍫", 10), "user")
+        self.assertEqual(gifts.send_gift(101, 202, "🎁", 10), "user")
         self.assertEqual(gifts.send_gift(101, 202, "🌹", 50), "user")
         self.assertEqual(db.load_user(101), before_sender)
         self.assertEqual(db.load_user(202), before_receiver)
