@@ -841,3 +841,111 @@
     }
   }
 })();
+
+
+/* ===== Profil: sovg'alar tarixi ===== */
+(function () {
+  "use strict";
+
+  if (typeof $ !== "function" || typeof window.renderProfile !== "function") return;
+
+  var currentDirection = "all";
+  var historyBox = null;
+
+  function sendHistory(direction) {
+    currentDirection = direction;
+    if (historyBox) historyBox.textContent = "Yuklanmoqda...";
+    if (typeof demo !== "undefined" && demo) {
+      if (historyBox) historyBox.textContent = "Demo rejimida sovg'alar tarixi mavjud emas.";
+      return;
+    }
+    if (typeof ws !== "undefined" && ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ t: "gift_history", direction: direction }));
+    } else if (historyBox) {
+      historyBox.textContent = "Server bilan aloqa yo'q. Qayta urinib ko'ring.";
+    }
+  }
+
+  function renderHistory(data) {
+    if (!historyBox) return;
+    historyBox.textContent = "";
+
+    var tabs = document.createElement("div");
+    tabs.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;";
+    [
+      ["all", "Hammasi"],
+      ["sent", "Yuborilgan"],
+      ["received", "Qabul qilingan"]
+    ].forEach(function (item) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "abtn gray";
+      b.textContent = item[1];
+      b.style.opacity = item[0] === currentDirection ? "1" : ".65";
+      b.onclick = function () { sendHistory(item[0]); };
+      tabs.appendChild(b);
+    });
+    historyBox.appendChild(tabs);
+
+    var items = Array.isArray(data.items) ? data.items : [];
+    if (!items.length) {
+      var empty = document.createElement("div");
+      empty.className = "note";
+      empty.textContent = "Hozircha sovg'alar tarixi bo'sh.";
+      historyBox.appendChild(empty);
+      return;
+    }
+
+    items.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "pc";
+      row.style.cssText = "display:block;text-align:left;margin:7px 0;padding:10px;";
+      var outgoing = Number(item.sender) === Number(me);
+      var title = document.createElement("b");
+      title.textContent = (outgoing ? "🎀 Yuborildi " : "🎁 Qabul qilindi ") + (item.gift || "🎁");
+      var names = document.createElement("div");
+      names.style.cssText = "font-size:12px;margin-top:4px;";
+      names.textContent = outgoing
+        ? "Kimga: " + (item.rname || "?")
+        : "Kimdan: " + (item.sname || "?");
+      var details = document.createElement("div");
+      details.style.cssText = "font-size:12px;margin-top:3px;";
+      details.textContent = (outgoing ? "-" : "") + fmt(item.cost || 0) + " ❤️ · qabul qiluvchi +" +
+        fmt(item.got || 0) + " ❤️";
+      var date = document.createElement("div");
+      date.style.cssText = "font-size:11px;opacity:.65;margin-top:3px;";
+      date.textContent = item.ts ? new Date(item.ts * 1000).toLocaleString("uz-UZ") : "";
+      row.append(title, names, details, date);
+      historyBox.appendChild(row);
+    });
+  }
+
+  var originalParse = JSON.parse;
+  JSON.parse = function (value, reviver) {
+    var parsed = originalParse.call(JSON, value, reviver);
+    try {
+      if (parsed && parsed.t === "gift_history") renderHistory(parsed);
+    } catch (e) {}
+    return parsed;
+  };
+
+  var originalRenderProfile = window.renderProfile;
+  window.renderProfile = function (data) {
+    originalRenderProfile(data);
+    var box = $("profbody");
+    if (!box) return;
+
+    var button = document.createElement("button");
+    button.id = "giftHistoryBtn";
+    button.type = "button";
+    button.className = "abtn gray";
+    button.style.cssText = "width:100%;margin-top:12px;";
+    button.textContent = "🎁 Sovg'alar tarixi";
+    button.onclick = function () { sendHistory("all"); };
+
+    historyBox = document.createElement("div");
+    historyBox.id = "giftHistoryBox";
+    historyBox.style.marginTop = "8px";
+    box.append(button, historyBox);
+  };
+})();
