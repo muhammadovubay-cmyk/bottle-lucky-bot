@@ -81,6 +81,16 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(db.load_user(202), before)
         self.assertEqual(gifts.list_gifts(101), [])
 
+    def test_unknown_gift_and_forged_price_are_rejected(self):
+        before_sender = db.load_user(101)
+        before_receiver = db.load_user(202)
+
+        self.assertEqual(gifts.send_gift(101, 202, "🎁", 10), "user")
+        self.assertEqual(gifts.send_gift(101, 202, "🌹", 50), "user")
+        self.assertEqual(db.load_user(101), before_sender)
+        self.assertEqual(db.load_user(202), before_receiver)
+        self.assertEqual(gifts.list_gifts(101), [])
+
     def test_invalid_ids_and_self_gifting_are_rejected(self):
         self.assertEqual(gifts.send_gift(True, 202, "🌹", 10), "user")
         self.assertEqual(gifts.send_gift(101, 101, "🌹", 10), "user")
