@@ -652,6 +652,7 @@ async def ws_handler(request):
     last_clan = 0.0
     last_mission = 0.0
     last_season = 0.0
+    last_gift_history = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -941,6 +942,20 @@ async def ws_handler(request):
                     continue
                 last_prof = now
                 await ws.send_str(json.dumps({"t": "profile", **db.profile(uid), **ratings.profile_stats(uid)}))
+
+            elif kind == "gift_history":
+                now = time.time()
+                if now - last_gift_history < 1:
+                    continue
+                last_gift_history = now
+                direction = data.get("direction", "all")
+                if direction not in ("all", "sent", "received"):
+                    direction = "all"
+                await ws.send_str(json.dumps({
+                    "t": "gift_history",
+                    "direction": direction,
+                    "items": gifts.list_gifts(uid, direction=direction, limit=30),
+                }))
 
             elif kind == "season_info":
                 now = time.time()
