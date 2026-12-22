@@ -113,6 +113,7 @@ def _ensure_current(now: int) -> str:
         "INSERT OR IGNORE INTO league_seasons(id, starts_at, ends_at, settled) VALUES(?,?,?,0)",
         (sid, row["starts"], row["ends"]),
     )
+    _c.commit()
     return sid
 
 
