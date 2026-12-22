@@ -155,6 +155,13 @@ def _settle_due(now: int) -> None:
         raise
 
 
+def settle_due(now=None) -> None:
+    """Serverga kirishda tugagan mavsumlarni yopadi; mukofotlar qayta berilmaydi."""
+    now = int(time.time() if now is None else now)
+    _ensure_current(now)
+    _settle_due(now)
+
+
 def season_info(uid: int, now=None) -> dict:
     """Joriy mavsum, shaxsiy natija, jadval va oxirgi mavsumlardagi o'rinlarni qaytaradi."""
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
