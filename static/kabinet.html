@@ -130,7 +130,48 @@ async function openUser(id){
    "🎡 Barabanga qolgan vaqt: "+number(Math.ceil((u.wheel_left||0)/60))+" daqiqa"
   ];
   lines.forEach(t=>card.append(el("div","row-sub",t)));
+  const controls=el("div","card");controls.style.marginTop="14px";
+  controls.append(el("h2","","🛡️ EGA boshqaruv amallari"));
+  const reasonField=el("div","field");reasonField.style.marginTop="10px";
+  reasonField.append(el("label","","Amal sababi (majburiy)"));
+  const reason=el("input");reason.id="actionReason";reason.maxLength=100;reason.placeholder="Masalan: qoidabuzarlik yoki mukofot tuzatishi";reasonField.append(reason);controls.append(reasonField);
+  const field=(label,id,value)=>{const w=el("div","field"),l=el("label","",label),i=el("input");i.id=id;i.type="number";i.min="0";i.max="100000000";i.value=value;w.append(l,i);return w};
+  const fields=el("div","limits");fields.style.marginTop="10px";
+  fields.append(field("Mute muddati (daq.)","muteMinutes",60),field("Yangi yurak balansi","heartValue",u.hearts),field("Yangi XP balansi","xpValue",u.xp));controls.append(fields);
+  const actions=el("div","row-actions");actions.style.marginTop="12px";
+  const actionButton=(label,cls,action)=>{const b=el("button","btn "+cls,label);b.onclick=()=>runUserAction(id,action);actions.append(b)};
+  actionButton("🚫 BAN","red","ban");
+  actionButton("✅ BANni bekor qilish","green","unban");
+  actionButton("🔇 MUTE","red","mute");
+  actionButton("🔊 MUTEni bekor qilish","green","unmute");
+  actionButton("❤️ Yurakni saqlash","gold","set_hearts");
+  actionButton("⭐ XPni saqlash","gold","set_xp");
+  controls.append(actions);
+  controls.append(el("div","hint","Eslatma: EGA va xodimlar hisoblari himoyalangan. Yurak/XP qiymati aniq yangi balans sifatida belgilanadi."));
+  card.append(controls);
   box.append(card);card.scrollIntoView({behavior:"smooth",block:"nearest"});
+ }catch(e){message(e.message,true)}
+}
+async function runUserAction(id,action){
+ const reason=$("actionReason")?.value.trim()||"";
+ if(reason.length<3){message("Amal sababini kamida 3 belgi bilan kiriting.",true);return}
+ const payload={target_id:Number(id),action,reason};
+ if(action==="mute"){
+  const minutes=Number($("muteMinutes").value);
+  if(!Number.isInteger(minutes)||minutes<1||minutes>10080){message("Mute muddati 1–10080 daqiqa bo'lishi kerak.",true);return}
+  payload.minutes=minutes;
+ }
+ if(action==="set_hearts"||action==="set_xp"){
+  const field=action==="set_hearts"?"heartValue":"xpValue",value=Number($(field).value);
+  if(!Number.isInteger(value)||value<0||value>100000000){message("Balans 0–100000000 oralig'idagi butun son bo'lishi kerak.",true);return}
+  payload.value=value;
+ }
+ const labels={ban:"O'yinchiga BAN berilsinmi?",unban:"O'yinchining BAN holati bekor qilinsinmi?",mute:"O'yinchiga MUTE berilsinmi?",unmute:"O'yinchining MUTE holati bekor qilinsinmi?",set_hearts:"Yurak balansi yangi qiymatga almashtirilsinmi?",set_xp:"XP balansi yangi qiymatga almashtirilsinmi?"};
+ if(!confirm(labels[action]))return;
+ try{
+  const d=await api("user/action",{method:"POST",body:JSON.stringify(payload)});
+  message(d.message||"Amal bajarildi.");
+  await openUser(id);await load();
  }catch(e){message(e.message,true)}
 }
 async function load(){try{const d=await api("data");render(d)}catch(e){message(e.message,true)}}
