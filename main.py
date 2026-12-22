@@ -1292,6 +1292,55 @@ async def owner_cabinet_page(request):
     return web.FileResponse(path, headers={**SAFE_HEADERS, "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
 
 
+async def owner_api_users(request):
+    """EGA uchun o'yinchilarni nomi yoki Telegram ID bo'yicha qidiradi."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    query = request.query.get("q", "")
+    if not isinstance(query, str):
+        query = ""
+    query = query.strip()[:40]
+    try:
+        rows = db.find_users(query, limit=25)
+        return web.json_response(
+            {"users": rows},
+            headers={"Cache-Control": "no-store"},
+        )
+    except Exception:
+        log.exception("EGA kabinetida o'yinchi qidiruvi xatosi")
+        return web.json_response({"error": "Qidiruv vaqtincha bajarilmadi"}, status=500)
+
+
+async def owner_api_user(request):
+    """Bitta o'yinchining boshqaruv uchun zarur profilini qaytaradi."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    try:
+        target = int(request.query.get("id", ""))
+        if target <= 0:
+            raise ValueError
+    except (ValueError, TypeError, OverflowError):
+        return web.json_response({"error": "Telegram ID noto'g'ri"}, status=400)
+    try:
+        row = db.user_detail(target)
+        if row is None:
+            return web.json_response({"error": "O'yinchi topilmadi"}, status=404)
+        fields = (
+            "id", "name", "hearts", "xp", "level", "rank", "spins", "picked",
+            "created", "last_seen", "banned", "ban_reason", "muted_until",
+            "muted_left", "wheel_left",
+        )
+        return web.json_response(
+            {"user": {key: row.get(key) for key in fields}},
+            headers={"Cache-Control": "no-store"},
+        )
+    except Exception:
+        log.exception("EGA kabinetida o'yinchi profili xatosi")
+        return web.json_response({"error": "Profilni yuklash vaqtincha bajarilmadi"}, status=500)
+
+
 async def owner_api_data(request):
     uid = owner_session_uid(request)
     if uid is None:
@@ -1423,6 +1472,8 @@ async def main():
     app.router.add_get("/kabinet/login", owner_login)
     app.router.add_get("/kabinet", owner_cabinet_page)
     app.router.add_get("/kabinet/api/data", owner_api_data)
+    app.router.add_get("/kabinet/api/users", owner_api_users)
+    app.router.add_get("/kabinet/api/user", owner_api_user)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
     app.router.add_post("/kabinet/api/logout", owner_api_logout)
