@@ -1331,6 +1331,8 @@ async def owner_api_review(request):
             raise ValueError("So'rov ID noto'g'ri")
         result = db.staff_award_review(uid, int(data.get("award_id")), str(data.get("decision", "")))
         db.log_action(uid, "staff_{}".format(result["status"]), result["target_id"], "so'rov #{}".format(result["id"]))
+        if result["status"] == "approved":
+            await refresh_online(result["target_id"])
         return web.json_response({"ok": True, "result": result})
     except (ValueError, TypeError, OverflowError, PermissionError) as e:
         return web.json_response({"error": str(e)}, status=400)
