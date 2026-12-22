@@ -453,6 +453,8 @@ async def handle_admin(ws, uid: int, data: dict):
     if a == "staff_report" and role not in ("owner", "admin", "chief"):
         return await out(err="Xodim kabinetiga ruxsat yo'q")
 
+    if a == "staff_award" and isinstance(data.get("id"), bool):
+        return await out(err="O'yinchi ID noto'g'ri")
     try:
         tid = int(data.get("id")) if data.get("id") not in (None, "") else None
     except (TypeError, ValueError, OverflowError):
@@ -480,6 +482,8 @@ async def handle_admin(ws, uid: int, data: dict):
         if not need_user():
             return await out(err="Foydalanuvchi topilmadi")
         try:
+            if isinstance(data.get("amount"), bool):
+                raise ValueError("Mukofot miqdori noto'g'ri")
             kind = str(data.get("kind", ""))
             amount = int(data.get("amount"))
             result = db.staff_award(uid, tid, kind, amount, str(data.get("reason", "")))
