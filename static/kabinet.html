@@ -14,7 +14,13 @@ h1{font-size:22px;margin:0;letter-spacing:.2px}.sub{color:var(--muted);font-size
 .actions{display:flex;gap:8px}.btn{border:1px solid var(--line);background:#1a2a40;color:var(--text);padding:10px 14px;border-radius:11px;font-weight:650;cursor:pointer}.btn:hover{filter:brightness(1.15)}.btn.gold{background:#b78335;color:#17120a;border-color:#d9a84f}.btn.green{background:#176344;border-color:#25875f}.btn.red{background:#612b36;border-color:#8b3d4a}
 .notice{margin:0 0 16px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;color:var(--muted);background:#101b2b}.notice.err{border-color:#8b3d4a;color:#ffb3ba}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 20px}.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.metric{color:var(--muted);font-size:12px}.value{font-size:27px;font-weight:800;margin-top:5px;letter-spacing:.3px}.goldtxt{color:var(--gold)}
-.section{margin-top:20px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}h2{font-size:17px;margin:0}.hint{color:var(--muted);font-size:12px}
+.section{margin-top:20px}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:8px;margin:0 0 16px;background:#101b2b;border:1px solid var(--line);border-radius:15px;position:sticky;top:8px;z-index:20;scrollbar-width:thin}
+.nav-btn{flex:0 0 auto;display:flex;align-items:center;gap:7px;border:1px solid transparent;background:transparent;color:var(--muted);padding:10px 13px;border-radius:11px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.nav-btn.active{background:linear-gradient(135deg,#b78335,#e8b85d);color:#17120a;border-color:#f0c878;box-shadow:0 5px 18px #b7833533}
+.nav-panel{display:none!important}.nav-panel.active{display:block!important}
+#metrics.nav-panel.active{display:grid!important}
+@media(max-width:760px){.nav{top:4px;gap:5px;padding:6px}.nav-btn{padding:9px 11px;font-size:13px}}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}h2{font-size:17px;margin:0}.hint{color:var(--muted);font-size:12px}
 .limits{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.field label{display:block;color:var(--muted);font-size:12px;margin:0 0 5px}.field input{width:100%;padding:11px 12px;background:#0c1726;border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit}
 .rows{display:grid;gap:9px}.row{background:#101b2b;border:1px solid var(--line);border-radius:13px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.row-main{min-width:0}.row-title{font-weight:700;overflow-wrap:anywhere}.row-sub{font-size:12px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.status{font-size:11px;font-weight:800;letter-spacing:.3px;padding:4px 8px;border-radius:999px;white-space:nowrap;background:#203d32;color:#7de0b0}.status.pending{background:#4a3b20;color:#f2cc7d}.status.rejected{background:#482630;color:#ff9da7}.row-actions{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
 .staffline{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.staffline:last-child{border-bottom:0}
@@ -30,8 +36,15 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
  <div class="actions"><span class="tag">MAXFIY · OWNER ONLY</span><button class="btn" id="refresh">↻ Yangilash</button><button class="btn" id="logout">Chiqish</button></div>
 </header>
 <div id="notice" class="notice">Ma'lumotlar yuklanmoqda…</div>
-<section class="grid" id="metrics"></section>
-<section class="section card">
+<nav class="nav" id="cabinetNav" aria-label="Kabinet navigatsiyasi">
+ <button class="nav-btn active" data-view="overview"><span>🏠</span><span>Bosh sahifa</span></button>
+ <button class="nav-btn" data-view="players"><span>👥</span><span>O'yinchilar</span></button>
+ <button class="nav-btn" data-view="limits"><span>⚙️</span><span>Limitlar</span></button>
+ <button class="nav-btn" data-view="pending"><span>⏳</span><span>Tasdiqlar</span></button>
+ <button class="nav-btn" data-view="history"><span>📜</span><span>Jurnal</span></button>
+</nav>
+<section class="grid nav-panel active" data-panel="overview" id="metrics"></section>
+<section class="section card nav-panel" data-panel="players">
  <div class="section-head"><h2>👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
  <div class="limits" style="grid-template-columns:1fr auto">
   <div class="field"><label for="userQuery">O'yinchi qidirish</label><input id="userQuery" type="search" maxlength="40" placeholder="Ism yoki Telegram ID"></div>
@@ -40,7 +53,7 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
  <div id="userResults" class="rows" style="margin-top:12px"><div class="empty">Qidiruv uchun ism yoki ID kiriting.</div></div>
  <div id="userDetail" style="margin-top:12px"></div>
 </section>
-<section class="section card">
+<section class="section card nav-panel" data-panel="limits">
  <div class="section-head"><h2>⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
  <div class="limits">
   <div class="field"><label for="heartLimit">❤️ Yurak limiti / xodim</label><input id="heartLimit" type="number" min="0" max="100000" value="100"></div>
@@ -49,15 +62,15 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
  </div>
  <div class="hint" style="margin-top:10px">Limitdan oshgan mukofotlar EGA tasdig'isiz o'yinchiga berilmaydi.</div>
 </section>
-<section class="section card">
+<section class="section card nav-panel active" data-panel="overview">
  <div class="section-head"><h2>📊 Xodimlar hisoboti</h2><span class="hint">Bugungi jami mukofotlar</span></div>
  <div id="staffSummary" class="rows"></div>
 </section>
-<section class="section card">
+<section class="section card nav-panel" data-panel="pending">
  <div class="section-head"><h2>⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
  <div id="pending" class="rows"></div>
 </section>
-<section class="section card">
+<section class="section card nav-panel" data-panel="history">
  <div class="section-head"><h2>📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
  <div id="history" class="rows"></div>
 </section>
@@ -70,6 +83,16 @@ const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
 async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
+function showView(view){
+ const allowed=["overview","players","limits","pending","history"];
+ if(!allowed.includes(view))view="overview";
+ document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
+ document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+}
+$("cabinetNav").addEventListener("click",e=>{
+ const b=e.target.closest("[data-view]");
+ if(b)showView(b.dataset.view);
+});
 function render(data){
  const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
  $("metrics").textContent="";
