@@ -688,6 +688,7 @@ async def ws_handler(request):
                     await ws.close()
                     break
                 bonus = db.touch_user(uid, name, photo)  # bazaga yozamiz, bonus beramiz
+                leagues.settle_due()  # yangi oy boshlangan bo'lsa, oldingi mavsumni avtomatik yopadi
                 st = db.load_user(uid)
                 # eski ulanishni yopamiz va eski o'rinni darhol bo'shatamiz (stolda ikki marta yozilib qolmasligi uchun)
                 for r in list(rooms):
