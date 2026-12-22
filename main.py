@@ -8,7 +8,7 @@ import re
 import secrets
 import time
 import zlib
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlsplit
 
 import logging
 
@@ -58,6 +58,12 @@ MEDIA_KINDS = {"yt", "yt_stop", "radio_add", "radio_play", "radio_stop", "media_
 MAX_QUEUE = 30
 BOT_USERNAME = ""  # taklif havolasi uchun (main() da o'rnatiladi)
 BOT = None  # Telegram bot obyekti (admin e'lonlari uchun), main() da o'rnatiladi
+
+# EGA kabineti uchun qisqa muddatli, bir martalik kirish va brauzer sessiyalari.
+_OWNER_LOGIN_TOKENS = {}
+_OWNER_SESSIONS = {}
+OWNER_LOGIN_TTL = 120
+OWNER_SESSION_TTL = 8 * 3600
 YT_API_KEY = os.getenv("YT_API_KEY", "").strip().strip('"').strip("'").strip()  # YouTube Data API v3 kaliti (qidiruv va mashhurlar ro'yxati uchun)
 YT_REGION = (os.getenv("YT_REGION", "UZ").strip().strip('"').strip("'").strip() or "UZ").upper()   # "mashhur" ro'yxati qaysi davlat bo'yicha
 
@@ -431,8 +437,8 @@ async def run_tg_broadcast(ws, rid, text: str):
 
 async def handle_admin(ws, uid: int, data: dict):
     role = db.role_of(uid)
-    if not role:
-        return  # oddiy o'yinchi: hech qanday javob berilmaydi
+    if not role or role == "owner":
+        return  # oddiy o'yinchi va EGA: alohida EGA kabineti orqali ishlaydi
     a = str(data.get("a", ""))
     rid = data.get("rid")
 
@@ -1049,6 +1055,38 @@ async def my_id(m):
     await m.answer(f"Sizning Telegram ID raqamingiz: <code>{m.from_user.id}</code>", parse_mode="HTML")
 
 
+@dp.message(Command("kabinet"))
+async def owner_cabinet_command(m):
+    uid = m.from_user.id
+    if m.chat.type != "private":
+        await m.answer("Xavfsizlik uchun /kabinet buyrug'ini bot bilan shaxsiy chatda yuboring.")
+        return
+    if uid not in db.OWNER_IDS:
+        await m.answer("⛔ Bu kabinet faqat loyiha EGAsi uchun.")
+        return
+    now = time.time()
+    for key, (_, exp) in list(_OWNER_LOGIN_TOKENS.items()):
+        if exp <= now:
+            _OWNER_LOGIN_TOKENS.pop(key, None)
+    for key, (_, exp) in list(_OWNER_SESSIONS.items()):
+        if exp <= now:
+            _OWNER_SESSIONS.pop(key, None)
+    token = secrets.token_urlsafe(32)
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    _OWNER_LOGIN_TOKENS[digest] = (uid, now + OWNER_LOGIN_TTL)
+    url = WEBAPP_URL.rstrip("/") + "/kabinet/login?token=" + token
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔐 EGA kabinetini ochish", url=url)]
+    ])
+    await m.answer(
+        "👑 <b>EGA kabineti</b>\n\n"
+        "Kirish havolasi 2 daqiqa amal qiladi va faqat bir marta ishlatiladi. "
+        "Sessiya 8 soatdan keyin tugaydi. Havolani boshqalarga yubormang.",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+
 @dp.message(CommandStart())
 async def start(m):
     kb = InlineKeyboardMarkup(
@@ -1199,6 +1237,118 @@ async def health(_):
     return web.Response(text="ok")
 
 
+def owner_session_uid(request):
+    raw = request.cookies.get("owner_session", "")
+    if not raw:
+        return None
+    key = hashlib.sha256(raw.encode()).hexdigest()
+    item = _OWNER_SESSIONS.get(key)
+    if not item:
+        return None
+    uid, expires = item
+    if expires <= time.time() or uid not in db.OWNER_IDS:
+        _OWNER_SESSIONS.pop(key, None)
+        return None
+    return uid
+
+
+def owner_origin_ok(request):
+    origin = request.headers.get("Origin", "")
+    base = urlsplit(WEBAPP_URL)
+    return origin == "{}://{}".format(base.scheme, base.netloc)
+
+
+async def owner_login(request):
+    token = request.query.get("token", "")
+    if not token or len(token) > 128:
+        raise web.HTTPForbidden(text="Kirish havolasi noto'g'ri yoki muddati tugagan.")
+    key = hashlib.sha256(token.encode()).hexdigest()
+    item = _OWNER_LOGIN_TOKENS.pop(key, None)
+    if not item:
+        raise web.HTTPForbidden(text="Kirish havolasi ishlatilgan yoki muddati tugagan. Botdan /kabinet yuboring.")
+    uid, expires = item
+    if expires <= time.time() or uid not in db.OWNER_IDS:
+        raise web.HTTPForbidden(text="Kirish ruxsati bekor qilingan.")
+    session = secrets.token_urlsafe(32)
+    _OWNER_SESSIONS[hashlib.sha256(session.encode()).hexdigest()] = (uid, time.time() + OWNER_SESSION_TTL)
+    response = web.HTTPFound("/kabinet")
+    response.set_cookie(
+        "owner_session", session, max_age=OWNER_SESSION_TTL, path="/kabinet",
+        secure=True, httponly=True, samesite="Strict",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+async def owner_cabinet_page(request):
+    if owner_session_uid(request) is None:
+        return web.Response(
+            text="Ruxsat yo'q. Telegram botga shaxsiy chatda /kabinet yuboring.",
+            status=401, content_type="text/plain", headers={"Cache-Control": "no-store"},
+        )
+    path = os.path.join(STATIC_DIR, "kabinet.html")
+    if not os.path.isfile(path):
+        raise web.HTTPNotFound()
+    return web.FileResponse(path, headers={**SAFE_HEADERS, "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+
+
+async def owner_api_data(request):
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    return web.json_response(
+        {"stats": db.stats(), "report": db.staff_award_report(uid)},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def owner_api_limits(request):
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401)
+    if not owner_origin_ok(request):
+        return web.json_response({"error": "origin"}, status=403)
+    try:
+        data = await request.json()
+        if isinstance(data.get("hearts"), bool) or isinstance(data.get("xp"), bool):
+            raise ValueError("Limit noto'g'ri")
+        limits = db.set_staff_limits(uid, int(data.get("hearts")), int(data.get("xp")))
+        db.log_action(uid, "staff_limits_set", None, "heart={} xp={}".format(limits["hearts"], limits["xp"]))
+        return web.json_response({"ok": True, "limits": limits})
+    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+        return web.json_response({"error": str(e)}, status=400)
+
+
+async def owner_api_review(request):
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401)
+    if not owner_origin_ok(request):
+        return web.json_response({"error": "origin"}, status=403)
+    try:
+        data = await request.json()
+        if isinstance(data.get("award_id"), bool):
+            raise ValueError("So'rov ID noto'g'ri")
+        result = db.staff_award_review(uid, int(data.get("award_id")), str(data.get("decision", "")))
+        db.log_action(uid, "staff_{}".format(result["status"]), result["target_id"], "so'rov #{}".format(result["id"]))
+        return web.json_response({"ok": True, "result": result})
+    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+        return web.json_response({"error": str(e)}, status=400)
+
+
+async def owner_api_logout(request):
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"ok": True})
+    if not owner_origin_ok(request):
+        return web.json_response({"error": "origin"}, status=403)
+    raw = request.cookies.get("owner_session", "")
+    _OWNER_SESSIONS.pop(hashlib.sha256(raw.encode()).hexdigest(), None)
+    response = web.json_response({"ok": True})
+    response.del_cookie("owner_session", path="/kabinet")
+    return response
+
+
 _index_cache = {"mtime": None, "html": ""}
 
 
@@ -1268,6 +1418,12 @@ async def main():
     app = web.Application()
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/health", health)
+    app.router.add_get("/kabinet/login", owner_login)
+    app.router.add_get("/kabinet", owner_cabinet_page)
+    app.router.add_get("/kabinet/api/data", owner_api_data)
+    app.router.add_post("/kabinet/api/limits", owner_api_limits)
+    app.router.add_post("/kabinet/api/review", owner_api_review)
+    app.router.add_post("/kabinet/api/logout", owner_api_logout)
     app.router.add_get("/api/yt/popular", yt_popular)
     app.router.add_get("/api/yt/search", yt_search)
     app.router.add_get("/", index)
