@@ -1,0 +1,92 @@
+"""Sovg'alar yuborish va tarix uchun izolyatsiyalangan SQLite sinovlari."""
+import os
+import tempfile
+import time
+import unittest
+
+_TMP = tempfile.TemporaryDirectory()
+os.environ["DB_PATH"] = os.path.join(_TMP.name, "gift-tests.sqlite3")
+
+import db
+import gifts
+
+
+class GiftTests(unittest.TestCase):
+    def setUp(self):
+        db._db.execute("DELETE FROM gifts")
+        db._db.execute("DELETE FROM users")
+        db._db.commit()
+        db.set_setting("daily_earn_cap", 50)
+        self.today = time.strftime("%Y-%m-%d", time.gmtime())
+        self._user(101)
+        self._user(202)
+        db._db.execute("UPDATE users SET hearts=100 WHERE id=101")
+        db._db.commit()
+
+    def _user(self, uid):
+        db.touch_user(uid, "Test %s" % uid, "")
+
+    def test_send_gift_updates_balances_and_history_atomically(self):
+        sender_before = db.load_user(101)
+        receiver_before = db.load_user(202)
+
+        result = gifts.send_gift(101, 202, "🌹", 10)
+
+        self.assertIsNone(result)
+        sender_after = db.load_user(101)
+        receiver_after = db.load_user(202)
+        self.assertEqual(sender_after["hearts"], sender_before["hearts"] - 10)
+        self.assertEqual(receiver_after["hearts"], receiver_before["hearts"] + 5)
+        self.assertEqual(receiver_after["xp"], receiver_before["xp"] + 5)
+
+        sent = gifts.list_gifts(101, "sent")
+        received = gifts.list_gifts(202, "received")
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(len(received), 1)
+        self.assertEqual(sent[0]["sender"], 101)
+        self.assertEqual(sent[0]["receiver"], 202)
+        self.assertEqual(sent[0]["got"], 5)
+        self.assertEqual(gifts.list_gifts(101, "received"), [])
+        self.assertEqual(gifts.list_gifts(202, "sent"), [])
+
+    def test_received_hearts_respect_remaining_daily_cap(self):
+        db.set_setting("daily_earn_cap", 3)
+        db._db.execute(
+            "UPDATE users SET earn_day=?, earn_hearts=2 WHERE id=202",
+            (self.today,),
+        )
+        db._db.commit()
+        before = db.load_user(202)
+
+        result = gifts.send_gift(101, 202, "🎁", 10)
+
+        self.assertIsNone(result)
+        after = db.load_user(202)
+        self.assertEqual(after["hearts"], before["hearts"] + 1)
+        self.assertEqual(after["xp"], before["xp"] + 5)
+        row = db._db.execute(
+            "SELECT earn_hearts FROM users WHERE id=202"
+        ).fetchone()
+        self.assertEqual(row["earn_hearts"], 3)
+        self.assertEqual(gifts.list_gifts(202, "received")[0]["got"], 1)
+
+    def test_insufficient_balance_does_not_change_anything_or_write_history(self):
+        db._db.execute("UPDATE users SET hearts=0 WHERE id=101")
+        db._db.commit()
+        before = db.load_user(202)
+
+        result = gifts.send_gift(101, 202, "🌹", 10)
+
+        self.assertEqual(result, "hearts")
+        self.assertEqual(db.load_user(202), before)
+        self.assertEqual(gifts.list_gifts(101), [])
+
+    def test_invalid_ids_and_self_gifting_are_rejected(self):
+        self.assertEqual(gifts.send_gift(True, 202, "🌹", 10), "user")
+        self.assertEqual(gifts.send_gift(101, 101, "🌹", 10), "user")
+        self.assertEqual(gifts.send_gift(101, 202, "🌹", True), "user")
+        self.assertEqual(gifts.list_gifts(True), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
