@@ -1162,6 +1162,30 @@ def ext_file(name: str):
     return handler
 
 
+async def league_notice_loop(bot, interval: float = 60):
+    """Mavsum sovrinlari xabarlarini yuboradi; muvaffaqiyatsizlari navbatda qoladi."""
+    rank_names = {1: "🥇 1-o'rin", 2: "🥈 2-o'rin", 3: "🥉 3-o'rin"}
+    while True:
+        try:
+            for item in leagues.pending_notifications():
+                rank_label = rank_names.get(item["rank"], f"{item['rank']}-o'rin")
+                message = (
+                    f"🎉 Tabriklaymiz! {item['season_id']} mavsumida {rank_label}ni egalladingiz!\\n"
+                    f"🏆 Sovrin: +{item['reward']} ❤️ yurak"
+                )
+                try:
+                    await bot.send_message(item["uid"], message)
+                except Exception:
+                    log.exception("Mavsum sovrini xabari yuborilmadi (uid=%s)", item["uid"])
+                    continue
+                leagues.mark_notification_sent(item["season_id"], item["uid"])
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Mavsum xabarlari navbatida xato")
+        await asyncio.sleep(interval)
+
+
 async def main():
     stale = duels.refund_stale()  # server qayta ishga tushdi: tugallanmagan duel tikishlari qaytariladi
     if stale:
@@ -1234,13 +1258,15 @@ async def main():
 
     backup_task = asyncio.create_task(backup_loop())
     tour_task = asyncio.create_task(tournament_game.settle_loop(on_tour_settled))  # haftalik turnirni avtomatik yakunlash
+    league_notice_task = asyncio.create_task(league_notice_loop(bot))
 
     try:
         await dp.start_polling(bot)
     finally:
         backup_task.cancel()
         tour_task.cancel()
-        await asyncio.gather(backup_task, tour_task, return_exceptions=True)
+        league_notice_task.cancel()
+        await asyncio.gather(backup_task, tour_task, league_notice_task, return_exceptions=True)
 
 
 if __name__ == "__main__":
