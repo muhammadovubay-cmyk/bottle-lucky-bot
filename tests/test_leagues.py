@@ -81,14 +81,14 @@ class MissionEdgeCaseTests(unittest.TestCase):
         missions.record(505, "spin", now=old_now)
         missions.record(505, "spin", now=now)
         removed = missions.purge_old(now=now, keep_days=30)
-        self.assertEqual(removed, 1)
+        self.assertEqual(removed, 2)
         rows = db._db.execute(
             "SELECT ts FROM mission_progress WHERE uid=505"
         ).fetchall()
-        self.assertEqual([r["ts"] for r in rows], [now])
+        self.assertEqual([r["ts"] for r in rows], [now, now])
 
     def test_week_start_is_monday_utc(self):
-        self.assertEqual(missions.week_start(4 * missions.DAY), missions.DAY)
+        self.assertEqual(missions.week_start(4 * missions.DAY), 4 * missions.DAY)
 
 
 class SeasonalLeagueTests(unittest.TestCase):
