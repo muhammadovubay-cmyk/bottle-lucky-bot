@@ -20,6 +20,11 @@
 - [x] Limitdan oshgan mukofot EGA tasdig'iga yuboriladi
 - [x] EGA kabinetida xodimlar hisoboti, pending tasdiqlash/rad etish va limit sozlamalari
 - [x] Har bir mukofot append-only audit jadvaliga yoziladi; xodim faqat o'z hisobotini ko'radi
+- [x] Mini App Admin paneliga faqat ADMIN va BOSH ADMIN kira oladi; EGA WebSocket admin amallaridan ajratildi
+- [x] /kabinet buyrug'i faqat EGA Telegram ID uchun, shaxsiy chatda ishlaydi
+- [x] EGA kabineti Mini App tashqarisida alohida brauzer sahifasi sifatida ochiladi
+- [x] Bir martalik kirish tokeni (2 daqiqa), HttpOnly/Secure/SameSite cookie va 8 soatlik sessiya
+- [x] EGA kabinetidagi limit sozlash va mukofot tasdiqlash endpointlari owner-role hamda Origin tekshiruvi bilan himoyalangan
 
 ## 3-bo'lim (jarayonda)
 - [x] Sovg'a atomik tranzaksiya + tarix (gifts.py), avtomatik testlar qo'shildi
