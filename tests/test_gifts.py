@@ -91,6 +91,30 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(db.load_user(202), before_receiver)
         self.assertEqual(gifts.list_gifts(101), [])
 
+    def test_invalid_history_direction_returns_no_rows(self):
+        self.assertIsNone(gifts.send_gift(101, 202, "🌹", 5))
+        self.assertEqual(gifts.list_gifts(101, "unexpected"), [])
+
+    def test_failed_history_insert_rolls_back_all_gift_changes(self):
+        sender_before = db.load_user(101)
+        receiver_before = db.load_user(202)
+        db._db.execute(
+            """CREATE TRIGGER reject_gift_history
+               BEFORE INSERT ON gifts
+               BEGIN SELECT RAISE(ABORT, 'simulated history failure'); END"""
+        )
+        db._db.commit()
+        try:
+            with self.assertRaises(Exception):
+                gifts.send_gift(101, 202, "🍫", 10)
+        finally:
+            db._db.execute("DROP TRIGGER IF EXISTS reject_gift_history")
+            db._db.commit()
+
+        self.assertEqual(db.load_user(101), sender_before)
+        self.assertEqual(db.load_user(202), receiver_before)
+        self.assertEqual(gifts.list_gifts(101), [])
+
     def test_invalid_ids_and_self_gifting_are_rejected(self):
         self.assertEqual(gifts.send_gift(True, 202, "🍫", 10), "user")
         self.assertEqual(gifts.send_gift(101, 101, "🍫", 10), "user")
