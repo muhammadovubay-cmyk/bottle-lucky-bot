@@ -29,6 +29,7 @@ import db
 import duel_game
 import duels
 import gifts
+import leagues
 import mission_game
 import missions
 import ratings
@@ -650,6 +651,7 @@ async def ws_handler(request):
     last_tour = 0.0
     last_clan = 0.0
     last_mission = 0.0
+    last_season = 0.0
     try:
         async for msg in ws:
             if msg.type != WSMsgType.TEXT:
@@ -938,6 +940,13 @@ async def ws_handler(request):
                     continue
                 last_prof = now
                 await ws.send_str(json.dumps({"t": "profile", **db.profile(uid), **ratings.profile_stats(uid)}))
+
+            elif kind == "season_info":
+                now = time.time()
+                if now - last_season < 1:
+                    continue
+                last_season = now
+                await ws.send_str(json.dumps({"t": "season_info", **leagues.season_info(uid)}))
 
             elif kind == "top":
                 now = time.time()
