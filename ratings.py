@@ -61,9 +61,18 @@ def top(kind: str, limit: int = 20) -> list:
 
 
 def rank_in(kind: str, uid: int) -> int:
-    """Foydalanuvchining shu reytingdagi o'rni (0 = hali reytingda emas)."""
+    """Reytingdagi aniq o'rin (0 = reytingga kirmagan).
+
+    Teng natijada top() dagi tartib qo'llanadi: avval XP, keyin Telegram ID.
+    Shu sabab profil o'rni va reyting ro'yxatidagi raqamlar doim mos keladi.
+    """
     if kind not in KINDS or not _valid_id(uid):
         return 0
+
+    user = _c.execute("SELECT xp, banned FROM users WHERE id=?", (uid,)).fetchone()
+    if user is None or user["banned"]:
+        return 0
+    my_xp = user["xp"]
 
     if kind == "kisses":
         row = _c.execute("SELECT n FROM kiss_stats WHERE uid=?", (uid,)).fetchone()
@@ -71,8 +80,13 @@ def rank_in(kind: str, uid: int) -> int:
         if mine <= 0:
             return 0
         higher = _c.execute(
-            "SELECT COUNT(*) FROM kiss_stats k JOIN users u ON u.id = k.uid WHERE k.n > ? AND u.banned = 0",
-            (mine,),
+            """SELECT COUNT(*) FROM kiss_stats k
+               JOIN users u ON u.id = k.uid
+               WHERE u.banned = 0 AND (
+                   k.n > ? OR
+                   (k.n = ? AND (u.xp > ? OR (u.xp = ? AND u.id < ?)))
+               )""",
+            (mine, mine, my_xp, my_xp, uid),
         ).fetchone()[0]
     elif kind == "gifts":
         mine = _c.execute("SELECT COUNT(*) FROM gifts WHERE receiver=?", (uid,)).fetchone()[0]
@@ -80,17 +94,21 @@ def rank_in(kind: str, uid: int) -> int:
             return 0
         higher = _c.execute(
             """SELECT COUNT(*) FROM (
-                   SELECT g.receiver FROM gifts g JOIN users u ON u.id = g.receiver
-                   WHERE u.banned = 0 GROUP BY g.receiver HAVING COUNT(*) > ?)""",
-            (mine,),
+                   SELECT g.receiver, COUNT(*) AS score, u.xp
+                   FROM gifts g JOIN users u ON u.id = g.receiver
+                   WHERE u.banned = 0
+                   GROUP BY g.receiver
+               ) WHERE score > ? OR
+                       (score = ? AND (xp > ? OR (xp = ? AND receiver < ?)))""",
+            (mine, mine, my_xp, my_xp, uid),
         ).fetchone()[0]
     else:
-        row = _c.execute("SELECT xp FROM users WHERE id=?", (uid,)).fetchone()
-        if row is None:
-            return 0
-        mine = row["xp"]
         higher = _c.execute(
-            "SELECT COUNT(*) FROM users WHERE xp > ? AND banned = 0", (mine,)
+            """SELECT COUNT(*) FROM users
+               WHERE banned = 0 AND (
+                   xp > ? OR (xp = ? AND id < ?)
+               )""",
+            (my_xp, my_xp, uid),
         ).fetchone()[0]
 
     return higher + 1
