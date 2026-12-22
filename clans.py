@@ -305,11 +305,15 @@ def find(q, limit: int = TOP_LIMIT) -> list:
 
 
 def purge_orphans() -> int:
-    """O'chirilgan hisoblarning a'zoligini tozalaydi, liderini almashtiradi, bo'sh klanni o'chiradi. Server startida."""
+    """O'chirilgan yoki ban qilingan hisoblarni klanlardan chiqaradi va liderlikni tiklaydi."""
     n = 0
     try:
         _c.execute("BEGIN IMMEDIATE")
-        n += _c.execute("DELETE FROM clan_members WHERE uid NOT IN (SELECT id FROM users)").rowcount
+        n += _c.execute(
+            """DELETE FROM clan_members
+               WHERE uid NOT IN (SELECT id FROM users)
+                  OR uid IN (SELECT id FROM users WHERE banned = 1)"""
+        ).rowcount
         for c in _c.execute("SELECT id, leader FROM clans").fetchall():
             ok = _c.execute(
                 "SELECT 1 FROM clan_members WHERE uid = ? AND clan_id = ? AND role = 'leader'", (c["leader"], c["id"])
