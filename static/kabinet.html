@@ -32,6 +32,15 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
 <div id="notice" class="notice">Ma'lumotlar yuklanmoqda…</div>
 <section class="grid" id="metrics"></section>
 <section class="section card">
+ <div class="section-head"><h2>👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
+ <div class="limits" style="grid-template-columns:1fr auto">
+  <div class="field"><label for="userQuery">O'yinchi qidirish</label><input id="userQuery" type="search" maxlength="40" placeholder="Ism yoki Telegram ID"></div>
+  <button class="btn gold" id="searchUsers">Qidirish</button>
+ </div>
+ <div id="userResults" class="rows" style="margin-top:12px"><div class="empty">Qidiruv uchun ism yoki ID kiriting.</div></div>
+ <div id="userDetail" style="margin-top:12px"></div>
+</section>
+<section class="section card">
  <div class="section-head"><h2>⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
  <div class="limits">
   <div class="field"><label for="heartLimit">❤️ Yurak limiti / xodim</label><input id="heartLimit" type="number" min="0" max="100000" value="100"></div>
@@ -88,8 +97,46 @@ function makeRow(x,actions){
  yes.onclick=()=>review(x.id,"approve");no.onclick=()=>review(x.id,"reject");a.append(yes,no);left.append(a)}
  return n;
 }
+function renderUsers(rows){
+ const box=$("userResults");box.textContent="";
+ if(!rows.length){box.append(el("div","empty","O'yinchi topilmadi."));return}
+ rows.forEach(u=>{
+  const n=el("div","row"),left=el("div","row-main");
+  left.append(el("div","row-title",u.name+" · ID "+u.id));
+  left.append(el("div","row-sub","❤️ "+number(u.hearts)+" · ⭐ "+number(u.level)+"-daraja · "+(u.banned?"🚫 BAN":u.muted?"🔇 MUTE":"Faol")));
+  const b=el("button","btn","Profilni ko'rish");b.onclick=()=>openUser(u.id);
+  n.append(left,b);box.append(n);
+ });
+}
+async function searchUsers(){
+ const q=$("userQuery").value.trim();
+ try{const d=await api("users?q="+encodeURIComponent(q));renderUsers(d.users||[]);message("Qidiruv yakunlandi · "+(d.users||[]).length+" ta natija")}
+ catch(e){message(e.message,true)}
+}
+async function openUser(id){
+ try{
+  const d=await api("user?id="+encodeURIComponent(id)),u=d.user,box=$("userDetail");box.textContent="";
+  const card=el("div","card"),title=el("h2","",u.name+" · ID "+u.id);
+  card.append(title);
+  const lines=[
+   "❤️ Yuraklar: "+number(u.hearts),
+   "⭐ XP: "+number(u.xp)+" · Daraja: "+number(u.level),
+   "🏆 Reyting: "+number(u.rank),
+   "🎯 Aylantirishlar: "+number(u.spins)+" · Tanlanganlar: "+number(u.picked),
+   "📅 Ro'yxatdan o'tgan: "+date(u.created),
+   "🕒 Oxirgi faollik: "+date(u.last_seen),
+   (u.banned?"🚫 BAN: "+(u.ban_reason||"Sabab ko'rsatilmagan"):"🟢 BAN yo'q"),
+   (u.muted_left>0?"🔇 MUTE: "+number(Math.ceil(u.muted_left/60))+" daqiqa qoldi":"🔊 MUTE yo'q"),
+   "🎡 Barabanga qolgan vaqt: "+number(Math.ceil((u.wheel_left||0)/60))+" daqiqa"
+  ];
+  lines.forEach(t=>card.append(el("div","row-sub",t)));
+  box.append(card);card.scrollIntoView({behavior:"smooth",block:"nearest"});
+ }catch(e){message(e.message,true)}
+}
 async function load(){try{const d=await api("data");render(d)}catch(e){message(e.message,true)}}
 async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
+$("searchUsers").onclick=searchUsers;
+$("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchUsers()});
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
 $("logout").onclick=async()=>{try{await api("logout",{method:"POST",body:"{}"});location.href="/"}catch(e){message(e.message,true)}};
