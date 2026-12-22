@@ -1969,6 +1969,9 @@ function admStaff(body) {
     const refresh = ah("button", "abtn gray", "🔄 Hisobotni yangilash"); refresh.onclick = load; box.insertBefore(refresh, box.firstChild);
   });
   load();
+  admTimer = setInterval(() => {
+    if (admOpen() && admTab === "staff" && !box.contains(document.activeElement)) load();
+  }, 10000);
 }
 // --- ⚙️ Sozlamalar
 function admSet(body) {
