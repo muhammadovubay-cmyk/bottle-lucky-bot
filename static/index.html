@@ -2302,6 +2302,7 @@ function handleMsg(e) {
   else if (m.t === "frame_err") frFlash(m.msg, true);
   else if (m.t === "wheel") onWheel(m);
   else if (m.t === "profile") (profWant === "ach" ? renderAch : renderProfile)(m);
+  else if (m.t === "gift_history" && typeof window.onGiftHistory === "function") window.onGiftHistory(m);
   else if (m.t === "media") applyMedia(m);
   else if (m.t === "switched") onSwitched(m);
   else if (m.t === "tables") renderTables(m);
