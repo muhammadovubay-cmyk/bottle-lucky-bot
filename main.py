@@ -1170,7 +1170,7 @@ async def league_notice_loop(bot, interval: float = 60):
             for item in leagues.pending_notifications():
                 rank_label = rank_names.get(item["rank"], f"{item['rank']}-o'rin")
                 message = (
-                    f"🎉 Tabriklaymiz! {item['season_id']} mavsumida {rank_label}ni egalladingiz!\\n"
+                    f"🎉 Tabriklaymiz! {item['season_id']} mavsumida {rank_label}ni egalladingiz!\n"
                     f"🏆 Sovrin: +{item['reward']} ❤️ yurak"
                 )
                 try:
