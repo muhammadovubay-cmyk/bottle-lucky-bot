@@ -1537,6 +1537,20 @@ async def league_notice_loop(bot, interval: float = 60):
         await asyncio.sleep(interval)
 
 
+async def mission_cleanup_loop(interval: float = 24 * 3600):
+    """Missiya tarixidagi 30 kundan eski yozuvlarni har 24 soatda tozalaydi."""
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            old_missions = missions.purge_old()
+            if old_missions:
+                log.info("Eski missiya yozuvlaridan %d tasi avtomatik tozalandi", old_missions)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Missiya yozuvlarini avtomatik tozalashda xato")
+
+
 async def main():
     stale = duels.refund_stale()  # server qayta ishga tushdi: tugallanmagan duel tikishlari qaytariladi
     if stale:
@@ -1619,6 +1633,7 @@ async def main():
     backup_task = asyncio.create_task(backup_loop())
     tour_task = asyncio.create_task(tournament_game.settle_loop(on_tour_settled))  # haftalik turnirni avtomatik yakunlash
     league_notice_task = asyncio.create_task(league_notice_loop(bot))
+    mission_cleanup_task = asyncio.create_task(mission_cleanup_loop())  # missiya yozuvlarini har 24 soatda tozalash
 
     try:
         await dp.start_polling(bot)
@@ -1626,7 +1641,8 @@ async def main():
         backup_task.cancel()
         tour_task.cancel()
         league_notice_task.cancel()
-        await asyncio.gather(backup_task, tour_task, league_notice_task, return_exceptions=True)
+        mission_cleanup_task.cancel()
+        await asyncio.gather(backup_task, tour_task, league_notice_task, mission_cleanup_task, return_exceptions=True)
 
 
 if __name__ == "__main__":
