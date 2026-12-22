@@ -171,5 +171,14 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(row["gift_xp_earned"], 5)
 
 
+class AdminEconomyPermissionTests(unittest.TestCase):
+    def test_only_owner_can_manage_hearts_and_xp(self):
+        self.assertTrue(db.economy_action_allowed("owner"))
+        self.assertFalse(db.economy_action_allowed("chief"))
+        self.assertFalse(db.economy_action_allowed("admin"))
+        self.assertFalse(db.economy_action_allowed(None))
+        self.assertFalse(db.economy_action_allowed("player"))
+
+
 if __name__ == "__main__":
     unittest.main()
