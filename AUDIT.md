@@ -15,6 +15,11 @@
 - [ ] CSP sarlavhasi; three.js uchun SRI
 - [x] Yurak/XP boshqaruvi faqat EGA uchun; ADMIN va BOSH ADMIN serverda rad etiladi, UI boshqaruvlarini yashiradi
 - [x] Iqtisodiy vakolat uchun avtomatik rol testi qo'shildi
+- [x] Xodimlar mukofoti: 100 yurak / 100 XP kunlik UTC limiti
+- [x] Sabab majburiy, o'ziga yoki boshqa xodimga mukofot berish taqiqlangan
+- [x] Limitdan oshgan mukofot EGA tasdig'iga yuboriladi
+- [x] EGA kabinetida xodimlar hisoboti, pending tasdiqlash/rad etish va limit sozlamalari
+- [x] Har bir mukofot append-only audit jadvaliga yoziladi; xodim faqat o'z hisobotini ko'radi
 
 ## 3-bo'lim (jarayonda)
 - [x] Sovg'a atomik tranzaksiya + tarix (gifts.py), avtomatik testlar qo'shildi
