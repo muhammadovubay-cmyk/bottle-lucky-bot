@@ -1,5 +1,6 @@
 """Sovg'alar yuborish va tarix uchun izolyatsiyalangan SQLite sinovlari."""
 import os
+import sqlite3
 import tempfile
 import time
 import unittest
@@ -105,7 +106,7 @@ class GiftTests(unittest.TestCase):
         )
         db._db.commit()
         try:
-            with self.assertRaises(Exception):
+            with self.assertRaises(sqlite3.IntegrityError):
                 gifts.send_gift(101, 202, "🍫", 10)
         finally:
             db._db.execute("DROP TRIGGER IF EXISTS reject_gift_history")
