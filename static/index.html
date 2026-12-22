@@ -1178,7 +1178,7 @@ function renderProfile(d) {
   idRow.append(idt, cp);
   box.append(head, idRow, bar, bt, grid);
   if (myRole) {
-    const b = ah("button", "abtn", "🛡️ Admin panelda ochish (o'zimga ❤/XP berish)");
+    const b = ah("button", "abtn", "🛡️ Admin panelini ochish");
     b.onclick = () => { $("prof").classList.remove("on"); openAdmin(); openUser(me); };
     box.appendChild(ah("div", "arow")); box.appendChild(b);
   }
@@ -1759,23 +1759,26 @@ function admUserView(body, u) {
   });
   const card = (title) => { const c = ah("div", "acard"); c.appendChild(ah("h4", null, title)); body.appendChild(c); return c; };
 
-  // ❤️ yurak
-  const c1 = card("❤️ Yurak"), r1 = ah("div", "arow"), n1 = ah("input", "ain");
-  n1.type = "number"; n1.placeholder = "Miqdor"; r1.appendChild(n1);
-  const num = () => parseInt(n1.value, 10);
-  const bAdd = ah("button", "abtn green", "➕ Qo'shish"), bSub = ah("button", "abtn red", "➖ Ayirish"), bSet = ah("button", "abtn gray", "= Belgilash");
-  bAdd.onclick = () => { const n = num(); if (n) act("hearts", { n: Math.abs(n) }); };
-  bSub.onclick = () => { const n = num(); if (n) act("hearts", { n: -Math.abs(n) }); };
-  bSet.onclick = () => { const n = num(); if (n >= 0) act("sethearts", { n }); };
-  r1.append(bAdd, bSub, bSet);
-  const q1 = ah("div", "arow");
-  [10, 100, 1000, -10].forEach(v => { const b = ah("button", "abtn gray", (v > 0 ? "+" : "") + v); b.onclick = () => act("hearts", { n: v }); q1.appendChild(b); });
-  c1.append(r1, q1);
+  // Yurak va XP balansini faqat EGA boshqaradi.
+  if (myRole === "owner") {
+    // ❤️ yurak
+    const c1 = card("❤️ Yurak"), r1 = ah("div", "arow"), n1 = ah("input", "ain");
+    n1.type = "number"; n1.placeholder = "Miqdor"; r1.appendChild(n1);
+    const num = () => parseInt(n1.value, 10);
+    const bAdd = ah("button", "abtn green", "➕ Qo'shish"), bSub = ah("button", "abtn red", "➖ Ayirish"), bSet = ah("button", "abtn gray", "= Belgilash");
+    bAdd.onclick = () => { const n = num(); if (n) act("hearts", { n: Math.abs(n) }); };
+    bSub.onclick = () => { const n = num(); if (n) act("hearts", { n: -Math.abs(n) }); };
+    bSet.onclick = () => { const n = num(); if (n >= 0) act("sethearts", { n }); };
+    r1.append(bAdd, bSub, bSet);
+    const q1 = ah("div", "arow");
+    [10, 100, 1000, -10].forEach(v => { const b = ah("button", "abtn gray", (v > 0 ? "+" : "") + v); b.onclick = () => act("hearts", { n: v }); q1.appendChild(b); });
+    c1.append(r1, q1);
 
-  // ⭐ XP
-  const c2 = card("⭐ XP (hozir " + (u.xp || 0) + ")"), r2 = ah("div", "arow"), n2 = ah("input", "ain"), b2 = ah("button", "abtn", "XP belgilash");
-  n2.type = "number"; n2.placeholder = "Yangi XP"; b2.onclick = () => { const n = parseInt(n2.value, 10); if (n >= 0) act("setxp", { n }); };
-  r2.append(n2, b2); c2.appendChild(r2);
+    // ⭐ XP
+    const c2 = card("⭐ XP (hozir " + (u.xp || 0) + ")"), r2 = ah("div", "arow"), n2 = ah("input", "ain"), b2 = ah("button", "abtn", "XP belgilash");
+    n2.type = "number"; n2.placeholder = "Yangi XP"; b2.onclick = () => { const n = parseInt(n2.value, 10); if (n >= 0) act("setxp", { n }); };
+    r2.append(n2, b2); c2.appendChild(r2);
+  }
 
   // 🎡 baraban
   const c3 = card("🎡 Baraban"), b3 = ah("button", "abtn", "Qayta aylantirishga ruxsat berish");
