@@ -25,14 +25,18 @@ async def handle(ws, uid: int, kind: str, data: dict, notify) -> bool:
             out["list"] = clans.top()  # klansiz o'yinchiga qo'shilish uchun ro'yxat
         await send({"t": "clan_info", **out})
 
-    try:
-        if kind == "clan_join":
-            clan_id = int(data.get("id"))
-        elif kind == "clan_kick":
-            target = int(data.get("id"))
-    except (TypeError, ValueError, OverflowError):
-        await err("Noto'g'ri so'rov")
-        return False
+    # ID faqat musbat butun son bo'lishi kerak. bool ham Python'da int
+    # hisoblangani uchun alohida rad etiladi; float/string avtomatik aylantirilmaydi.
+    if kind == "clan_join":
+        clan_id = data.get("id")
+        if not isinstance(clan_id, int) or isinstance(clan_id, bool) or clan_id <= 0:
+            await err("Noto'g'ri so'rov")
+            return False
+    elif kind == "clan_kick":
+        target = data.get("id")
+        if not isinstance(target, int) or isinstance(target, bool) or target <= 0:
+            await err("Noto'g'ri so'rov")
+            return False
 
     if kind == "clan_info":
         await info()
