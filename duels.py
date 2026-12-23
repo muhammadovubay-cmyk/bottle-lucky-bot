@@ -214,14 +214,16 @@ def refund_stale() -> int:
     """Server qayta ishga tushganda: tugallanmagan ochiq takliflarni bekor qilib, tikishni qaytaradi."""
     try:
         _c.execute("BEGIN IMMEDIATE")
-        n = _c.execute("SELECT COUNT(*) FROM duels WHERE state = 'open'").fetchone()[0]
-        if n:
-            _c.execute(
-                """UPDATE users SET hearts = hearts +
-                       (SELECT COALESCE(SUM(stake), 0) FROM duels WHERE state = 'open' AND a = users.id)
-                   WHERE id IN (SELECT a FROM duels WHERE state = 'open')"""
-            )
-            _c.execute("UPDATE duels SET state = 'cancelled', done_ts = ? WHERE state = 'open'", (int(time.time()),))
+        stale = _c.execute("SELECT id, a, stake FROM duels WHERE state='open'").fetchall()
+        n = len(stale)
+        for duel in stale:
+            cur = _c.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (duel["stake"], duel["a"]))
+            if cur.rowcount == 1:
+                db.record_economy(duel["a"], "duel_refund", hearts_delta=duel["stake"],
+                                  reference_type="duel", reference_id=str(duel["id"]),
+                                  note="Server qayta ishga tushganda tikish qaytarildi")
+            _c.execute("UPDATE duels SET state='cancelled', done_ts=? WHERE id=? AND state='open'",
+                       (int(time.time()), duel["id"]))
         _c.commit()
         return n
     except Exception:
