@@ -1619,7 +1619,7 @@ $("menubtn").onclick = () => $("menu").classList.add("on");
 let myRole = null, admRid = 0, admTab = "stats", admUser = null, admQ = "", admTimer = 0, admFlashT = 0, annT = 0;
 const admCb = {};
 const ATABS = [["stats", "📊", "Statistika"], ["users", "👥", "Foydalanuvchilar"], ["ann", "📣", "E'lon"], ["tables", "🪑", "Stollar"], ["reports", "🚩", "Shikoyatlar"],
-               ["admins", "🛡️", "Adminlar"], ["staff", "💼", "Xodimlar"], ["set", "⚙️", "Sozlamalar"], ["log", "📜", "Jurnal"]];
+               ["admins", "🛡️", "Adminlar"], ["staff", "💼", "Xodimlar"], ["giftlog", "🎁", "Sovg‘alar"], ["set", "⚙️", "Sozlamalar"], ["log", "📜", "Jurnal"]];
 function ah(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function fmtT(ts) {
   if (!ts) return "-";
@@ -1674,7 +1674,7 @@ function renderAdm() {
     tb.appendChild(b);
   });
   const body = $("admbody"); body.textContent = "";
-  ({ stats: admStats, users: admUsers, ann: admAnn, tables: admTables, reports: admReports, admins: admAdmins, staff: admStaff, set: admSet, log: admLog })[admTab](body);
+  ({ stats: admStats, users: admUsers, ann: admAnn, tables: admTables, reports: admReports, admins: admAdmins, staff: admStaff, giftlog: admGiftLog, set: admSet, log: admLog })[admTab](body);
 }
 function tagsInto(el, u) {
   if (u.role === "owner") el.appendChild(ah("span", "tag own", "EGA"));
@@ -2001,6 +2001,22 @@ function admSet(body) {
     field("chat_enabled", "💬 Chat (o'chirilsa faqat adminlar yoza oladi)", "flag");
     field("maintenance", "🛠️ Texnik ish rejimi (faqat adminlar kira oladi)", "flag");
     field("maintenance_msg", "📝 Texnik ish xabari", "text");
+  });
+}
+
+// --- 🎁 Sovg'a tranzaksiyalari
+function admGiftLog(body) {
+  aSend("gift_transactions", null, m => {
+    if (!admOpen() || admTab !== "giftlog") return;
+    if (m.err) return body.appendChild(emptyMsg(m.err));
+    const items = m.items || [];
+    if (!items.length) return body.appendChild(emptyMsg("Hozircha sovg'a tranzaksiyalari yo'q."));
+    items.forEach(g => {
+      const c = ah("div", "acard");
+      c.appendChild(ah("h4", null, (g.gift || "🎁") + "  " + (g.sname || ("ID " + g.sender)) + " → " + (g.rname || ("ID " + g.receiver))));
+      c.appendChild(ah("div", "mnote", fmtT(g.ts) + " · Sarflandi: " + fmt(g.cost) + " ❤ · Qabul qiluvchi oldi: " + fmt(g.got) + " ❤"));
+      body.appendChild(c);
+    });
   });
 }
 
