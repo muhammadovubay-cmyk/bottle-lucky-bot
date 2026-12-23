@@ -1304,7 +1304,7 @@ async def owner_api_users(request):
         )
     except Exception:
         log.exception("EGA kabinetida o'yinchi qidiruvi xatosi")
-        return web.json_response({"error": "Qidiruv vaqtincha bajarilmadi"}, status=500)
+        return web.json_response({"error": "Qidiruv vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
 async def owner_api_user(request):
@@ -1317,11 +1317,11 @@ async def owner_api_user(request):
         if target <= 0:
             raise ValueError
     except (ValueError, TypeError, OverflowError):
-        return web.json_response({"error": "Telegram ID noto'g'ri"}, status=400)
+        return web.json_response({"error": "Telegram ID noto'g'ri"}, status=400, headers={"Cache-Control": "no-store"})
     try:
         row = db.user_detail(target)
         if row is None:
-            return web.json_response({"error": "O'yinchi topilmadi"}, status=404)
+            return web.json_response({"error": "O'yinchi topilmadi"}, status=404, headers={"Cache-Control": "no-store"})
         fields = (
             "id", "name", "hearts", "xp", "level", "rank", "spins", "picked",
             "created", "last_seen", "banned", "ban_reason", "muted_until",
@@ -1333,7 +1333,7 @@ async def owner_api_user(request):
         )
     except Exception:
         log.exception("EGA kabinetida o'yinchi profili xatosi")
-        return web.json_response({"error": "Profilni yuklash vaqtincha bajarilmadi"}, status=500)
+        return web.json_response({"error": "Profilni yuklash vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
 async def owner_api_user_action(request):
@@ -1342,7 +1342,7 @@ async def owner_api_user_action(request):
     if owner_uid is None:
         return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
     if not owner_origin_ok(request):
-        return web.json_response({"error": "origin"}, status=403)
+        return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
     try:
         data = await request.json()
         if not isinstance(data, dict):
@@ -1365,7 +1365,7 @@ async def owner_api_user_action(request):
         if not db.user_exists(target):
             return web.json_response({"error": "O'yinchi topilmadi"}, status=404)
         if target in db.OWNER_IDS or db.role_of(target) in ("owner", "chief", "admin"):
-            return web.json_response({"error": "EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi"}, status=403)
+            return web.json_response({"error": "EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi"}, status=403, headers={"Cache-Control": "no-store"})
 
         if action == "ban":
             if not db.set_ban(target, True, reason):
@@ -1412,10 +1412,10 @@ async def owner_api_user_action(request):
             headers={"Cache-Control": "no-store"},
         )
     except (ValueError, TypeError, OverflowError, PermissionError) as e:
-        return web.json_response({"error": str(e)}, status=400)
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
     except Exception:
         log.exception("EGA kabinetida o'yinchi boshqaruvi xatosi")
-        return web.json_response({"error": "Amal vaqtincha bajarilmadi"}, status=500)
+        return web.json_response({"error": "Amal vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
 async def owner_api_data(request):
@@ -1488,12 +1488,12 @@ async def owner_api_review(request):
 async def owner_api_logout(request):
     uid = owner_session_uid(request)
     if uid is None:
-        return web.json_response({"ok": True})
+        return web.json_response({"ok": True}, headers={"Cache-Control": "no-store"})
     if not owner_origin_ok(request):
         return web.json_response({"error": "origin"}, status=403)
     raw = request.cookies.get("owner_session", "")
     db.revoke_owner_session(hashlib.sha256(raw.encode()).hexdigest())
-    response = web.json_response({"ok": True})
+    response = web.json_response({"ok": True}, headers={"Cache-Control": "no-store"})
     response.del_cookie("owner_session", path="/")
     return response
 
