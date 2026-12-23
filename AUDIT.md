@@ -12,7 +12,8 @@
 - [ ] Ko'p foydalanuvchili sinov (11-bo'lim bilan birga, qo'lda)
 - [ ] Railway'da DEV=1 o'chiq ekanini tekshirish (Variables)
 - [ ] Ildizdagi eski index.html ni o'chirish (jonli fayl: static/index.html)
-- [ ] CSP sarlavhasi; three.js uchun SRI
+- [ ] CSP'ni majburiy rejimga o'tkazish va buzilishlarni bartaraf etish; three.js uchun SRI
+- [x] Mini App va EGA kabinetiga bloklamaydigan CSP Report-Only kuzatuv sarlavhasi qo'shildi; tashqi manbalar dastlabki ro'yxat asosida belgilandi
 - [x] Yurak/XP boshqaruvi faqat EGA uchun; ADMIN va BOSH ADMIN serverda rad etiladi, UI boshqaruvlarini yashiradi
 - [x] Iqtisodiy vakolat uchun avtomatik rol testi qo'shildi
 - [x] Xodimlar mukofoti: 100 yurak / 100 XP kunlik UTC limiti
