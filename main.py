@@ -1446,6 +1446,38 @@ async def owner_api_data(request):
     )
 
 
+async def owner_api_economy(request):
+    """EGA uchun filtrlanadigan yagona yurak/XP tranzaksiyalar jurnali."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    try:
+        def query_int(key, default=None):
+            raw = request.query.get(key)
+            if raw is None or raw == "":
+                return default
+            if not raw.isdigit():
+                raise ValueError("Filtr qiymati noto'g'ri: " + key)
+            return int(raw)
+        target = query_int("uid")
+        from_ts = query_int("from")
+        to_ts = query_int("to")
+        limit = query_int("limit", 50)
+        offset = query_int("offset", 0)
+        source = request.query.get("source") or None
+        result = db.economy_history(
+            uid, target_uid=target, source=source, from_ts=from_ts, to_ts=to_ts,
+            limit=limit, offset=offset,
+        )
+        return web.json_response(result, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA iqtisodiy jurnalini yuklash xatosi")
+        return web.json_response({"error": "Tranzaksiyalarni yuklash vaqtincha bajarilmadi"}, status=500,
+                                 headers={"Cache-Control": "no-store"})
+
+
 async def owner_api_limits(request):
     uid = owner_session_uid(request)
     if uid is None:
@@ -1586,6 +1618,7 @@ async def main():
     app.router.add_get("/kabinet/api/data", owner_api_data)
     app.router.add_get("/kabinet/api/users", owner_api_users)
     app.router.add_get("/kabinet/api/user", owner_api_user)
+    app.router.add_get("/kabinet/api/economy", owner_api_economy)
     app.router.add_post("/kabinet/api/user/action", owner_api_user_action)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
