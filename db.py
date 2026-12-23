@@ -101,6 +101,16 @@ _db.execute("""CREATE TABLE IF NOT EXISTS economy_transactions(
 )""")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_economy_uid_ts ON economy_transactions(uid, ts DESC, id DESC)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_economy_source_ts ON economy_transactions(source, ts DESC, id DESC)")
+_db.execute("""CREATE TABLE IF NOT EXISTS economy_system_events(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    hearts_amount INTEGER NOT NULL CHECK(hearts_amount > 0),
+    reference_type TEXT NOT NULL DEFAULT '',
+    reference_id TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
+)""")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_economy_system_source_ts ON economy_system_events(source, ts DESC, id DESC)")
 
 _db.execute("CREATE INDEX IF NOT EXISTS idx_users_rank ON users(hearts DESC, xp DESC)")
 _db.execute("""CREATE TABLE IF NOT EXISTS owner_login_tokens(
@@ -815,6 +825,68 @@ def record_economy(uid: int, source: str, hearts_delta: int = 0, xp_delta: int =
     )
     return int(cur.lastrowid)
 
+
+
+def record_economy_system(source: str, hearts_amount: int, reference_type: str = "",
+                            reference_id: str = "", note: str = "") -> int:
+    """Tizim daromadi/yo'qotilishini mavjud SQLite tranzaksiyasi ichida qayd etadi."""
+    if not isinstance(source, str) or not source.strip() or len(source.strip()) > 40:
+        raise ValueError("Tizim hodisasi manbasi noto'g'ri")
+    if isinstance(hearts_amount, bool) or not isinstance(hearts_amount, int) or hearts_amount <= 0:
+        raise ValueError("Tizim yurak miqdori musbat butun son bo'lishi kerak")
+    if not all(isinstance(v, str) for v in (reference_type, reference_id, note)):
+        raise ValueError("Tizim hodisasi tafsilotlari noto'g'ri")
+    if not _db.in_transaction:
+        raise RuntimeError("Tizim iqtisodiy hodisasi asosiy tranzaksiya ichida yozilishi kerak")
+    cur = _db.execute(
+        """INSERT INTO economy_system_events(
+            ts, source, hearts_amount, reference_type, reference_id, note
+        ) VALUES(?,?,?,?,?,?)""",
+        (int(time.time()), source.strip(), hearts_amount,
+         reference_type[:40], reference_id[:80], note[:200]),
+    )
+    return int(cur.lastrowid)
+
+
+def economy_system_history(actor_id: int, source=None, from_ts=None, to_ts=None,
+                           limit: int = 50, offset: int = 0) -> dict:
+    """Faqat EGA uchun tizim komissiya/yo'qotishlari jurnali."""
+    if role_of(actor_id) != "owner":
+        raise PermissionError("Tizim iqtisodiy jurnali faqat EGA uchun")
+    if source is not None and (not isinstance(source, str) or len(source) > 40):
+        raise ValueError("Amal turi noto'g'ri")
+    for value, label in ((from_ts, "Boshlanish vaqti"), (to_ts, "Tugash vaqti")):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+            raise ValueError(label + " noto'g'ri")
+    if from_ts is not None and to_ts is not None and from_ts > to_ts:
+        raise ValueError("Sana oralig'i noto'g'ri")
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        limit = 50
+    limit = max(1, min(limit, 500))
+    if isinstance(offset, bool) or not isinstance(offset, int):
+        offset = 0
+    offset = max(0, min(offset, 1_000_000))
+    where, args = [], []
+    if source:
+        where.append("source=?")
+        args.append(source)
+    if from_ts is not None:
+        where.append("ts>=?")
+        args.append(from_ts)
+    if to_ts is not None:
+        where.append("ts<=?")
+        args.append(to_ts)
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    total, amount = _db.execute(
+        "SELECT COUNT(*), COALESCE(SUM(hearts_amount),0) FROM economy_system_events" + clause, args
+    ).fetchone()
+    rows = _db.execute(
+        "SELECT id, ts, source, hearts_amount, reference_type, reference_id, note "
+        "FROM economy_system_events" + clause + " ORDER BY id DESC LIMIT ? OFFSET ?",
+        args + [limit, offset],
+    ).fetchall()
+    return {"total": int(total), "hearts_total": int(amount), "limit": limit, "offset": offset,
+            "items": [dict(r) for r in rows]}
 
 
 def economy_history(actor_id: int, target_uid=None, source=None,
