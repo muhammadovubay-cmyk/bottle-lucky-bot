@@ -154,10 +154,14 @@ def _settle_due(now: int) -> None:
                     (sid, rank, row["uid"], row["xp"], reward),
                 )
                 if reward:
-                    _c.execute(
+                    cur = _c.execute(
                         "UPDATE users SET hearts = hearts + ? WHERE id = ? AND banned = 0",
                         (reward, row["uid"]),
                     )
+                    if cur.rowcount == 1:
+                        db.record_economy(row["uid"], "league_reward", hearts_delta=reward,
+                                          reference_type="league_season", reference_id=sid,
+                                          note="Liga mavsumi sovrini")
                     _c.execute(
                         """INSERT OR IGNORE INTO league_season_notifications
                            (season_id, uid, rank, reward, sent_at) VALUES(?,?,?,?,NULL)""",
