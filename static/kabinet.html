@@ -183,6 +183,36 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 .analytics{grid-column:1/-1;padding:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.65fr);gap:22px;align-items:center}
 .analytics h2{font-size:16px;margin:0 0 8px}.analytics p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}.analytics-track{height:12px;background:rgba(255,255,255,.07);border-radius:20px;overflow:hidden;margin:16px 0 10px}.analytics-fill{height:100%;width:var(--share,0%);border-radius:inherit;background:linear-gradient(90deg,#648bd5,#d7b477);transition:width .65s ease}.analytics-values{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}.analytics-score{font-size:38px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.analytics-label{font-size:12px;color:var(--muted)}@media(max-width:680px){.analytics{grid-template-columns:1fr;gap:14px;padding:16px}.analytics-score{font-size:30px}}@media(prefers-reduced-motion:reduce){.analytics-fill{transition:none}}
 .monitor{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:14px 18px;font-size:13px}.monitor-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}.monitor[data-state=ok] .monitor-dot{background:var(--green)}.monitor[data-state=error] .monitor-dot{background:var(--red)}.monitor-detail{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}@media(max-width:680px){.monitor{flex-wrap:wrap}.monitor-detail{width:100%;margin-left:21px;text-align:left}}
+
+/* ILX 05.1: mobile layout, safe area and accessible navigation */
+@media (max-width:680px){
+ main{
+  width:100%;
+  padding:calc(15px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(34px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+ }
+ .top{min-width:0;flex-wrap:wrap}
+ .brand{min-width:0;flex:1 1 180px}
+ .brand>div:last-child{min-width:0}
+ .sub{overflow-wrap:anywhere}
+ .top .actions{margin-left:0;width:100%;display:flex;gap:8px}
+ .top .actions .btn{min-height:44px;flex:1 1 0}
+ .nav{
+  top:calc(5px + env(safe-area-inset-top,0px));
+  width:100%;max-width:100%;min-width:0;
+  overscroll-behavior-x:contain;
+  scroll-padding-inline:10px;
+  -webkit-overflow-scrolling:touch;
+ }
+ .nav-btn{min-height:44px;scroll-margin-inline:10px}
+ .nav-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+ .nav-panel,.section,.card{min-width:0;max-width:100%}
+}
+@media (max-width:360px){
+ main{padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px))}
+ .executive-orbit{width:68px;height:68px;flex-basis:68px}
+ .executive-orbit span{font-size:14px}
+ .executive-copy h2{font-size:21px}
+}
 </style>
 </head>
 <body>
@@ -193,7 +223,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 </header>
 <div id="notice" class="notice">Ma'lumotlar yuklanmoqda…</div>
 <nav class="nav" id="cabinetNav" aria-label="Kabinet navigatsiyasi">
- <button class="nav-btn active" data-view="overview"><span>🏠</span><span>Bosh sahifa</span></button>
+ <button class="nav-btn active" data-view="overview" aria-current="page"><span>🏠</span><span>Bosh sahifa</span></button>
  <button class="nav-btn" data-view="players"><span>👥</span><span>O'yinchilar</span></button>
  <button class="nav-btn" data-view="limits"><span>⚙️</span><span>Limitlar</span></button>
  <button class="nav-btn" data-view="pending"><span>⏳</span><span>Tasdiqlar</span></button>
@@ -266,7 +296,7 @@ function showView(view){
  const allowed=["overview","players","limits","pending","history","economy"];
  if(!allowed.includes(view))view="overview";
  document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
- document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+ document.querySelectorAll(".nav-btn").forEach(b=>{const active=b.dataset.view===view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
  if(view==="economy"){loadEconomy(true);loadSystemEconomy(true);}
 }
 $("cabinetNav").addEventListener("click",e=>{
