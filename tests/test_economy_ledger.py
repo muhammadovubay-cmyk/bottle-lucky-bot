@@ -1,5 +1,10 @@
 """Yagona iqtisodiy tranzaksiya jurnalining bazaviy sinovlari."""
+import os
+import tempfile
 import unittest
+
+_TMP = tempfile.TemporaryDirectory()
+os.environ["DB_PATH"] = os.path.join(_TMP.name, "economy-tests.sqlite3")
 
 import db
 
@@ -49,6 +54,55 @@ class EconomyLedgerTests(unittest.TestCase):
                 db.record_economy(self.UID, "test", hearts_delta=True)
         finally:
             db._db.rollback()
+
+
+    def test_game_reward_records_only_actual_hearts_and_all_xp(self):
+        db.set_setting("daily_earn_cap", 2)
+        today = __import__("time").strftime("%Y-%m-%d", __import__("time").gmtime())
+        db._db.execute("UPDATE users SET earn_day=?, earn_hearts=1 WHERE id=?", (today, self.UID))
+        db._db.commit()
+        granted = db.add_stats(self.UID, hearts=5, xp=7)
+        self.assertEqual(granted, 1)
+        row = db._db.execute(
+            "SELECT hearts_delta, xp_delta, hearts_after, xp_after FROM economy_transactions WHERE uid=? ORDER BY id DESC LIMIT 1",
+            (self.UID,),
+        ).fetchone()
+        self.assertEqual(tuple(row), (1, 7, 26, 17))
+
+    def test_wheel_reward_is_recorded(self):
+        db._db.execute("UPDATE users SET last_wheel=0 WHERE id=?", (self.UID,))
+        db._db.commit()
+        result = db.spin_wheel(self.UID)
+        self.assertIsNotNone(result)
+        prize = result[1]
+        row = db._db.execute(
+            "SELECT hearts_delta, hearts_after FROM economy_transactions WHERE uid=? AND source='wheel_reward' ORDER BY id DESC LIMIT 1",
+            (self.UID,),
+        ).fetchone()
+        self.assertEqual(row["hearts_delta"], prize)
+        self.assertEqual(row["hearts_after"], 25 + prize)
+
+    def test_frame_purchase_records_debit(self):
+        db._db.execute("UPDATE users SET hearts=500 WHERE id=?", (self.UID,))
+        db._db.commit()
+        self.assertIsNone(db.buy_frame(self.UID, "rose"))
+        row = db._db.execute(
+            "SELECT hearts_delta, hearts_after, reference_id FROM economy_transactions WHERE uid=? AND source='frame_purchase'",
+            (self.UID,),
+        ).fetchone()
+        self.assertEqual(row["hearts_delta"], -80)
+        self.assertEqual(row["hearts_after"], 420)
+        self.assertEqual(row["reference_id"], "rose")
+
+    def test_owner_adjustment_records_actual_clamped_delta_and_actor(self):
+        db.adjust_hearts(self.UID, -100, actor_id=900)
+        row = db._db.execute(
+            "SELECT hearts_delta, hearts_after, actor_id FROM economy_transactions WHERE uid=? AND source='owner_adjust_hearts'",
+            (self.UID,),
+        ).fetchone()
+        self.assertEqual(row["hearts_delta"], -25)
+        self.assertEqual(row["hearts_after"], 0)
+        self.assertEqual(row["actor_id"], 900)
 
     def test_ledger_row_rolls_back_with_balance(self):
         db._db.execute("BEGIN IMMEDIATE")
