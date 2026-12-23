@@ -114,6 +114,30 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
         raise
 
 
+
+def admin_history(actor_id: int, limit: int = 50) -> list:
+    """Admin va bosh admin uchun umumiy sovg'a tranzaksiyalari tarixi."""
+    if not _valid_id(actor_id):
+        raise PermissionError("Ruxsat yo'q")
+    if db.role_of(actor_id) not in ("admin", "chief"):
+        raise PermissionError("Tranzaksiyalar tarixini faqat xodimlar ko'ra oladi")
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+        limit = 50
+    limit = min(limit, 100)
+    rows = _c.execute(
+        """SELECT g.id, g.ts, g.sender, g.receiver, g.gift, g.cost, g.got,
+                  COALESCE(us.name, '?') AS sname,
+                  COALESCE(ur.name, '?') AS rname
+           FROM gifts g
+           LEFT JOIN users us ON us.id = g.sender
+           LEFT JOIN users ur ON ur.id = g.receiver
+           ORDER BY g.id DESC
+           LIMIT ?""",
+        (limit,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def list_gifts(uid: int, direction: str = "all", limit: int = 50) -> list:
     """Foydalanuvchining sovg'alar tarixi. direction: 'sent' | 'received' | 'all'."""
     if not _valid_id(uid):
