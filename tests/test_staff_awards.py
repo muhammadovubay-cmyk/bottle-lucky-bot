@@ -31,6 +31,11 @@ class StaffAwardTests(unittest.TestCase):
         self.assertEqual(len(report["items"]), 1)
         self.assertEqual(report["items"][0]["reason"], "Faolligi uchun")
         self.assertEqual(report["items"][0]["staff_id"], 301)
+        ledger = db._db.execute(
+            "SELECT uid, actor_id, hearts_delta, source, reference_type FROM economy_transactions WHERE source='staff_award'"
+        ).fetchone()
+        self.assertEqual((ledger["uid"], ledger["actor_id"], ledger["hearts_delta"], ledger["reference_type"]),
+                         (401, 301, 40, "staff_award"))
 
     def test_over_limit_goes_to_owner_approval_without_balance_change(self):
         before_a = db.load_user(401)["hearts"]
@@ -46,6 +51,11 @@ class StaffAwardTests(unittest.TestCase):
         approved = db.staff_award_review(900, pending[0]["id"], "approve")
         self.assertEqual(approved["status"], "approved")
         self.assertEqual(db.load_user(402)["hearts"], before_b + 30)
+        ledger = db._db.execute(
+            "SELECT actor_id, hearts_delta, source FROM economy_transactions WHERE uid=402 ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        self.assertEqual((ledger["actor_id"], ledger["hearts_delta"], ledger["source"]),
+                         (900, 30, "staff_award_approved"))
 
     def test_rejected_request_never_changes_balance(self):
         db.staff_award(301, 401, "xp", 101, "Maxsus topshiriq")
