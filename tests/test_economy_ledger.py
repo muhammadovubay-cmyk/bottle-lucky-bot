@@ -13,6 +13,7 @@ class EconomyLedgerTests(unittest.TestCase):
     UID = 987654321
 
     def setUp(self):
+        db.OWNER_IDS.add(900)
         db.set_setting("daily_earn_cap", 50)
         db._db.execute("DELETE FROM economy_transactions WHERE uid=?", (self.UID,))
         db._db.execute("DELETE FROM users WHERE id=?", (self.UID,))
@@ -41,6 +42,23 @@ class EconomyLedgerTests(unittest.TestCase):
         self.assertEqual(row["hearts_after"], 20)
         self.assertEqual(row["xp_after"], 13)
         self.assertEqual(row["source"], "test_purchase")
+
+    def test_owner_history_filters_and_rejects_staff(self):
+        db._db.execute("BEGIN IMMEDIATE")
+        db._db.execute("UPDATE users SET hearts=hearts+4 WHERE id=?", (self.UID,))
+        db.record_economy(self.UID, "history_test", hearts_delta=4, actor_id=900)
+        db._db.execute("UPDATE users SET xp=xp+2 WHERE id=?", (self.UID,))
+        db.record_economy(self.UID, "history_xp", xp_delta=2, actor_id=900)
+        db._db.commit()
+        result = db.economy_history(900, target_uid=self.UID, source="history_test", limit=1, offset=0)
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(result["items"][0]["hearts_delta"], 4)
+        self.assertEqual(result["items"][0]["actor_name"], "Tizim")
+        with self.assertRaises(PermissionError):
+            db.economy_history(12345)
+        with self.assertRaises(ValueError):
+            db.economy_history(900, from_ts=20, to_ts=10)
 
     def test_rejects_call_outside_transaction(self):
         with self.assertRaises(RuntimeError):
