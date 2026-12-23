@@ -180,6 +180,8 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 @keyframes metric-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:680px){.executive-hero{min-height:148px;padding:17px;gap:8px}.executive-orbit{width:90px;height:90px;flex-basis:90px;margin:0}.executive-orbit:after{inset:12px}.executive-orbit span{font-size:17px}.executive-copy h2{font-size:24px}.executive-copy p{font-size:11px}.executive-kicker{font-size:8px;letter-spacing:1.5px}}
 
+.analytics{grid-column:1/-1;padding:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.65fr);gap:22px;align-items:center}
+.analytics h2{font-size:16px;margin:0 0 8px}.analytics p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}.analytics-track{height:12px;background:rgba(255,255,255,.07);border-radius:20px;overflow:hidden;margin:16px 0 10px}.analytics-fill{height:100%;width:var(--share,0%);border-radius:inherit;background:linear-gradient(90deg,#648bd5,#d7b477);transition:width .65s ease}.analytics-values{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}.analytics-score{font-size:38px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.analytics-label{font-size:12px;color:var(--muted)}@media(max-width:680px){.analytics{grid-template-columns:1fr;gap:14px;padding:16px}.analytics-score{font-size:30px}}@media(prefers-reduced-motion:reduce){.analytics-fill{transition:none}}
 </style>
 </head>
 <body>
@@ -272,12 +274,26 @@ $("cabinetNav").addEventListener("click",e=>{
 });
 function render(data){
  const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
- $("metrics").textContent="";
- const hero=el("div","executive-hero"),copy=el("div","executive-copy"),orbit=el("div","executive-orbit");
- copy.append(el("div","executive-kicker","INFINITY LAB · EXECUTIVE"),el("h2","","Boshqaruv markazi"),el("p","","O'yinchilar, jamoa va iqtisodiyot — yagona nazorat nuqtasi."));
- orbit.setAttribute("aria-hidden","true");orbit.append(el("span","","ILX"));hero.append(copy,orbit);$("metrics").append(hero);
-
- [["👥","Jami o'yinchilar",st.users],["🟢","24 soatda faol",st.active_24h],["❤️","O'yinchilardagi yuraklar",st.hearts],["🛡️","Admin va bosh admin",st.admins]].forEach(x=>{const c=el("div","card");c.append(el("div","metric",x[0]+" "+x[1]),el("div","value",number(x[2])));$("metrics").append(c)});
+ if(!$("metrics").children.length){
+  const hero=el("div","executive-hero"),copy=el("div","executive-copy"),orbit=el("div","executive-orbit");
+  copy.append(el("div","executive-kicker","INFINITY LAB · EXECUTIVE"),el("h2","","Boshqaruv markazi"),el("p","","O'yinchilar, jamoa va iqtisodiyot — yagona nazorat nuqtasi."));
+  orbit.setAttribute("aria-hidden","true");orbit.append(el("span","","ILX"));hero.append(copy,orbit);$("metrics").append(hero);
+  [["👥","Jami o'yinchilar"],["🟢","24 soatda faol"],["❤️","O'yinchilardagi yuraklar"],["🛡️","Admin va bosh admin"]].forEach((x,i)=>{const c=el("div","card");const v=el("div","value");v.id="overviewValue"+i;c.append(el("div","metric",x[0]+" "+x[1]),v);$("metrics").append(c)});
+  const a=el("section","card analytics"),left=el("div"),right=el("div");
+  left.append(el("h2","","O'yinchilar faolligi"),el("p","","Oxirgi 24 soatda faol bo'lgan o'yinchilar ulushi. Bu vaqt qatori emas, joriy holat."));
+  const track=el("div","analytics-track"),fill=el("div","analytics-fill");track.append(fill);
+  const values=el("div","analytics-values");values.append(el("span","","Faol: —"),el("span","","Jami: —"));left.append(track,values);
+  right.append(el("div","analytics-score","—"),el("div","analytics-label","24 soatlik faollik"));a.append(left,right);$("metrics").append(a);
+ }
+ [st.users,st.active_24h,st.hearts,st.admins].forEach((v,i)=>{$("overviewValue"+i).textContent=v==null?"—":number(v)});
+ const valid=Number.isFinite(st.users)&&Number.isFinite(st.active_24h)&&st.users>=0&&st.active_24h>=0&&st.active_24h<=st.users;
+ const share=valid&&st.users>0?100*st.active_24h/st.users:0;
+ const analytics=$("metrics").querySelector(".analytics");
+ analytics.querySelector(".analytics-fill").style.setProperty("--share",share+"%");
+ analytics.querySelector(".analytics-values").children[0].textContent="Faol: "+(valid?number(st.active_24h):"—");
+ analytics.querySelector(".analytics-values").children[1].textContent="Jami: "+(valid?number(st.users):"—");
+ analytics.querySelector(".analytics-score").textContent=valid&&st.users>0?new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:1}).format(share)+"%":"—";
+ analytics.querySelector(".analytics-label").textContent=valid&&st.users===0?"O'yinchilar hali yo'q":valid?"24 soatlik faollik":"Ma'lumot mavjud emas";
  $("heartLimit").value=lim.hearts;$("xpLimit").value=lim.xp;
  $("staffSummary").textContent="";
  if(!(rp.staff||[]).length)$("staffSummary").append(el("div","empty","Hozircha xodimlar mukofot bermagan."));
