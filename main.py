@@ -1436,13 +1436,25 @@ async def owner_api_limits(request):
         return web.json_response({"error": "origin"}, status=403)
     try:
         data = await request.json()
-        if isinstance(data.get("hearts"), bool) or isinstance(data.get("xp"), bool):
-            raise ValueError("Limit noto'g'ri")
-        limits = db.set_staff_limits(uid, int(data.get("hearts")), int(data.get("xp")))
+        if not isinstance(data, dict):
+            raise ValueError("So'rov formati noto'g'ri")
+        hearts, xp = data.get("hearts"), data.get("xp")
+        if (
+            isinstance(hearts, bool) or not isinstance(hearts, int)
+            or isinstance(xp, bool) or not isinstance(xp, int)
+        ):
+            raise ValueError("Limitlar butun son bo'lishi kerak")
+        limits = db.set_staff_limits(uid, hearts, xp)
         db.log_action(uid, "staff_limits_set", None, "heart={} xp={}".format(limits["hearts"], limits["xp"]))
-        return web.json_response({"ok": True, "limits": limits})
+        return web.json_response(
+            {"ok": True, "limits": limits},
+            headers={"Cache-Control": "no-store"},
+        )
     except (ValueError, TypeError, OverflowError, PermissionError) as e:
-        return web.json_response({"error": str(e)}, status=400)
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA kabinetida limit sozlash xatosi")
+        return web.json_response({"error": "Limitlarni saqlash vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
 async def owner_api_review(request):
@@ -1453,15 +1465,24 @@ async def owner_api_review(request):
         return web.json_response({"error": "origin"}, status=403)
     try:
         data = await request.json()
-        if isinstance(data.get("award_id"), bool):
+        if not isinstance(data, dict):
+            raise ValueError("So'rov formati noto'g'ri")
+        award_id = data.get("award_id")
+        decision = data.get("decision")
+        if isinstance(award_id, bool) or not isinstance(award_id, int) or award_id <= 0:
             raise ValueError("So'rov ID noto'g'ri")
-        result = db.staff_award_review(uid, int(data.get("award_id")), str(data.get("decision", "")))
+        if decision not in ("approve", "reject"):
+            raise ValueError("Qaror noto'g'ri")
+        result = db.staff_award_review(uid, award_id, decision)
         db.log_action(uid, "staff_{}".format(result["status"]), result["target_id"], "so'rov #{}".format(result["id"]))
         if result["status"] == "approved":
             await refresh_online(result["target_id"])
-        return web.json_response({"ok": True, "result": result})
+        return web.json_response({"ok": True, "result": result}, headers={"Cache-Control": "no-store"})
     except (ValueError, TypeError, OverflowError, PermissionError) as e:
-        return web.json_response({"error": str(e)}, status=400)
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA kabinetida mukofot so'rovini ko'rib chiqish xatosi")
+        return web.json_response({"error": "So'rovni ko'rib chiqish vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
 async def owner_api_logout(request):
