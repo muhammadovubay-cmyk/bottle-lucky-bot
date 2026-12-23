@@ -85,7 +85,92 @@ _db.execute("""CREATE TABLE IF NOT EXISTS staff_awards(
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_day ON staff_awards(staff_id, ts, kind, status)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_status ON staff_awards(status, ts)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_users_rank ON users(hearts DESC, xp DESC)")
+_db.execute("""CREATE TABLE IF NOT EXISTS owner_login_tokens(
+    token_hash TEXT PRIMARY KEY,
+    owner_id INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+)""")
+_db.execute("""CREATE TABLE IF NOT EXISTS owner_sessions(
+    session_hash TEXT PRIMARY KEY,
+    owner_id INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+)""")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_owner_login_expiry ON owner_login_tokens(expires_at)")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_owner_session_expiry ON owner_sessions(expires_at)")
 _db.commit()
+
+
+def create_owner_login_token(token_hash: str, owner_id: int, expires_at: int):
+    if not isinstance(token_hash, str) or len(token_hash) != 64 or owner_id not in OWNER_IDS:
+        raise ValueError("EGA kirish tokeni noto'g'ri")
+    _db.execute("DELETE FROM owner_login_tokens WHERE expires_at<=?", (int(time.time()),))
+    _db.execute(
+        "INSERT OR REPLACE INTO owner_login_tokens(token_hash,owner_id,expires_at) VALUES(?,?,?)",
+        (token_hash, owner_id, int(expires_at)),
+    )
+    _db.commit()
+
+
+def consume_owner_login_token(token_hash: str):
+    if not isinstance(token_hash, str) or len(token_hash) != 64:
+        return None
+    now = int(time.time())
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        row = _db.execute(
+            "SELECT owner_id,expires_at FROM owner_login_tokens WHERE token_hash=?",
+            (token_hash,),
+        ).fetchone()
+        _db.execute("DELETE FROM owner_login_tokens WHERE token_hash=?", (token_hash,))
+        if row is None or row["expires_at"] <= now or row["owner_id"] not in OWNER_IDS:
+            _db.commit()
+            return None
+        _db.commit()
+        return int(row["owner_id"])
+    except Exception:
+        _db.rollback()
+        raise
+
+
+def create_owner_session(session_hash: str, owner_id: int, expires_at: int):
+    if not isinstance(session_hash, str) or len(session_hash) != 64 or owner_id not in OWNER_IDS:
+        raise ValueError("EGA sessiyasi noto'g'ri")
+    now = int(time.time())
+    _db.execute("DELETE FROM owner_sessions WHERE expires_at<=?", (now,))
+    _db.execute(
+        "INSERT OR REPLACE INTO owner_sessions(session_hash,owner_id,expires_at) VALUES(?,?,?)",
+        (session_hash, owner_id, int(expires_at)),
+    )
+    _db.commit()
+
+
+def owner_session_owner(session_hash: str):
+    if not isinstance(session_hash, str) or len(session_hash) != 64:
+        return None
+    row = _db.execute(
+        "SELECT owner_id,expires_at FROM owner_sessions WHERE session_hash=?",
+        (session_hash,),
+    ).fetchone()
+    if row is None:
+        return None
+    if row["expires_at"] <= int(time.time()) or row["owner_id"] not in OWNER_IDS:
+        _db.execute("DELETE FROM owner_sessions WHERE session_hash=?", (session_hash,))
+        _db.commit()
+        return None
+    return int(row["owner_id"])
+
+
+def revoke_owner_session(session_hash: str):
+    if isinstance(session_hash, str) and len(session_hash) == 64:
+        _db.execute("DELETE FROM owner_sessions WHERE session_hash=?", (session_hash,))
+        _db.commit()
+
+
+def cleanup_owner_auth():
+    now = int(time.time())
+    _db.execute("DELETE FROM owner_login_tokens WHERE expires_at<=?", (now,))
+    _db.execute("DELETE FROM owner_sessions WHERE expires_at<=?", (now,))
+    _db.commit()
 
 
 def level_of(xp: int) -> int:
