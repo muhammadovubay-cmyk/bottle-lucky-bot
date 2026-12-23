@@ -27,6 +27,7 @@ class EconomyLedgerTests(unittest.TestCase):
         db._db.execute("DELETE FROM economy_transactions WHERE uid=?", (self.UID,))
         db._db.execute("DELETE FROM users WHERE id=?", (self.UID,))
         db._db.commit()
+        db.OWNER_IDS.discard(900)
 
     def test_records_balance_snapshot_inside_existing_transaction(self):
         db._db.execute("BEGIN IMMEDIATE")
