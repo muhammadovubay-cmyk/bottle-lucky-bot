@@ -239,6 +239,7 @@ def settle_due(now=None) -> list:
                 continue
 
             burned = t["pool"] * FEE_PERCENT // 100
+            commission = burned
             payout = t["pool"] - burned
             base = PRIZE_SHARES[:len(cand)]
             amounts = [payout * b // sum(base) for b in base]
@@ -255,6 +256,17 @@ def settle_due(now=None) -> list:
                     prizes.append({"uid": row["uid"], "rank": rank, "prize": amt})
                 else:
                     burned += amt  # hisob o'chirilgan: sovrin yo'qoladi
+            if commission:
+                db.record_economy_system(
+                    "tournament_commission", commission, reference_type="tournament", reference_id=str(tid),
+                    note="Haftalik turnir fondidan tizim komissiyasi",
+                )
+            unclaimed = burned - commission
+            if unclaimed:
+                db.record_economy_system(
+                    "tournament_unclaimed_prize", unclaimed, reference_type="tournament", reference_id=str(tid),
+                    note="Mavjud bo'lmagan o'yinchi hisobiga berilmagan sovrin",
+                )
             _c.execute("UPDATE tournaments SET state = 'done', burned = ? WHERE id = ?", (burned, tid))
             _c.commit()
             out.append({"tid": tid, "cancelled": False, "prizes": prizes, "refunded": []})
