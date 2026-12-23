@@ -816,6 +816,56 @@ def record_economy(uid: int, source: str, hearts_delta: int = 0, xp_delta: int =
     return int(cur.lastrowid)
 
 
+
+def economy_history(actor_id: int, target_uid=None, source=None,
+                    from_ts=None, to_ts=None, limit: int = 50, offset: int = 0) -> dict:
+    """Faqat EGA uchun filtrlanadigan iqtisodiy jurnal va sahifalash."""
+    if role_of(actor_id) != "owner":
+        raise PermissionError("Iqtisodiy jurnal faqat EGA uchun")
+    if target_uid is not None and (isinstance(target_uid, bool) or not isinstance(target_uid, int) or target_uid <= 0):
+        raise ValueError("O'yinchi ID noto'g'ri")
+    if source is not None and (not isinstance(source, str) or len(source) > 40):
+        raise ValueError("Amal turi noto'g'ri")
+    for value, label in ((from_ts, "Boshlanish vaqti"), (to_ts, "Tugash vaqti")):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+            raise ValueError(label + " noto'g'ri")
+    if from_ts is not None and to_ts is not None and from_ts > to_ts:
+        raise ValueError("Sana oralig'i noto'g'ri")
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        limit = 50
+    limit = max(1, min(limit, 100))
+    if isinstance(offset, bool) or not isinstance(offset, int):
+        offset = 0
+    offset = max(0, min(offset, 1_000_000))
+    where, args = [], []
+    if target_uid is not None:
+        where.append("t.uid=?")
+        args.append(target_uid)
+    if source:
+        where.append("t.source=?")
+        args.append(source)
+    if from_ts is not None:
+        where.append("t.ts>=?")
+        args.append(from_ts)
+    if to_ts is not None:
+        where.append("t.ts<=?")
+        args.append(to_ts)
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    total = _db.execute("SELECT COUNT(*) FROM economy_transactions t" + clause, args).fetchone()[0]
+    rows = _db.execute(
+        """SELECT t.id, t.ts, t.uid, COALESCE(u.name, '?') AS user_name,
+                  t.actor_id, COALESCE(a.name, 'Tizim') AS actor_name, t.source,
+                  t.hearts_delta, t.xp_delta, t.hearts_after, t.xp_after,
+                  t.reference_type, t.reference_id, t.note
+           FROM economy_transactions t
+           LEFT JOIN users u ON u.id=t.uid
+           LEFT JOIN users a ON a.id=t.actor_id
+        """ + clause + " ORDER BY t.id DESC LIMIT ? OFFSET ?",
+        args + [limit, offset],
+    ).fetchall()
+    return {"total": int(total), "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
+
+
 def _brief(r) -> dict:
     return {"id": r["id"], "name": r["name"], "hearts": r["hearts"], "level": level_of(r["xp"]),
             "banned": bool(r["banned"]), "muted": r["muted_until"] > time.time()}
