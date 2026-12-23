@@ -11,7 +11,7 @@
 ## Ochiq (keyinga)
 - [ ] Ko'p foydalanuvchili sinov (11-bo'lim bilan birga, qo'lda)
 - [ ] Railway'da DEV=1 o'chiq ekanini tekshirish (Variables)
-- [ ] Ildizdagi eski index.html ni o'chirish (jonli fayl: static/index.html)
+- [x] Ildizdagi eskirgan index.html olib tashlandi; ilova faqat static/index.html faylini xizmat qiladi
 - [ ] CSP'ni majburiy rejimga o'tkazish va buzilishlarni bartaraf etish; three.js uchun SRI
 - [x] Mini App va EGA kabinetiga bloklamaydigan CSP Report-Only kuzatuv sarlavhasi qo'shildi; tashqi manbalar dastlabki ro'yxat asosida belgilandi
 - [x] Yurak/XP boshqaruvi faqat EGA uchun; ADMIN va BOSH ADMIN serverda rad etiladi, UI boshqaruvlarini yashiradi
