@@ -16,6 +16,7 @@ class EconomyLedgerTests(unittest.TestCase):
         db.OWNER_IDS.add(900)
         db.set_setting("daily_earn_cap", 50)
         db._db.execute("DELETE FROM economy_transactions WHERE uid=?", (self.UID,))
+        db._db.execute("DELETE FROM economy_system_events")
         db._db.execute("DELETE FROM users WHERE id=?", (self.UID,))
         db._db.execute(
             "INSERT INTO users(id, name, photo, hearts, xp, created, last_seen) VALUES(?,?,?,?,?,?,?)",
@@ -25,6 +26,7 @@ class EconomyLedgerTests(unittest.TestCase):
 
     def tearDown(self):
         db._db.execute("DELETE FROM economy_transactions WHERE uid=?", (self.UID,))
+        db._db.execute("DELETE FROM economy_system_events")
         db._db.execute("DELETE FROM users WHERE id=?", (self.UID,))
         db._db.commit()
         db.OWNER_IDS.discard(900)
@@ -64,6 +66,46 @@ class EconomyLedgerTests(unittest.TestCase):
     def test_history_export_limit_is_bounded_at_5000(self):
         result = db.economy_history(900, target_uid=self.UID, limit=9000, offset=0)
         self.assertEqual(result["limit"], 5000)
+
+    def test_system_event_requires_transaction_and_rolls_back_atomically(self):
+        with self.assertRaises(RuntimeError):
+            db.record_economy_system("duel_commission", 2, reference_type="duel", reference_id="9")
+        db._db.execute("BEGIN IMMEDIATE")
+        event_id = db.record_economy_system(
+            "duel_commission", 2, reference_type="duel", reference_id="9", note="test fee",
+        )
+        db._db.rollback()
+        self.assertIsNone(db._db.execute(
+            "SELECT id FROM economy_system_events WHERE id=?", (event_id,)
+        ).fetchone())
+
+    def test_system_history_is_owner_only_and_filterable(self):
+        db._db.execute("BEGIN IMMEDIATE")
+        db.record_economy_system(
+            "tournament_commission", 7, reference_type="tournament", reference_id="11",
+        )
+        db.record_economy_system(
+            "duel_commission", 3, reference_type="duel", reference_id="12",
+        )
+        db._db.commit()
+        result = db.economy_system_history(900, source="duel_commission", limit=10)
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["hearts_total"], 3)
+        self.assertEqual(result["items"][0]["reference_id"], "12")
+        with self.assertRaises(PermissionError):
+            db.economy_system_history(12345)
+        with self.assertRaises(ValueError):
+            db.economy_system_history(900, from_ts=20, to_ts=10)
+
+    def test_system_event_rejects_invalid_amount(self):
+        db._db.execute("BEGIN IMMEDIATE")
+        try:
+            with self.assertRaises(ValueError):
+                db.record_economy_system("duel_commission", 0)
+            with self.assertRaises(ValueError):
+                db.record_economy_system("duel_commission", True)
+        finally:
+            db._db.rollback()
 
     def test_rejects_call_outside_transaction(self):
         with self.assertRaises(RuntimeError):
