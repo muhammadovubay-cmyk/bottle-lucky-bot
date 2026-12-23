@@ -1364,9 +1364,7 @@ async def owner_api_user_action(request):
     if not owner_origin_ok(request):
         return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
     try:
-        data = await request.json()
-        if not isinstance(data, dict):
-            raise ValueError("So'rov formati noto'g'ri")
+        data = await security.read_json_object(request)
         target = data.get("target_id")
         if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
             raise ValueError("Telegram ID noto'g'ri")
@@ -1455,9 +1453,7 @@ async def owner_api_limits(request):
     if not owner_origin_ok(request):
         return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
     try:
-        data = await request.json()
-        if not isinstance(data, dict):
-            raise ValueError("So'rov formati noto'g'ri")
+        data = await security.read_json_object(request)
         hearts, xp = data.get("hearts"), data.get("xp")
         if (
             isinstance(hearts, bool) or not isinstance(hearts, int)
@@ -1484,9 +1480,7 @@ async def owner_api_review(request):
     if not owner_origin_ok(request):
         return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
     try:
-        data = await request.json()
-        if not isinstance(data, dict):
-            raise ValueError("So'rov formati noto'g'ri")
+        data = await security.read_json_object(request)
         award_id = data.get("award_id")
         decision = data.get("decision")
         if isinstance(award_id, bool) or not isinstance(award_id, int) or award_id <= 0:
