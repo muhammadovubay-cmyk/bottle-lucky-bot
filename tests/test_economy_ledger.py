@@ -92,6 +92,8 @@ class EconomyLedgerTests(unittest.TestCase):
         self.assertEqual(result["total"], 1)
         self.assertEqual(result["hearts_total"], 3)
         self.assertEqual(result["items"][0]["reference_id"], "12")
+        bounded = db.economy_system_history(900, limit=9000)
+        self.assertEqual(bounded["limit"], 5000)
         with self.assertRaises(PermissionError):
             db.economy_system_history(12345)
         with self.assertRaises(ValueError):
