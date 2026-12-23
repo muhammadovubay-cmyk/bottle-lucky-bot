@@ -1480,6 +1480,76 @@ async def owner_api_economy(request):
                                  headers={"Cache-Control": "no-store"})
 
 
+async def owner_api_economy_system(request):
+    """EGA uchun tizim komissiya va berilmagan sovrinlar jurnali."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    try:
+        def query_int(key, default=None):
+            raw = request.query.get(key)
+            if raw is None or raw == "":
+                return default
+            if not raw.isdigit():
+                raise ValueError("Filtr qiymati noto'g'ri: " + key)
+            return int(raw)
+        result = db.economy_system_history(
+            uid, source=request.query.get("source") or None,
+            from_ts=query_int("from"), to_ts=query_int("to"),
+            limit=query_int("limit", 50), offset=query_int("offset", 0),
+        )
+        return web.json_response(result, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA tizim iqtisodiy jurnalini yuklash xatosi")
+        return web.json_response({"error": "Tizim jurnali vaqtincha yuklanmadi"}, status=500,
+                                 headers={"Cache-Control": "no-store"})
+
+
+async def owner_api_economy_system_export(request):
+    """Tizim komissiya va yo'qotishlari uchun CSV eksport."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    try:
+        def query_int(key):
+            raw = request.query.get(key)
+            if raw is None or raw == "":
+                return None
+            if not raw.isdigit():
+                raise ValueError("Filtr qiymati noto'g'ri: " + key)
+            return int(raw)
+        result = db.economy_system_history(
+            uid, source=request.query.get("source") or None,
+            from_ts=query_int("from"), to_ts=query_int("to"), limit=5000, offset=0,
+        )
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["ID", "Vaqt UTC", "Amal", "Yurak miqdori", "Bog'lanish turi", "Bog'lanish ID", "Izoh"])
+        def safe_cell(value):
+            value = "" if value is None else str(value)
+            if value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+                return "'" + value
+            return value
+        for item in result["items"]:
+            writer.writerow([
+                item["id"], time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(item["ts"])),
+                safe_cell(item["source"]), item["hearts_amount"], safe_cell(item["reference_type"]),
+                safe_cell(item["reference_id"]), safe_cell(item["note"]),
+            ])
+        return web.Response(
+            text="\\ufeff" + output.getvalue(), content_type="text/csv", charset="utf-8",
+            headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="bottle-lucky-system-economy.csv"'},
+        )
+    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA tizim iqtisodiy jurnal eksporti xatosi")
+        return web.json_response({"error": "Tizim eksporti vaqtincha bajarilmadi"}, status=500,
+                                 headers={"Cache-Control": "no-store"})
+
+
 async def owner_api_economy_export(request):
     """EGA uchun filtrlangan, formuladan himoyalangan va hajmi cheklangan CSV eksport."""
     uid = owner_session_uid(request)
@@ -1673,6 +1743,8 @@ async def main():
     app.router.add_get("/kabinet/api/users", owner_api_users)
     app.router.add_get("/kabinet/api/user", owner_api_user)
     app.router.add_get("/kabinet/api/economy", owner_api_economy)
+    app.router.add_get("/kabinet/api/economy/system", owner_api_economy_system)
+    app.router.add_get("/kabinet/api/economy/system/export", owner_api_economy_system_export)
     app.router.add_get("/kabinet/api/economy/export", owner_api_economy_export)
     app.router.add_post("/kabinet/api/user/action", owner_api_user_action)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
