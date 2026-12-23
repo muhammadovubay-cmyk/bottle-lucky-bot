@@ -126,7 +126,7 @@ class CompetitionLedgerTests(unittest.TestCase):
         self.assertEqual(commission["hearts_amount"], sum(e["fee"] for e in db._db.execute(
             "SELECT fee FROM tournament_entries WHERE tid=?", (tid,)
         ).fetchall()) * tournaments.FEE_PERCENT // 100)
-        self.assertEqual(sum(r["hearts_amount"] for r in system), result[0]["prizes"][0]["prize"] * 0 + commission["hearts_amount"])
+        self.assertEqual(sum(r["hearts_amount"] for r in system), commission["hearts_amount"])
 
 
 if __name__ == "__main__":
