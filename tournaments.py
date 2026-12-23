@@ -100,6 +100,8 @@ def join(uid: int, now=None):
         _c.execute(
             "INSERT INTO tournament_entries(tid, uid, ts, fee) VALUES(?, ?, ?, ?)", (t["id"], uid, now, ENTRY_FEE)
         )
+        db.record_economy(uid, "tournament_entry", hearts_delta=-ENTRY_FEE,
+                          reference_type="tournament", reference_id=str(t["id"]), note="Turnirga kirish to'lovi")
         _c.execute("UPDATE tournaments SET pool = pool + ? WHERE id = ?", (ENTRY_FEE, t["id"]))
         _c.commit()
         return True, None
@@ -227,6 +229,9 @@ def settle_due(now=None) -> list:
                 for e in entries:
                     cur = _c.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (e["fee"], e["uid"]))
                     if cur.rowcount == 1:
+                        db.record_economy(e["uid"], "tournament_refund", hearts_delta=e["fee"],
+                                          reference_type="tournament", reference_id=str(tid),
+                                          note="Turnir bekor qilindi; kirish to'lovi qaytarildi")
                         refunded.append(e["uid"])
                 _c.execute("UPDATE tournaments SET state = 'cancelled' WHERE id = ?", (tid,))
                 _c.commit()
@@ -243,6 +248,9 @@ def settle_due(now=None) -> list:
             for rank, (row, amt) in enumerate(zip(cand, amounts), start=1):
                 cur = _c.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (amt, row["uid"]))
                 if cur.rowcount == 1:
+                    db.record_economy(row["uid"], "tournament_prize", hearts_delta=amt,
+                                      reference_type="tournament", reference_id=str(tid),
+                                      note="Turnir sovrini, o'rin {}".format(rank))
                     _c.execute("UPDATE tournament_entries SET prize = ? WHERE tid = ? AND uid = ?", (amt, tid, row["uid"]))
                     prizes.append({"uid": row["uid"], "rank": rank, "prize": amt})
                 else:
