@@ -833,7 +833,7 @@ def economy_history(actor_id: int, target_uid=None, source=None,
         raise ValueError("Sana oralig'i noto'g'ri")
     if isinstance(limit, bool) or not isinstance(limit, int):
         limit = 50
-    limit = max(1, min(limit, 100))
+    limit = max(1, min(limit, 5000))
     if isinstance(offset, bool) or not isinstance(offset, int):
         offset = 0
     offset = max(0, min(offset, 1_000_000))
