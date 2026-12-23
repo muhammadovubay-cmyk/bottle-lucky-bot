@@ -1411,7 +1411,7 @@ async def owner_api_user_action(request):
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
                 raise ValueError("Qiymat 0–100000000 oralig'idagi butun son bo'lishi kerak")
             field = "hearts" if action == "set_hearts" else "xp"
-            db.set_field(target, field, value)
+            db.set_field(target, field, value, actor_id=owner_uid)
             log_action = "owner_user_" + action
             detail = "{} yangi qiymat: {}. Sabab: {}".format(field, value, reason)
         else:
