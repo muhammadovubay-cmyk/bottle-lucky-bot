@@ -1,4 +1,6 @@
 import asyncio
+import csv
+import io
 import hashlib
 import hmac
 import json
@@ -1478,6 +1480,58 @@ async def owner_api_economy(request):
                                  headers={"Cache-Control": "no-store"})
 
 
+async def owner_api_economy_export(request):
+    """EGA uchun filtrlangan, formuladan himoyalangan va hajmi cheklangan CSV eksport."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    try:
+        def query_int(key):
+            raw = request.query.get(key)
+            if raw is None or raw == "":
+                return None
+            if not raw.isdigit():
+                raise ValueError("Filtr qiymati noto'g'ri: " + key)
+            return int(raw)
+        target = query_int("uid")
+        from_ts = query_int("from")
+        to_ts = query_int("to")
+        source = request.query.get("source") or None
+        result = db.economy_history(
+            uid, target_uid=target, source=source, from_ts=from_ts, to_ts=to_ts,
+            limit=5000, offset=0,
+        )
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["ID", "Vaqt UTC", "O'yinchi ID", "O'yinchi", "Bajaruvchi ID",
+                         "Bajaruvchi", "Amal", "Yurak delta", "XP delta", "Yurak balansi",
+                         "XP balansi", "Bog'lanish turi", "Bog'lanish ID", "Izoh"])
+        def safe_cell(value):
+            value = "" if value is None else str(value)
+            if value.startswith(("=", "+", "-", "@", "\t", "\r")):
+                return "'" + value
+            return value
+        for item in result["items"]:
+            writer.writerow([
+                item["id"], time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(item["ts"])),
+                item["uid"], safe_cell(item["user_name"]), item["actor_id"] or "",
+                safe_cell(item["actor_name"]), safe_cell(item["source"]),
+                item["hearts_delta"], item["xp_delta"], item["hearts_after"], item["xp_after"],
+                safe_cell(item["reference_type"]), safe_cell(item["reference_id"]), safe_cell(item["note"]),
+            ])
+        body = "\ufeff" + output.getvalue()
+        return web.Response(
+            text=body, content_type="text/csv", charset="utf-8",
+            headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="bottle-lucky-economy.csv"'},
+        )
+    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA iqtisodiy jurnal eksporti xatosi")
+        return web.json_response({"error": "Eksport vaqtincha bajarilmadi"}, status=500,
+                                 headers={"Cache-Control": "no-store"})
+
+
 async def owner_api_limits(request):
     uid = owner_session_uid(request)
     if uid is None:
@@ -1619,6 +1673,7 @@ async def main():
     app.router.add_get("/kabinet/api/users", owner_api_users)
     app.router.add_get("/kabinet/api/user", owner_api_user)
     app.router.add_get("/kabinet/api/economy", owner_api_economy)
+    app.router.add_get("/kabinet/api/economy/export", owner_api_economy_export)
     app.router.add_post("/kabinet/api/user/action", owner_api_user_action)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
