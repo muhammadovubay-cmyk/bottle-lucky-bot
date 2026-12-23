@@ -88,6 +88,14 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
  </div>
  <div class="section-head" style="margin-top:16px"><span class="hint" id="ecoCount">Jurnal yuklanmagan</span><div class="actions"><button class="btn" id="ecoPrev">← Oldingi</button><button class="btn" id="ecoNext">Keyingi →</button></div></div>
  <div id="economyRows" class="rows"><div class="empty">Tranzaksiyalarni yuklash uchun filtrni qo'llang.</div></div>
+ <div class="section-head" style="margin-top:24px"><h2>🏦 Tizim komissiyalari va yo'qotishlar</h2><span class="hint">O'yinchi balansidan alohida</span></div>
+ <div class="economy-filters">
+  <div class="field"><label for="ecoSystemSource">Tizim hodisasi</label><input id="ecoSystemSource" maxlength="40" placeholder="Barchasi yoki duel_commission"></div>
+  <button class="btn gold" id="ecoSystemApply">Tizim jurnalini yuklash</button>
+  <button class="btn green" id="ecoSystemExport">Tizim CSV eksport</button>
+ </div>
+ <div class="section-head" style="margin-top:12px"><span class="hint" id="ecoSystemCount">Tizim jurnali yuklanmagan</span><div class="actions"><button class="btn" id="ecoSystemPrev">← Oldingi</button><button class="btn" id="ecoSystemNext">Keyingi →</button></div></div>
+ <div id="economySystemRows" class="rows"><div class="empty">Tizim hodisalari hali yuklanmagan.</div></div>
 </section>
 <footer>Himoyalangan EGA kabineti · Kirish 8 soatdan keyin tugaydi</footer>
 </main>
@@ -103,7 +111,7 @@ function showView(view){
  if(!allowed.includes(view))view="overview";
  document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
- if(view==="economy")loadEconomy(true);
+ if(view==="economy"){loadEconomy(true);loadSystemEconomy(true);}
 }
 $("cabinetNav").addEventListener("click",e=>{
  const b=e.target.closest("[data-view]");
@@ -181,6 +189,53 @@ async function loadEconomy(reset=false){
  try{const data=await api("economy?"+params.toString());renderEconomy(data)}
  catch(e){message(e.message,true)}
 }
+let systemEconomyOffset=0,systemEconomyTotal=0;
+const SYSTEM_ECONOMY_LIMIT=30;
+const systemEconomyNames={
+ duel_commission:"Duel komissiyasi",
+ tournament_commission:"Turnir komissiyasi",
+ tournament_unclaimed_prize:"Berilmagan turnir sovrini"
+};
+function renderSystemEconomy(data){
+ const box=$("economySystemRows");box.textContent="";
+ systemEconomyTotal=Number(data.total||0);
+ const items=data.items||[];
+ $("ecoSystemCount").textContent=number(systemEconomyTotal)+" ta yozuv · Jami: ❤️ "+number(data.hearts_total||0);
+ if(!items.length)box.append(el("div","empty","Tizim hodisalari topilmadi."));
+ items.forEach(x=>{
+  const row=el("div","row"),left=el("div","row-main");
+  left.append(el("div","row-title",date(x.ts)+" · "+(systemEconomyNames[x.source]||x.source)));
+  left.append(el("div","row-sub","❤️ "+number(x.hearts_amount)+" · Bog'lanish: "+[x.reference_type,x.reference_id].filter(Boolean).join(" · ")));
+  if(x.note)left.append(el("div","row-sub","Izoh: "+x.note));
+  row.append(left);box.append(row);
+ });
+ $("ecoSystemPrev").disabled=systemEconomyOffset<=0;
+ $("ecoSystemNext").disabled=systemEconomyOffset+items.length>=systemEconomyTotal;
+}
+async function loadSystemEconomy(reset=false){
+ if(reset)systemEconomyOffset=0;
+ const params=new URLSearchParams({limit:String(SYSTEM_ECONOMY_LIMIT),offset:String(systemEconomyOffset)});
+ const source=$("ecoSystemSource").value.trim(),from=$("ecoFrom").value,to=$("ecoTo").value;
+ if(source)params.set("source",source);
+ if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
+ if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
+ if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}
+ try{const data=await api("economy/system?"+params.toString());renderSystemEconomy(data)}
+ catch(e){message(e.message,true)}
+}
+function exportSystemEconomy(){
+ const params=new URLSearchParams(),source=$("ecoSystemSource").value.trim(),from=$("ecoFrom").value,to=$("ecoTo").value;
+ if(source)params.set("source",source);
+ if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
+ if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
+ if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}
+ window.location.assign("/kabinet/api/economy/system/export?"+params.toString());
+}
+$("ecoSystemApply").addEventListener("click",()=>loadSystemEconomy(true));
+$("ecoSystemExport").addEventListener("click",exportSystemEconomy);
+$("ecoSystemPrev").addEventListener("click",()=>{systemEconomyOffset=Math.max(0,systemEconomyOffset-SYSTEM_ECONOMY_LIMIT);loadSystemEconomy()});
+$("ecoSystemNext").addEventListener("click",()=>{if(systemEconomyOffset+SYSTEM_ECONOMY_LIMIT<systemEconomyTotal){systemEconomyOffset+=SYSTEM_ECONOMY_LIMIT;loadSystemEconomy()}});
+
 function makeRow(x,actions){
  const n=el("div","row"),left=el("div","row-main");
  left.append(el("div","row-title",date(x.ts)+" · "+(x.staff_name||("ID "+x.staff_id))+" → "+(x.target_name||("ID "+x.target_id))));
@@ -272,8 +327,8 @@ async function runUserAction(id,action){
 async function load(){try{const d=await api("data");render(d)}catch(e){message(e.message,true)}}
 async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
 $("searchUsers").onclick=searchUsers;
-$("ecoApply").onclick=()=>loadEconomy(true);
-$("ecoReset").onclick=()=>{$("ecoUid").value="";$("ecoSource").value="";$("ecoFrom").value="";$("ecoTo").value="";loadEconomy(true)};
+$("ecoApply").onclick=()=>{loadEconomy(true);loadSystemEconomy(true)};
+$("ecoReset").onclick=()=>{$("ecoUid").value="";$("ecoSource").value="";$("ecoSystemSource").value="";$("ecoFrom").value="";$("ecoTo").value="";loadEconomy(true);loadSystemEconomy(true)};
 $("ecoPrev").onclick=()=>{economyOffset=Math.max(0,economyOffset-ECONOMY_LIMIT);loadEconomy()};
 $("ecoNext").onclick=()=>{if(economyOffset+ECONOMY_LIMIT<economyTotal){economyOffset+=ECONOMY_LIMIT;loadEconomy()}};
 
