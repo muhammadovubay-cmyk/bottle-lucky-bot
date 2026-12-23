@@ -71,6 +71,17 @@ YT_REGION = (os.getenv("YT_REGION", "UZ").strip().strip('"').strip("'").strip() 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 EXT_TAGS = '<link rel="stylesheet" href="/ext.css"><script src="/ext.js"></script>'
 SAFE_HEADERS = {"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"}
+# Dastlabki CSP kuzatuv rejimi: hech narsani bloklamaydi, faqat brauzer konsolida buzilishlarni ko'rsatadi.
+CSP_REPORT_ONLY = (
+    "default-src 'self'; "
+    "base-uri 'self'; object-src 'none'; form-action 'self'; "
+    "script-src 'self' 'unsafe-inline' https://telegram.org https://cdnjs.cloudflare.com https://www.youtube.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https://t.me https://*.t.me https://i.ytimg.com https://*.ytimg.com https://cdn.jsdelivr.net; "
+    "connect-src 'self' wss: https://telegram.org https://www.youtube.com; "
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com"
+)
 
 
 # ---------- Telegram initData tekshiruvi ----------
@@ -1286,7 +1297,7 @@ async def owner_cabinet_page(request):
     path = os.path.join(STATIC_DIR, "kabinet.html")
     if not os.path.isfile(path):
         raise web.HTTPNotFound()
-    return web.FileResponse(path, headers={**SAFE_HEADERS, "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+    return web.FileResponse(path, headers={**SAFE_HEADERS, "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Content-Security-Policy-Report-Only": CSP_REPORT_ONLY})
 
 
 async def owner_api_users(request):
@@ -1516,7 +1527,7 @@ async def index(request):
             _index_cache.update(mtime=mtime, html=html)
     except OSError:
         raise web.HTTPNotFound()
-    return web.Response(text=_index_cache["html"], content_type="text/html", charset="utf-8", headers=SAFE_HEADERS)
+    return web.Response(text=_index_cache["html"], content_type="text/html", charset="utf-8", headers={**SAFE_HEADERS, "Content-Security-Policy-Report-Only": CSP_REPORT_ONLY})
 
 
 def ext_file(name: str):
