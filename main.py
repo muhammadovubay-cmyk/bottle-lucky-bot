@@ -33,6 +33,7 @@ import leagues
 import mission_game
 import missions
 import ratings
+import security
 import tournament_game
 import tournaments
 from backup import backup_loop
@@ -707,6 +708,9 @@ async def handle_admin(ws, uid: int, data: dict):
     await out(err="Noma'lum amal")
 
 async def ws_handler(request):
+    if not security.websocket_origin_allowed(request.headers.get("Origin", ""), WEBAPP_URL, dev=DEV):
+        return web.Response(status=403, text="Origin ruxsat etilmagan")
+
     ws = web.WebSocketResponse(
         heartbeat=25,
         max_msg_size=65536
