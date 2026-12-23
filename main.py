@@ -1291,6 +1291,7 @@ async def owner_login(request):
         secure=True, httponly=True, samesite="Lax",
     )
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
@@ -1303,7 +1304,7 @@ async def owner_cabinet_page(request):
     path = os.path.join(STATIC_DIR, "kabinet.html")
     if not os.path.isfile(path):
         raise web.HTTPNotFound()
-    return web.FileResponse(path, headers={**SAFE_HEADERS, "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Content-Security-Policy-Report-Only": CSP_REPORT_ONLY})
+    return web.FileResponse(path, headers={**SAFE_HEADERS, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Content-Security-Policy-Report-Only": CSP_REPORT_ONLY})
 
 
 async def owner_api_users(request):
