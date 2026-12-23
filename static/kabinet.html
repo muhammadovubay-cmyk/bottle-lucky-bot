@@ -142,7 +142,7 @@ function signed(n){n=Number(n||0);return (n>0?"+":"")+number(n)}
 function exportEconomy(){
  const params=new URLSearchParams();
  const uid=$("ecoUid").value.trim(),source=$("ecoSource").value.trim();
- if(uid){if(!/^\\d+$/.test(uid)||Number(uid)<=0){message("Telegram ID musbat butun son bo'lishi kerak.",true);return}params.set("uid",uid)}
+ if(uid){if(!/^\d+$/.test(uid)||Number(uid)<=0){message("Telegram ID musbat butun son bo'lishi kerak.",true);return}params.set("uid",uid)}
  if(source)params.set("source",source);
  const from=$("ecoFrom").value,to=$("ecoTo").value;
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
