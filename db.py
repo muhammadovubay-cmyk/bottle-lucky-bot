@@ -1352,6 +1352,10 @@ def staff_award(staff_id: int, target_id: int, kind: str, amount: int, reason: s
                VALUES(?,?,?,?,?,?,?)""",
             (now, staff_id, target_id, kind, amount, reason, status),
         )
+        if status == "applied":
+            record_economy(target_id, "staff_award", hearts_delta=amount if kind == "hearts" else 0,
+                           xp_delta=amount if kind == "xp" else 0, actor_id=staff_id,
+                           reference_type="staff_award", reference_id=str(cur.lastrowid), note=reason)
         _db.commit()
         return {"id": cur.lastrowid, "status": status, "used": used + (amount if status == "applied" else 0),
                 "limit": limit, "remaining": max(0, limit - used - (amount if status == "applied" else 0))}
@@ -1380,6 +1384,11 @@ def staff_award_review(actor_id: int, award_id: int, decision: str) -> dict:
             cur = _db.execute("UPDATE users SET {0}={0}+? WHERE id=?".format(field), (row["amount"], row["target_id"]))
             if cur.rowcount != 1:
                 raise ValueError("Qabul qiluvchi topilmadi")
+            record_economy(row["target_id"], "staff_award_approved",
+                           hearts_delta=row["amount"] if field == "hearts" else 0,
+                           xp_delta=row["amount"] if field == "xp" else 0,
+                           actor_id=actor_id, reference_type="staff_award",
+                           reference_id=str(award_id), note=row["reason"])
             status = "approved"
         else:
             status = "rejected"
