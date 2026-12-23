@@ -15,6 +15,7 @@ import gifts
 class GiftTests(unittest.TestCase):
     def setUp(self):
         db._db.execute("DELETE FROM gifts")
+        db._db.execute("DELETE FROM economy_transactions")
         db._db.execute("DELETE FROM users")
         db._db.commit()
         db.set_setting("daily_earn_cap", 50)
@@ -49,6 +50,13 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(sent[0]["got"], 5)
         self.assertEqual(gifts.list_gifts(101, "received"), [])
         self.assertEqual(gifts.list_gifts(202, "sent"), [])
+        gift_id = sent[0]["id"]
+        ledger = db._db.execute(
+            "SELECT uid, source, hearts_delta, xp_delta, reference_id FROM economy_transactions WHERE reference_type='gift' AND reference_id=? ORDER BY id",
+            (str(gift_id),),
+        ).fetchall()
+        self.assertEqual([(r["uid"], r["source"], r["hearts_delta"], r["xp_delta"]) for r in ledger],
+                         [(101, "gift_sent", -10, 0), (202, "gift_received", 5, 5)])
 
     def test_received_hearts_respect_remaining_daily_cap(self):
         db.set_setting("daily_earn_cap", 3)
