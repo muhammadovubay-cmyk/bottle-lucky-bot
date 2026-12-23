@@ -182,6 +182,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 
 .analytics{grid-column:1/-1;padding:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.65fr);gap:22px;align-items:center}
 .analytics h2{font-size:16px;margin:0 0 8px}.analytics p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}.analytics-track{height:12px;background:rgba(255,255,255,.07);border-radius:20px;overflow:hidden;margin:16px 0 10px}.analytics-fill{height:100%;width:var(--share,0%);border-radius:inherit;background:linear-gradient(90deg,#648bd5,#d7b477);transition:width .65s ease}.analytics-values{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}.analytics-score{font-size:38px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.analytics-label{font-size:12px;color:var(--muted)}@media(max-width:680px){.analytics{grid-template-columns:1fr;gap:14px;padding:16px}.analytics-score{font-size:30px}}@media(prefers-reduced-motion:reduce){.analytics-fill{transition:none}}
+.monitor{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:14px 18px;font-size:13px}.monitor-dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}.monitor[data-state=ok] .monitor-dot{background:var(--green)}.monitor[data-state=error] .monitor-dot{background:var(--red)}.monitor-detail{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}@media(max-width:680px){.monitor{flex-wrap:wrap}.monitor-detail{width:100%;margin-left:21px;text-align:left}}
 </style>
 </head>
 <body>
@@ -275,6 +276,7 @@ $("cabinetNav").addEventListener("click",e=>{
 function render(data){
  const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
  if(!$("metrics").children.length){
+  const monitor=el("section","card monitor");monitor.id="monitor";monitor.setAttribute("role","status");monitor.setAttribute("aria-live","polite");monitor.append(el("span","monitor-dot"),el("strong","","Ma’lumotlar tekshirilmoqda"),el("span","monitor-detail",""));$("metrics").append(monitor);
   const hero=el("div","executive-hero"),copy=el("div","executive-copy"),orbit=el("div","executive-orbit");
   copy.append(el("div","executive-kicker","INFINITY LAB · EXECUTIVE"),el("h2","","Boshqaruv markazi"),el("p","","O'yinchilar, jamoa va iqtisodiyot — yagona nazorat nuqtasi."));
   orbit.setAttribute("aria-hidden","true");orbit.append(el("span","","ILX"));hero.append(copy,orbit);$("metrics").append(hero);
@@ -294,7 +296,7 @@ function render(data){
  analytics.querySelector(".analytics-values").children[1].textContent="Jami: "+(valid?number(st.users):"—");
  analytics.querySelector(".analytics-score").textContent=valid&&st.users>0?new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:1}).format(share)+"%":"—";
  analytics.querySelector(".analytics-label").textContent=valid&&st.users===0?"O'yinchilar hali yo'q":valid?"24 soatlik faollik":"Ma'lumot mavjud emas";
- $("heartLimit").value=lim.hearts;$("xpLimit").value=lim.xp;
+ if(document.activeElement!==$("heartLimit"))$("heartLimit").value=lim.hearts;if(document.activeElement!==$("xpLimit"))$("xpLimit").value=lim.xp;
  $("staffSummary").textContent="";
  if(!(rp.staff||[]).length)$("staffSummary").append(el("div","empty","Hozircha xodimlar mukofot bermagan."));
  (rp.staff||[]).forEach(s=>{const n=el("div","staffline");n.append(el("strong","",s.staff_name||("ID "+s.staff_id)),el("span","hint","❤️ "+number(s.hearts_today)+"/"+number(lim.hearts)+" · ⭐ "+number(s.xp_today)+"/"+number(lim.xp)+" · ⏳ "+number(s.pending)));$("staffSummary").append(n)});
@@ -304,8 +306,8 @@ function render(data){
  $("history").textContent="";
  if(!(rp.items||[]).length)$("history").append(el("div","empty","Jurnal hozircha bo'sh."));
  (rp.items||[]).forEach(x=>$("history").append(makeRow(x,false)));
- message("Ma'lumotlar yangilandi · "+new Date().toLocaleTimeString("uz-UZ"));
 }
+function monitorState(state,label,detail){const m=$("monitor");if(!m)return;m.dataset.state=state;m.querySelector("strong").textContent=label;m.querySelector(".monitor-detail").textContent=detail;}
 
 let economyOffset=0,economyTotal=0;
 const ECONOMY_LIMIT=30;
@@ -497,7 +499,20 @@ async function runUserAction(id,action){
   await openUser(id);await load();
  }catch(e){message(e.message,true)}
 }
-async function load(){try{const d=await api("data");render(d)}catch(e){message(e.message,true)}}
+let overviewLoading=false,lastOverviewSuccess=null;
+async function load(){
+ if(overviewLoading)return;
+ overviewLoading=true;
+ const started=Date.now();
+ try{
+  const d=await api("data");render(d);lastOverviewSuccess=new Date();
+  monitorState("ok","Oxirgi so‘rov muvaffaqiyatli",lastOverviewSuccess.toLocaleTimeString("uz-UZ")+" · "+(Date.now()-started)+" ms");
+ }catch(e){
+  const detail=lastOverviewSuccess?"Oxirgi muvaffaqiyat: "+lastOverviewSuccess.toLocaleTimeString("uz-UZ"):"Hali ma’lumot olinmadi";
+  monitorState("error","Ma’lumot yangilanmadi",detail);
+  message(e.message,true);
+ }finally{overviewLoading=false;}
+}
 async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
 $("searchUsers").onclick=searchUsers;
 $("ecoApply").onclick=()=>{loadEconomy(true);loadSystemEconomy(true)};
