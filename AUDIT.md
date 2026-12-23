@@ -54,7 +54,9 @@
   - [x] Xodim mukofoti va EGA tasdig'i; umumiy bonus va alohida yurak sarflash yordamchisi
   - [x] Jurnal yozuvi balans yangilanishi bilan birga rollback bo'lishi va asosiy yo'llar uchun avtomatik testlar
   - [x] Yakuniy statik audit: asosiy yurak/XP UPDATE yo'llari tekshirildi; barcha topilgan balans o'zgarishlari ledger bilan bog'langan
-  - [x] Komissiya/yo'qotishlar hujjatlashtirildi: duel komissiyasi duel yozuvidagi fee maydonida va g'olib ledger izohida; turnir komissiyasi tournaments.burned maydonida; ular hozircha alohida foydalanuvchi tranzaksiyasi emas, tizim daromadi sifatida alohida system-ledger bosqichiga qoldirildi
+  - [x] Duel komissiyasi va turnir komissiyasi alohida `economy_system_events` tizim jurnaliga asosiy tranzaksiya bilan atomik yoziladi; mavjud bo'lmagan hisobga berilmagan turnir sovrini ham alohida qayd etiladi
+  - [x] Tizim jurnali EGA uchun owner-only API, UTC sana/manba filtrlari, sahifalash va formula-injection himoyalangan CSV eksport bilan kabinetga chiqarildi
+  - [x] Tizim komissiyasi/yo'qotishlari uchun tranzaksiya rollback, owner ruxsati, filtrlar, duel va turnir komissiyalarini tekshiruvchi regression testlar
   - [x] EGA uchun server tomonda faqat owner-role bilan filtrlanadigan, limit/offset sahifalashli iqtisodiy jurnal API
   - [x] EGA kabinetida alohida Iqtisodiyot bo'limi: o'yinchi ID, amal turi, UTC sana oralig'i va sahifalash filtrlari
   - [x] Har bir yozuvda foydalanuvchi, bajaruvchi, yurak/XP delta, balansdan keyingi holat va bog'langan operatsiya ko'rsatiladi
