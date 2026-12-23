@@ -203,8 +203,23 @@ $("searchUsers").onclick=searchUsers;
 $("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchUsers()});
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
-$("logout").onclick=async()=>{try{await api("logout",{method:"POST",body:"{}"});location.href="/"}catch(e){message(e.message,true)}};
-load();setInterval(load,15000);
+function showLoggedOut(){
+ clearInterval(refreshTimer);
+ const root=document.querySelector("main");
+ root.replaceChildren();
+ const card=el("section","card");
+ const heading=el("h1","","Sessiya yakunlandi");
+ const detail=el("p","hint","EGA kabinetidan xavfsiz chiqdingiz. O'yin ma'lumotlari o'zgartirilmadi. Bu oynani yopishingiz mumkin. Qayta kirish uchun Telegram botga /kabinet yuboring.");
+ detail.style.marginTop="12px";
+ card.append(heading,detail);
+ root.append(card);
+}
+$("logout").onclick=async()=>{
+ const button=$("logout");button.disabled=true;
+ try{await api("logout",{method:"POST",body:"{}"});showLoggedOut()}
+ catch(e){button.disabled=false;message(e.message,true)}
+};
+load();const refreshTimer=setInterval(load,15000);
 </script>
 </body>
 </html>
