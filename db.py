@@ -1087,22 +1087,29 @@ _db.execute("""CREATE TABLE IF NOT EXISTS reports(
 _db.commit()
 
 
-def spend_hearts(uid: int, n: int) -> bool:
-    """Yurak yetarli bo'lsagina xavfsiz ayiradi."""
-
+def spend_hearts(uid: int, n: int, source: str = "heart_spend",
+                reference_type: str = "", reference_id: str = "", note: str = "") -> bool:
+    """Yurakni atomik ayiradi va balans o'zgarishini yagona jurnalga yozadi."""
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         return False
-
     if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
         return False
-
-    cur = _db.execute(
-        "UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?",
-        (n, uid, n)
-    )
-    _db.commit()
-
-    return cur.rowcount == 1
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        cur = _db.execute(
+            "UPDATE users SET hearts=hearts-? WHERE id=? AND hearts>=?",
+            (n, uid, n),
+        )
+        if cur.rowcount != 1:
+            _db.rollback()
+            return False
+        record_economy(uid, source, hearts_delta=-n, reference_type=reference_type,
+                       reference_id=reference_id, note=note)
+        _db.commit()
+        return True
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def add_report(reporter: int, target: int, reason: str) -> bool:
