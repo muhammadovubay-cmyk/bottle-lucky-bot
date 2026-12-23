@@ -36,5 +36,5 @@
 - [x] O'yinchi qidiruvi/profili uchun avtomatik DB testlari
 - [x] Sovg'a atomik tranzaksiya + tarix (gifts.py), avtomatik testlar qo'shildi
 - [x] Qabul qiluvchiga yurak kunlik `daily_earn_cap` limiti bilan beriladi
-- [ ] Soxta sovg'a / XP orqali aldashga qarshi limitlar
+- [x] Sovg'a suiiste'moliga qarshi: yuboruvchi uchun kunlik 100 yurak sarf limiti, qabul qiluvchi uchun kunlik 100 XP limiti va atomik tranzaksiya testlari
 - [ ] Admin panelda tranzaksiyalar
