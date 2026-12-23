@@ -265,6 +265,18 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  .nav-btn{flex-basis:58px;font-size:8px}
  .nav{width:calc(100% - 16px)}
 }
+/* ILX 05.3 adaptive economy cards */
+@media(max-width:760px){
+ #economyRows{gap:12px}
+ #economyRows .row{position:relative;display:block;min-width:0;padding:15px;border-radius:17px;border:1px solid rgba(230,220,190,.15);background:linear-gradient(145deg,rgba(42,43,46,.92),rgba(24,27,32,.94));box-shadow:inset 0 1px rgba(255,255,255,.045)}
+ #economyRows .row-main{min-width:0;width:100%}
+ #economyRows .row-title{font-size:14px;line-height:1.55;color:#f0eee8;overflow-wrap:anywhere;word-break:break-word}
+ #economyRows .row-sub{font-size:12px;line-height:1.6;margin-top:8px;color:#b2b1ae;overflow-wrap:anywhere;word-break:break-word}
+ #economyRows .row-sub:nth-child(3){padding:9px 10px;border-radius:10px;background:rgba(218,180,96,.08);color:#e8c77f;font-weight:650}
+ #economyRows .empty{padding:24px 12px}
+ #ecoCount{overflow-wrap:anywhere}
+ #ecoPrev,#ecoNext{min-height:44px}
+}
 </style>
 </head>
 <body>
