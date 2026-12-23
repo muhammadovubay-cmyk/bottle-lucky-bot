@@ -45,4 +45,5 @@
 - [x] Sovg'a atomik tranzaksiya + tarix (gifts.py), avtomatik testlar qo'shildi
 - [x] Qabul qiluvchiga yurak kunlik `daily_earn_cap` limiti bilan beriladi
 - [x] Sovg'a suiiste'moliga qarshi: yuboruvchi uchun kunlik 100 yurak sarf limiti, qabul qiluvchi uchun kunlik 100 XP limiti va atomik tranzaksiya testlari
-- [ ] Admin panelda tranzaksiyalar
+- [x] Admin panelda sovg'a tranzaksiyalari: ADMIN/BOSH ADMIN uchun server tekshiruvi, oxirgi 50 yozuv va yuboruvchi/qabul qiluvchi nomlari; ruxsat testlari mavjud
+- [ ] Barcha iqtisodiy amallarni (sovg'a, xodim mukofoti, EGA balans o'zgarishi va boshqa yurak/XP harakatlari) yagona filtrlanadigan tranzaksiya jurnalida birlashtirish
