@@ -102,10 +102,16 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
             _c.rollback()
             return "user"
 
-        _c.execute(
+        gift_cur = _c.execute(
             "INSERT INTO gifts(ts, sender, receiver, gift, cost, got) VALUES(?,?,?,?,?,?)",
             (int(time.time()), sender, receiver, gift[:16], cost, got),
         )
+        gift_id = str(gift_cur.lastrowid)
+        db.record_economy(sender, "gift_sent", hearts_delta=-cost,
+                          reference_type="gift", reference_id=gift_id, note="Sovg'a yuborildi")
+        if got or got_xp:
+            db.record_economy(receiver, "gift_received", hearts_delta=got, xp_delta=got_xp,
+                              reference_type="gift", reference_id=gift_id, note="Sovg'a qabul qilindi")
         _c.commit()
         return None
 
