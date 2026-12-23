@@ -1529,7 +1529,7 @@ async def owner_api_economy_system_export(request):
         writer.writerow(["ID", "Vaqt UTC", "Amal", "Yurak miqdori", "Bog'lanish turi", "Bog'lanish ID", "Izoh"])
         def safe_cell(value):
             value = "" if value is None else str(value)
-            if value.startswith(("=", "+", "-", "@", "\\t", "\\r")):
+            if value.startswith(("=", "+", "-", "@", "\t", "\r")):
                 return "'" + value
             return value
         for item in result["items"]:
@@ -1539,7 +1539,7 @@ async def owner_api_economy_system_export(request):
                 safe_cell(item["reference_id"]), safe_cell(item["note"]),
             ])
         return web.Response(
-            text="\\ufeff" + output.getvalue(), content_type="text/csv", charset="utf-8",
+            text="\ufeff" + output.getvalue(), content_type="text/csv", charset="utf-8",
             headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="bottle-lucky-system-economy.csv"'},
         )
     except (ValueError, TypeError, OverflowError, PermissionError) as e:
