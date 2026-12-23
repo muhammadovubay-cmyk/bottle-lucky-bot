@@ -46,4 +46,12 @@
 - [x] Qabul qiluvchiga yurak kunlik `daily_earn_cap` limiti bilan beriladi
 - [x] Sovg'a suiiste'moliga qarshi: yuboruvchi uchun kunlik 100 yurak sarf limiti, qabul qiluvchi uchun kunlik 100 XP limiti va atomik tranzaksiya testlari
 - [x] Admin panelda sovg'a tranzaksiyalari: ADMIN/BOSH ADMIN uchun server tekshiruvi, oxirgi 50 yozuv va yuboruvchi/qabul qiluvchi nomlari; ruxsat testlari mavjud
-- [ ] Barcha iqtisodiy amallarni (sovg'a, xodim mukofoti, EGA balans o'zgarishi va boshqa yurak/XP harakatlari) yagona filtrlanadigan tranzaksiya jurnalida birlashtirish
+- [ ] Barcha iqtisodiy amallarni yagona filtrlanadigan jurnal ko'rinishida EGA kabinetiga chiqarish; tarix filtrlari va sahifalash
+  - [x] economy_transactions jadvali va faqat mavjud SQLite tranzaksiyasi ichida yozadigan db.record_economy() yordamchisi
+  - [x] Yangi/kundalik bonus, o'yin mukofoti, baraban, ramka xaridi va EGA balans o'zgarishlari
+  - [x] Sovg'a yuborish/qabul qilish, missiya va liga mukofotlari
+  - [x] Duel tikishi/yutug'i/qaytarilishi, turnir kirish to'lovi/sovrin/qaytarish, klan yaratish
+  - [x] Xodim mukofoti va EGA tasdig'i; umumiy bonus va alohida yurak sarflash yordamchisi
+  - [x] Jurnal yozuvi balans yangilanishi bilan birga rollback bo'lishi va asosiy yo'llar uchun avtomatik testlar
+  - [ ] Qolgan barcha iqtisodiy SQL yozuvlarini yakuniy statik audit qilish; xodim/duel/turnir/klan yo'llari uchun alohida regression testlar
+  - [ ] EGA kabinetida filtrlar, sahifalash va tranzaksiya tafsilotlari interfeysi
