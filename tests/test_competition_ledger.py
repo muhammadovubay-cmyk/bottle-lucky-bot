@@ -22,6 +22,7 @@ class CompetitionLedgerTests(unittest.TestCase):
         c.execute("DELETE FROM tournament_entries")
         c.execute("DELETE FROM tournaments")
         c.execute("DELETE FROM economy_transactions")
+        c.execute("DELETE FROM economy_system_events")
         c.execute("DELETE FROM users")
         c.commit()
         for uid in self.USERS:
@@ -37,6 +38,7 @@ class CompetitionLedgerTests(unittest.TestCase):
         c.execute("DELETE FROM tournament_entries")
         c.execute("DELETE FROM tournaments")
         c.execute("DELETE FROM economy_transactions")
+        c.execute("DELETE FROM economy_system_events")
         c.execute("DELETE FROM users")
         c.commit()
 
@@ -55,6 +57,12 @@ class CompetitionLedgerTests(unittest.TestCase):
         self.assertEqual(len(payout), 1)
         self.assertEqual(payout[0]["uid"], result["winner"])
         self.assertEqual(payout[0]["hearts_delta"], result["payout"])
+        commission = db._db.execute(
+            "SELECT source, hearts_amount, reference_type, reference_id FROM economy_system_events WHERE reference_type='duel' AND reference_id=?",
+            (str(duel_id),),
+        ).fetchone()
+        self.assertEqual(commission["source"], "duel_commission")
+        self.assertEqual(commission["hearts_amount"], result["fee"])
 
         duel_id, error = duels.create(71001, 71003, 5)
         self.assertIsNone(error)
@@ -106,6 +114,19 @@ class CompetitionLedgerTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(len(prizes), 3)
         self.assertTrue(all(r["hearts_delta"] > 0 for r in prizes))
+        system = db._db.execute(
+            "SELECT source, hearts_amount FROM economy_system_events WHERE reference_type='tournament' AND reference_id=?",
+            (str(tid),),
+        ).fetchall()
+        commission = db._db.execute(
+            "SELECT hearts_amount FROM economy_system_events WHERE source='tournament_commission' AND reference_id=?",
+            (str(tid),),
+        ).fetchone()
+        self.assertIsNotNone(commission)
+        self.assertEqual(commission["hearts_amount"], sum(e["fee"] for e in db._db.execute(
+            "SELECT fee FROM tournament_entries WHERE tid=?", (tid,)
+        ).fetchall()) * tournaments.FEE_PERCENT // 100)
+        self.assertEqual(sum(r["hearts_amount"] for r in system), result[0]["prizes"][0]["prize"] * 0 + commission["hearts_amount"])
 
 
 if __name__ == "__main__":
