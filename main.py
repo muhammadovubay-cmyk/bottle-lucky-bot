@@ -1246,7 +1246,9 @@ def owner_session_uid(request):
     if not raw:
         return None
     key = hashlib.sha256(raw.encode()).hexdigest()
-    return db.owner_session_owner(key)
+    uid = db.owner_session_owner(key)
+    # EGA ro'yxatidan chiqarilgan ID eski sessiya bilan kabinetga kira olmasin.
+    return uid if uid in db.OWNER_IDS else None
 
 
 def owner_origin_ok(request):
@@ -1490,7 +1492,7 @@ async def owner_api_logout(request):
     if uid is None:
         return web.json_response({"ok": True}, headers={"Cache-Control": "no-store"})
     if not owner_origin_ok(request):
-        return web.json_response({"error": "origin"}, status=403)
+        return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
     raw = request.cookies.get("owner_session", "")
     db.revoke_owner_session(hashlib.sha256(raw.encode()).hexdigest())
     response = web.json_response({"ok": True}, headers={"Cache-Control": "no-store"})
