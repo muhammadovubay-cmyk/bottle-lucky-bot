@@ -84,7 +84,7 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
   <div class="field"><label for="ecoFrom">Boshlanish sanasi (UTC)</label><input id="ecoFrom" type="date"></div>
   <div class="field"><label for="ecoTo">Tugash sanasi (UTC)</label><input id="ecoTo" type="date"></div>
   <button class="btn gold" id="ecoApply">Filtrlash</button>
-  <button class="btn" id="ecoReset">Tozalash</button>
+  <button class="btn" id="ecoReset">Tozalash</button>\n  <button class="btn green" id="ecoExport">CSV eksport</button>
  </div>
  <div class="section-head" style="margin-top:16px"><span class="hint" id="ecoCount">Jurnal yuklanmagan</span><div class="actions"><button class="btn" id="ecoPrev">← Oldingi</button><button class="btn" id="ecoNext">Keyingi →</button></div></div>
  <div id="economyRows" class="rows"><div class="empty">Tranzaksiyalarni yuklash uchun filtrni qo'llang.</div></div>
@@ -139,6 +139,18 @@ const economySourceNames={
  staff_award:"Xodim mukofoti",staff_award_approved:"Tasdiqlangan xodim mukofoti",heart_spend:"Yurak sarfi"
 };
 function signed(n){n=Number(n||0);return (n>0?"+":"")+number(n)}
+function exportEconomy(){
+ const params=new URLSearchParams();
+ const uid=$("ecoUid").value.trim(),source=$("ecoSource").value.trim();
+ if(uid){if(!/^\\d+$/.test(uid)||Number(uid)<=0){message("Telegram ID musbat butun son bo'lishi kerak.",true);return}params.set("uid",uid)}
+ if(source)params.set("source",source);
+ const from=$("ecoFrom").value,to=$("ecoTo").value;
+ if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
+ if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
+ if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}
+ window.location.assign("/kabinet/api/economy/export?"+params.toString());
+}
+$("ecoExport").addEventListener("click",exportEconomy);
 function renderEconomy(data){
  const box=$("economyRows");box.textContent="";
  economyTotal=Number(data.total||0);
