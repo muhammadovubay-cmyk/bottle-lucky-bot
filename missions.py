@@ -143,6 +143,8 @@ def claim(uid: int, mid, now=None):
         if cur.rowcount != 1:
             _c.rollback()
             return None, "O'yinchi topilmadi"
+        db.record_economy(uid, "mission_reward", hearts_delta=m["hearts"], xp_delta=m["xp"],
+                          reference_type="mission", reference_id=mid, note="Missiya mukofoti")
         _c.commit()
         return {"id": mid, "hearts": m["hearts"], "xp": m["xp"]}, None
     except Exception:
