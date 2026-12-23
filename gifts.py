@@ -8,6 +8,7 @@ import db
 RECEIVER_HEART_PERCENT = 50
 RECEIVER_XP_PERCENT = 50
 DAILY_GIFT_XP_CAP = 100  # sovg'alardan bir kunda olinadigan eng ko'p XP
+DAILY_GIFT_SPEND_CAP = 100  # yuboruvchi bir UTC kunida sovg'alarga sarflaydigan eng ko'p yurak
 # Sovg'a nomi va narxi faqat serverdagi ushbu ro'yxatga mos bo'lishi shart.
 GIFT_COSTS = {"🌹": 5, "🍫": 10, "🧸": 20, "💎": 50}
 
@@ -53,8 +54,19 @@ def send_gift(sender: int, receiver: int, gift: str, cost: int):
     requested_xp = cost * RECEIVER_XP_PERCENT // 100
     today = time.strftime("%Y-%m-%d", time.gmtime())
 
+    day_start = int(time.time()) - (int(time.time()) % 86400)
+
     try:
         _c.execute("BEGIN IMMEDIATE")
+
+        spent_row = _c.execute(
+            "SELECT COALESCE(SUM(cost), 0) AS spent FROM gifts WHERE sender=? AND ts>=?",
+            (sender, day_start),
+        ).fetchone()
+        spent = int(spent_row["spent"] or 0)
+        if spent + cost > DAILY_GIFT_SPEND_CAP:
+            _c.rollback()
+            return "limit"
 
         cur = _c.execute(
             "UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?",
