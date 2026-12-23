@@ -24,6 +24,7 @@
 - [x] /kabinet buyrug'i faqat EGA Telegram ID uchun, shaxsiy chatda ishlaydi
 - [x] EGA kabineti Mini App tashqarisida alohida brauzer sahifasi sifatida ochiladi
 - [x] Bir martalik kirish tokeni (2 daqiqa), HttpOnly/Secure/SameSite cookie va 8 soatlik sessiya
+- [x] EGA ro'yxatidan chiqarilgan ID uchun avvalgi brauzer sessiyasi ham bekor qilinadi; DB tekshiruvi avtomatik test bilan tasdiqlangan
 - [x] EGA kabinetidagi limit sozlash va mukofot tasdiqlash endpointlari owner-role hamda Origin tekshiruvi bilan himoyalangan
 - [x] EGA kabineti POST endpointlari JSON obyektini va raqamli maydonlarni qat'iy tekshiradi; noto'g'ri format xavfsiz 400 javob qaytaradi
 
