@@ -29,6 +29,22 @@ class WebSocketOriginTests(unittest.TestCase):
             self.APP_URL,
         ))
 
+    def test_normalizes_default_port_on_configured_app_url(self):
+        self.assertTrue(websocket_origin_allowed(
+            "https://bottle-lucky-bot-production.up.railway.app",
+            "https://bottle-lucky-bot-production.up.railway.app:443/",
+        ))
+
+    def test_non_default_ports_must_match(self):
+        self.assertTrue(websocket_origin_allowed(
+            "https://bottle-lucky-bot-production.up.railway.app:8443",
+            "https://bottle-lucky-bot-production.up.railway.app:8443/",
+        ))
+        self.assertFalse(websocket_origin_allowed(
+            "https://bottle-lucky-bot-production.up.railway.app:8443",
+            self.APP_URL,
+        ))
+
     def test_rejects_missing_or_malformed_origin(self):
         for origin in ("", "null", "not-a-url", "https://example.com/path",
                        "https://user@example.com", "https://example.com?x=1",
