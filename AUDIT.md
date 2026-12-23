@@ -29,6 +29,7 @@
 - [x] EGA kabinetidagi limit sozlash va mukofot tasdiqlash endpointlari owner-role hamda Origin tekshiruvi bilan himoyalangan
 - [x] EGA kabineti POST endpointlari JSON obyektini va raqamli maydonlarni qat'iy tekshiradi; noto'g'ri format xavfsiz 400 javob qaytaradi
 - [x] EGA kabineti JSON endpointlari Content-Type, buzilgan JSON va JSON obyekt turini tekshiradi; mijoz format xatolari 500 emas, 400 qaytaradi
+- [x] EGA kabinetidan chiqish o'yinning `/` sahifasiga yo'naltirmaydi; sessiya yopilgach xavfsiz tasdiq sahifasi ko'rsatiladi va avtomatik yangilanish to'xtaydi
 - [x] WebSocket ulanishida Origin serverning WEBAPP_URL manbasi bilan solishtiriladi; noto'g'ri/manbasiz Origin rad etiladi
 - [x] EGA kabinetining o'zgarish kirituvchi POST endpointlari ham ayni Origin normalizatsiya qoidasidan foydalanadi; standart portlar to'g'ri tenglashtiriladi
 - [x] EGA login tokeni ishlatilgandan keyingi redirect va kabinet sahifasi Referrer-Policy: no-referrer bilan himoyalangan
