@@ -23,6 +23,7 @@ class SeasonalLeagueTests(unittest.TestCase):
         c.execute("DELETE FROM clan_members")
         c.execute("DELETE FROM clan_cooldown")
         c.execute("DELETE FROM clans")
+        c.execute("DELETE FROM economy_transactions")
         c.execute("DELETE FROM users")
         c.commit()
 
