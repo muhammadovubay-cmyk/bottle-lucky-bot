@@ -18,3 +18,15 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check frontend JavaScript syntax
         run: node --check static/ext.js
+      - name: Check EGA cabinet inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("static/kabinet.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, re.S)
+          if len(scripts) != 1:
+              raise SystemExit("Expected exactly one inline cabinet script")
+          Path("/tmp/kabinet-inline.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/kabinet-inline.js
