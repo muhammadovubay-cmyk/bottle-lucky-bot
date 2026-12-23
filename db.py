@@ -238,6 +238,8 @@ def touch_user(uid: int, name: str, photo: str) -> int:
                 """,
                 (uid, name, photo, bonus, now, now, today)
             )
+            if bonus:
+                record_economy(uid, "welcome_bonus", hearts_delta=bonus, note="Yangi foydalanuvchi bonusi")
 
         else:
             bonus = (
@@ -255,6 +257,8 @@ def touch_user(uid: int, name: str, photo: str) -> int:
                 """,
                 (name, photo or row["photo"], bonus, now, today, uid)
             )
+            if bonus:
+                record_economy(uid, "daily_bonus", hearts_delta=bonus, note="Kunlik kirish bonusi")
 
         _db.commit()
         return bonus
@@ -321,6 +325,9 @@ def add_stats(uid: int, hearts: int = 0, xp: int = 0, spins: int = 0, picked: in
             """,
             (granted, xp, spins, picked, today, used + granted, uid),
         )
+        if granted or xp:
+            record_economy(uid, "game_reward", hearts_delta=granted, xp_delta=xp,
+                           note="O'yin natijasi")
 
         _db.commit()
         return granted
@@ -438,6 +445,7 @@ def spin_wheel(uid: int):
             "UPDATE users SET hearts=hearts+?, last_wheel=? WHERE id=?",
             (prize, now, uid)
         )
+        record_economy(uid, "wheel_reward", hearts_delta=prize, note="Omadli baraban")
 
         _db.commit()
         return idx, prize
@@ -836,34 +844,54 @@ def user_detail(uid: int):
     return d
 
 
-def adjust_hearts(uid: int, delta: int) -> None:
+def adjust_hearts(uid: int, delta: int, actor_id=None) -> None:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
-
     if isinstance(delta, bool) or not isinstance(delta, int):
         raise ValueError("Yurak miqdori butun son bo'lishi kerak")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        row = _db.execute("SELECT hearts FROM users WHERE id=?", (uid,)).fetchone()
+        if row is None:
+            _db.rollback()
+            raise ValueError("Foydalanuvchi topilmadi")
+        before = int(row["hearts"])
+        _db.execute("UPDATE users SET hearts=MAX(0, hearts+?) WHERE id=?", (delta, uid))
+        after = int(_db.execute("SELECT hearts FROM users WHERE id=?", (uid,)).fetchone()["hearts"])
+        if after != before:
+            record_economy(uid, "owner_adjust_hearts", hearts_delta=after-before,
+                           actor_id=actor_id, note="EGA balansni o'zgartirdi")
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
 
-    _db.execute(
-        "UPDATE users SET hearts = MAX(0, hearts + ?) WHERE id=?",
-        (delta, uid)
-    )
-    _db.commit()
-
-def set_field(uid: int, field: str, value: int) -> None:
+def set_field(uid: int, field: str, value: int, actor_id=None) -> None:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
-
     if field not in ("hearts", "xp"):
         raise ValueError("Noto'g'ri maydon")
-
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError("Qiymat butun son bo'lishi kerak")
-
-    _db.execute(
-        f"UPDATE users SET {field} = ? WHERE id=?",
-        (max(0, value), uid)
-    )
-    _db.commit()
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        row = _db.execute(f"SELECT {field} FROM users WHERE id=?", (uid,)).fetchone()
+        if row is None:
+            _db.rollback()
+            raise ValueError("Foydalanuvchi topilmadi")
+        before = int(row[field])
+        after = max(0, value)
+        _db.execute(f"UPDATE users SET {field}=? WHERE id=?", (after, uid))
+        delta = after - before
+        if delta:
+            record_economy(uid, "owner_set_"+field,
+                           hearts_delta=delta if field == "hearts" else 0,
+                           xp_delta=delta if field == "xp" else 0,
+                           actor_id=actor_id, note="EGA balans qiymatini belgiladi")
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def reset_wheel(uid: int) -> bool:
@@ -958,28 +986,23 @@ def delete_user(uid: int) -> None:
         _db.rollback()
         raise
 
-def give_all(hearts: int) -> int:
-    if (
-        isinstance(hearts, bool)
-        or not isinstance(hearts, int)
-        or hearts < 0
-    ):
+def give_all(hearts: int, actor_id=None) -> int:
+    if isinstance(hearts, bool) or not isinstance(hearts, int) or hearts < 0:
         raise ValueError("Yurak miqdori noto'g'ri")
-
+    if actor_id is not None and (isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0):
+        raise ValueError("Amal bajaruvchi ID noto'g'ri")
     if hearts == 0:
         return 0
-
     try:
         _db.execute("BEGIN IMMEDIATE")
-
-        cur = _db.execute(
-            "UPDATE users SET hearts = hearts + ? WHERE banned = 0",
-            (hearts,)
-        )
-
+        targets = _db.execute("SELECT id FROM users WHERE banned=0 ORDER BY id").fetchall()
+        for target in targets:
+            uid = int(target["id"])
+            _db.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, uid))
+            record_economy(uid, "owner_give_all", hearts_delta=hearts, actor_id=actor_id,
+                           reference_type="broadcast", note="EGA umumiy bonus berdi")
         _db.commit()
-        return cur.rowcount
-
+        return len(targets)
     except Exception:
         _db.rollback()
         raise
@@ -1250,6 +1273,8 @@ def buy_frame(uid: int, frame: str):
             "INSERT INTO user_frames(uid, frame, ts) VALUES(?,?,?)",
             (uid, frame, int(time.time()))
         )
+        record_economy(uid, "frame_purchase", hearts_delta=-price,
+                       reference_type="frame", reference_id=frame, note="Ramka xaridi")
 
         _db.commit()
         return None
