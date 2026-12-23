@@ -42,6 +42,22 @@ class OwnerAuthPersistenceTests(unittest.TestCase):
         db.create_owner_session(session_hash, 900, int(time.time()) - 1)
         self.assertIsNone(db.owner_session_owner(session_hash))
 
+    def test_session_is_invalidated_when_owner_access_is_revoked(self):
+        session_hash = hashlib.sha256(b"revoked-owner-session").hexdigest()
+        db.create_owner_session(session_hash, 900, int(time.time()) + 3600)
+        self.assertEqual(db.owner_session_owner(session_hash), 900)
+
+        db.OWNER_IDS.discard(900)
+        try:
+            self.assertIsNone(db.owner_session_owner(session_hash))
+            row = db._db.execute(
+                "SELECT 1 FROM owner_sessions WHERE session_hash=?",
+                (session_hash,),
+            ).fetchone()
+            self.assertIsNone(row)
+        finally:
+            db.OWNER_IDS.add(900)
+
 
 if __name__ == "__main__":
     unittest.main()
