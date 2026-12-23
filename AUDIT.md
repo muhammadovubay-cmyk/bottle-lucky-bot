@@ -54,4 +54,8 @@
   - [x] Xodim mukofoti va EGA tasdig'i; umumiy bonus va alohida yurak sarflash yordamchisi
   - [x] Jurnal yozuvi balans yangilanishi bilan birga rollback bo'lishi va asosiy yo'llar uchun avtomatik testlar
   - [ ] Qolgan barcha iqtisodiy SQL yozuvlarini yakuniy statik audit qilish; xodim/duel/turnir/klan yo'llari uchun alohida regression testlar
-  - [ ] EGA kabinetida filtrlar, sahifalash va tranzaksiya tafsilotlari interfeysi
+  - [x] EGA uchun server tomonda faqat owner-role bilan filtrlanadigan, limit/offset sahifalashli iqtisodiy jurnal API
+  - [x] EGA kabinetida alohida Iqtisodiyot bo'limi: o'yinchi ID, amal turi, UTC sana oralig'i va sahifalash filtrlari
+  - [x] Har bir yozuvda foydalanuvchi, bajaruvchi, yurak/XP delta, balansdan keyingi holat va bog'langan operatsiya ko'rsatiladi
+  - [ ] EGA kabinetida tarixni kengaytirilgan tahlil qilish va eksport; yakuniy UX tekshiruvi
+  - [ ] Xodim/duel/turnir/klan yo'llari uchun qo'shimcha regression testlar va yakuniy statik audit
