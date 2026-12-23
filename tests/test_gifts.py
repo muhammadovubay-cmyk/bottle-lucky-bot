@@ -174,6 +174,27 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(history[1]["gift"], "🌹")
 
 
+    def test_sender_daily_gift_spend_cap_blocks_extra_gifts_atomically(self):
+        self.assertIsNone(gifts.send_gift(101, 202, "💎", 50))
+        self.assertIsNone(gifts.send_gift(101, 202, "💎", 50))
+        sender_before = db.load_user(101)
+        receiver_before = db.load_user(202)
+        history_before = gifts.list_gifts(101)
+
+        result = gifts.send_gift(101, 202, "🌹", 5)
+
+        self.assertEqual(result, "limit")
+        self.assertEqual(db.load_user(101), sender_before)
+        self.assertEqual(db.load_user(202), receiver_before)
+        self.assertEqual(gifts.list_gifts(101), history_before)
+
+    def test_sender_daily_gift_spend_cap_resets_after_utc_day(self):
+        yesterday = int(time.time()) - 86400
+        db._db.execute("UPDATE gifts SET ts=? WHERE sender=101", (yesterday,))
+        db._db.commit()
+        self.assertIsNone(gifts.send_gift(101, 202, "💎", 50))
+        self.assertEqual(len(gifts.list_gifts(101)), 1)
+
     def test_gift_xp_has_separate_daily_cap(self):
         db._db.execute(
             "UPDATE users SET gift_xp_day=?, gift_xp_earned=98 WHERE id=202",
