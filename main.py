@@ -79,7 +79,7 @@ CSP_REPORT_ONLY = (
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com data:; "
     "img-src 'self' data: blob: https://t.me https://*.t.me https://i.ytimg.com https://*.ytimg.com https://cdn.jsdelivr.net; "
-    "connect-src 'self' wss: https://telegram.org https://www.youtube.com; "
+    "connect-src 'self' wss: https://telegram.org https://www.youtube.com https://fonts.googleapis.com; "
     "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com"
 )
 
