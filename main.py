@@ -1363,7 +1363,7 @@ async def owner_api_user_action(request):
             raise ValueError("Sabab 100 belgidan oshmasligi kerak")
 
         if not db.user_exists(target):
-            return web.json_response({"error": "O'yinchi topilmadi"}, status=404)
+            return web.json_response({"error": "O'yinchi topilmadi"}, status=404, headers={"Cache-Control": "no-store"})
         if target in db.OWNER_IDS or db.role_of(target) in ("owner", "chief", "admin"):
             return web.json_response({"error": "EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi"}, status=403, headers={"Cache-Control": "no-store"})
 
@@ -1431,9 +1431,9 @@ async def owner_api_data(request):
 async def owner_api_limits(request):
     uid = owner_session_uid(request)
     if uid is None:
-        return web.json_response({"error": "unauthorized"}, status=401)
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
     if not owner_origin_ok(request):
-        return web.json_response({"error": "origin"}, status=403)
+        return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
     try:
         data = await request.json()
         if not isinstance(data, dict):
@@ -1460,9 +1460,9 @@ async def owner_api_limits(request):
 async def owner_api_review(request):
     uid = owner_session_uid(request)
     if uid is None:
-        return web.json_response({"error": "unauthorized"}, status=401)
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
     if not owner_origin_ok(request):
-        return web.json_response({"error": "origin"}, status=403)
+        return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
     try:
         data = await request.json()
         if not isinstance(data, dict):
