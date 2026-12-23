@@ -1064,16 +1064,11 @@ async def owner_cabinet_command(m):
     if uid not in db.OWNER_IDS:
         await m.answer("⛔ Bu kabinet faqat loyiha EGAsi uchun.")
         return
-    now = time.time()
-    for key, (_, exp) in list(_OWNER_LOGIN_TOKENS.items()):
-        if exp <= now:
-            _OWNER_LOGIN_TOKENS.pop(key, None)
-    for key, (_, exp) in list(_OWNER_SESSIONS.items()):
-        if exp <= now:
-            _OWNER_SESSIONS.pop(key, None)
+    now = int(time.time())
+    db.cleanup_owner_auth()
     token = secrets.token_urlsafe(32)
     digest = hashlib.sha256(token.encode()).hexdigest()
-    _OWNER_LOGIN_TOKENS[digest] = (uid, now + OWNER_LOGIN_TTL)
+    db.create_owner_login_token(digest, uid, now + OWNER_LOGIN_TTL)
     url = WEBAPP_URL.rstrip("/") + "/kabinet/login?token=" + token
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🔐 EGA kabinetini ochish", url=url)]
@@ -1242,14 +1237,7 @@ def owner_session_uid(request):
     if not raw:
         return None
     key = hashlib.sha256(raw.encode()).hexdigest()
-    item = _OWNER_SESSIONS.get(key)
-    if not item:
-        return None
-    uid, expires = item
-    if expires <= time.time() or uid not in db.OWNER_IDS:
-        _OWNER_SESSIONS.pop(key, None)
-        return None
-    return uid
+    return db.owner_session_owner(key)
 
 
 def owner_origin_ok(request):
@@ -1263,14 +1251,12 @@ async def owner_login(request):
     if not token or len(token) > 128:
         raise web.HTTPForbidden(text="Kirish havolasi noto'g'ri yoki muddati tugagan.")
     key = hashlib.sha256(token.encode()).hexdigest()
-    item = _OWNER_LOGIN_TOKENS.pop(key, None)
-    if not item:
+    uid = db.consume_owner_login_token(key)
+    if uid is None:
         raise web.HTTPForbidden(text="Kirish havolasi ishlatilgan yoki muddati tugagan. Botdan /kabinet yuboring.")
-    uid, expires = item
-    if expires <= time.time() or uid not in db.OWNER_IDS:
-        raise web.HTTPForbidden(text="Kirish ruxsati bekor qilingan.")
     session = secrets.token_urlsafe(32)
-    _OWNER_SESSIONS[hashlib.sha256(session.encode()).hexdigest()] = (uid, time.time() + OWNER_SESSION_TTL)
+    session_hash = hashlib.sha256(session.encode()).hexdigest()
+    db.create_owner_session(session_hash, uid, int(time.time()) + OWNER_SESSION_TTL)
     response = web.HTTPFound("/kabinet")
     response.set_cookie(
         "owner_session", session, max_age=OWNER_SESSION_TTL, path="/",
@@ -1476,7 +1462,7 @@ async def owner_api_logout(request):
     if not owner_origin_ok(request):
         return web.json_response({"error": "origin"}, status=403)
     raw = request.cookies.get("owner_session", "")
-    _OWNER_SESSIONS.pop(hashlib.sha256(raw.encode()).hexdigest(), None)
+    db.revoke_owner_session(hashlib.sha256(raw.encode()).hexdigest())
     response = web.json_response({"ok": True})
     response.del_cookie("owner_session", path="/")
     return response
