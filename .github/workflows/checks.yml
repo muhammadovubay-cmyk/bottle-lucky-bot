@@ -16,6 +16,8 @@ jobs:
           python-version: "3.13"
       - name: Run Python tests
         run: python -m unittest discover -s tests -v
+      - name: Compile all Python modules
+        run: python -m compileall -q .
       - name: Check frontend JavaScript syntax
         run: node --check static/ext.js
       - name: Check EGA cabinet inline JavaScript syntax
