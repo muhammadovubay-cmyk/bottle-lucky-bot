@@ -84,6 +84,24 @@ _db.execute("""CREATE TABLE IF NOT EXISTS staff_awards(
 )""")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_day ON staff_awards(staff_id, ts, kind, status)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_status ON staff_awards(status, ts)")
+
+_db.execute("""CREATE TABLE IF NOT EXISTS economy_transactions(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    uid INTEGER NOT NULL,
+    actor_id INTEGER,
+    source TEXT NOT NULL,
+    hearts_delta INTEGER NOT NULL DEFAULT 0,
+    xp_delta INTEGER NOT NULL DEFAULT 0,
+    hearts_after INTEGER NOT NULL,
+    xp_after INTEGER NOT NULL,
+    reference_type TEXT NOT NULL DEFAULT '',
+    reference_id TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
+)""")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_economy_uid_ts ON economy_transactions(uid, ts DESC, id DESC)")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_economy_source_ts ON economy_transactions(source, ts DESC, id DESC)")
+
 _db.execute("CREATE INDEX IF NOT EXISTS idx_users_rank ON users(hearts DESC, xp DESC)")
 _db.execute("""CREATE TABLE IF NOT EXISTS owner_login_tokens(
     token_hash TEXT PRIMARY KEY,
@@ -754,6 +772,40 @@ def find_users(q: str, limit: int = 20) -> list:
         ).fetchall()
 
     return [_brief(r) for r in rows]
+
+
+
+def record_economy(uid: int, source: str, hearts_delta: int = 0, xp_delta: int = 0,
+                   actor_id=None, reference_type: str = "", reference_id: str = "",
+                   note: str = "") -> int:
+    """Joriy SQLite tranzaksiyasi ichida balans o'zgarishini qayd etadi."""
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+    if actor_id is not None and (isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0):
+        raise ValueError("Amal bajaruvchi ID noto'g'ri")
+    if not isinstance(source, str) or not source.strip() or len(source.strip()) > 40:
+        raise ValueError("Tranzaksiya manbasi noto'g'ri")
+    for value, label in ((hearts_delta, "Yurak"), (xp_delta, "XP")):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(label + " o'zgarishi butun son bo'lishi kerak")
+    if hearts_delta == 0 and xp_delta == 0:
+        raise ValueError("Bo'sh tranzaksiya yozib bo'lmaydi")
+    if not all(isinstance(v, str) for v in (reference_type, reference_id, note)):
+        raise ValueError("Tranzaksiya tafsilotlari noto'g'ri")
+    if not _db.in_transaction:
+        raise RuntimeError("Tranzaksiya jurnali balans bilan bir SQLite tranzaksiyasida yozilishi kerak")
+    row = _db.execute("SELECT hearts, xp FROM users WHERE id=?", (uid,)).fetchone()
+    if row is None:
+        raise ValueError("Tranzaksiya foydalanuvchisi topilmadi")
+    cur = _db.execute(
+        """INSERT INTO economy_transactions(
+            ts, uid, actor_id, source, hearts_delta, xp_delta,
+            hearts_after, xp_after, reference_type, reference_id, note
+        ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        (int(time.time()), uid, actor_id, source.strip(), hearts_delta, xp_delta,
+         int(row["hearts"]), int(row["xp"]), reference_type[:40], reference_id[:80], note[:200]),
+    )
+    return int(cur.lastrowid)
 
 
 def _brief(r) -> dict:
