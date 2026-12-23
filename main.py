@@ -564,11 +564,11 @@ async def handle_admin(ws, uid: int, data: dict):
             return await out(err="Foydalanuvchi topilmadi")
         if a == "hearts":
             delta = max(-1_000_000, min(1_000_000, int(data.get("n", 0))))
-            db.adjust_hearts(tid, delta)
+            db.adjust_hearts(tid, delta, actor_id=uid)
             db.log_action(uid, a, tid, f"{delta:+d}")
         elif a in ("sethearts", "setxp"):
             n = max(0, min(10_000_000, int(data.get("n", 0))))
-            db.set_field(tid, "hearts" if a == "sethearts" else "xp", n)
+            db.set_field(tid, "hearts" if a == "sethearts" else "xp", n, actor_id=uid)
             db.log_action(uid, a, tid, str(n))
         elif a == "resetwheel":
             db.reset_wheel(tid)
@@ -631,7 +631,7 @@ async def handle_admin(ws, uid: int, data: dict):
         return await out(ok=True, started=len(db.all_user_ids()))
     if a == "give_all":
         n = max(1, min(100_000, int(data.get("n", 0))))
-        count = db.give_all(n)
+        count = db.give_all(n, actor_id=uid)
         db.log_action(uid, a, None, f"+{n} ({count} kishi)")
         for r in rooms:
             for u in list(r.order):
