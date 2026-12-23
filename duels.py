@@ -169,6 +169,11 @@ def accept(duel_id: int, b: int):
         if cur.rowcount != 1:
             _c.rollback()
             return None, "Duel tugagan"
+        if fee:
+            db.record_economy_system(
+                "duel_commission", fee, reference_type="duel", reference_id=str(duel_id),
+                note="Duel bankidan tizim komissiyasi",
+            )
 
         _c.commit()
         return {"id": duel_id, "a": d["a"], "b": d["b"], "stake": stake,
