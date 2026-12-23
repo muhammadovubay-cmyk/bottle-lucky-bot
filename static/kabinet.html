@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101827">
 <title>Bottle Lucky · EGA kabineti</title>
 <style>
@@ -213,6 +213,20 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  .executive-orbit span{font-size:14px}
  .executive-copy h2{font-size:21px}
 }
+/* ILX 05.2: touch ergonomics */
+@media (max-width:760px){
+ .btn,.nav-btn{min-height:44px;touch-action:manipulation}
+ .row-actions{gap:10px}
+ .row-actions .btn{min-height:44px}
+ .field input{min-height:44px;font-size:16px;box-sizing:border-box}
+ .field label{margin-bottom:7px}
+ .economy-filters{gap:12px}
+ .btn:active:not(:disabled),.nav-btn:active:not(:disabled){transform:scale(.97);filter:brightness(1.08)}
+ .btn:disabled{transform:none;opacity:.55;cursor:not-allowed}
+}
+@media (prefers-reduced-motion:reduce){
+ .btn:active,.nav-btn:active{transform:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>
@@ -234,7 +248,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 <section class="section card nav-panel" data-panel="players">
  <div class="section-head"><h2>👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
  <div class="limits" style="grid-template-columns:1fr auto">
-  <div class="field"><label for="userQuery">O'yinchi qidirish</label><input id="userQuery" type="search" maxlength="40" placeholder="Ism yoki Telegram ID"></div>
+  <div class="field"><label for="userQuery">O'yinchi qidirish</label><input id="userQuery" type="search" enterkeyhint="search" autocomplete="off" maxlength="40" placeholder="Ism yoki Telegram ID"></div>
   <button class="btn gold" id="searchUsers">Qidirish</button>
  </div>
  <div id="userResults" class="rows" style="margin-top:12px"><div class="empty">Qidiruv uchun ism yoki ID kiriting.</div></div>
@@ -264,7 +278,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 <section class="section card nav-panel" data-panel="economy">
  <div class="section-head"><h2>💳 Yagona iqtisodiy tranzaksiyalar</h2><span class="hint">Yurak va XP · faqat EGA</span></div>
  <div class="economy-filters">
-  <div class="field"><label for="ecoUid">O'yinchi Telegram ID</label><input id="ecoUid" type="number" min="1" placeholder="Barchasi"></div>
+  <div class="field"><label for="ecoUid">O'yinchi Telegram ID</label><input id="ecoUid" type="number" inputmode="numeric" min="1" placeholder="Barchasi"></div>
   <div class="field"><label for="ecoSource">Amal turi</label><input id="ecoSource" maxlength="40" placeholder="Masalan: gift_sent"></div>
   <div class="field"><label for="ecoFrom">Boshlanish sanasi (UTC)</label><input id="ecoFrom" type="date"></div>
   <div class="field"><label for="ecoTo">Tugash sanasi (UTC)</label><input id="ecoTo" type="date"></div>
@@ -550,7 +564,7 @@ $("ecoReset").onclick=()=>{$("ecoUid").value="";$("ecoSource").value="";$("ecoSy
 $("ecoPrev").onclick=()=>{economyOffset=Math.max(0,economyOffset-ECONOMY_LIMIT);loadEconomy()};
 $("ecoNext").onclick=()=>{if(economyOffset+ECONOMY_LIMIT<economyTotal){economyOffset+=ECONOMY_LIMIT;loadEconomy()}};
 
-$("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchUsers()});
+$("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchUsers()}});
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
 function showLoggedOut(){
