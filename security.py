@@ -51,3 +51,15 @@ def websocket_origin_allowed(origin, app_url, dev=False):
         scheme, host, _port = actual
         return scheme in ("http", "https") and host in ("localhost", "127.0.0.1", "::1")
     return False
+
+async def read_json_object(request):
+    """Read a JSON object and normalize client format errors to ValueError (HTTP 400)."""
+    if getattr(request, "content_type", "").lower() != "application/json":
+        raise ValueError("Content-Type application/json bo'lishi kerak")
+    try:
+        data = await request.json()
+    except (ValueError, UnicodeError) as exc:
+        raise ValueError("JSON formati noto'g'ri") from exc
+    if not isinstance(data, dict):
+        raise ValueError("So'rov formati noto'g'ri")
+    return data
