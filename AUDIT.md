@@ -53,9 +53,11 @@
   - [x] Duel tikishi/yutug'i/qaytarilishi, turnir kirish to'lovi/sovrin/qaytarish, klan yaratish
   - [x] Xodim mukofoti va EGA tasdig'i; umumiy bonus va alohida yurak sarflash yordamchisi
   - [x] Jurnal yozuvi balans yangilanishi bilan birga rollback bo'lishi va asosiy yo'llar uchun avtomatik testlar
-  - [ ] Yakuniy statik audit: barcha balans SQL yo'llarini yana bir bor ko'rib chiqish va komissiya/yo'qotish hisobini hujjatlashtirish
+  - [x] Yakuniy statik audit: asosiy yurak/XP UPDATE yo'llari tekshirildi; barcha topilgan balans o'zgarishlari ledger bilan bog'langan
+  - [x] Komissiya/yo'qotishlar hujjatlashtirildi: duel komissiyasi duel yozuvidagi fee maydonida va g'olib ledger izohida; turnir komissiyasi tournaments.burned maydonida; ular hozircha alohida foydalanuvchi tranzaksiyasi emas, tizim daromadi sifatida alohida system-ledger bosqichiga qoldirildi
   - [x] EGA uchun server tomonda faqat owner-role bilan filtrlanadigan, limit/offset sahifalashli iqtisodiy jurnal API
   - [x] EGA kabinetida alohida Iqtisodiyot bo'limi: o'yinchi ID, amal turi, UTC sana oralig'i va sahifalash filtrlari
   - [x] Har bir yozuvda foydalanuvchi, bajaruvchi, yurak/XP delta, balansdan keyingi holat va bog'langan operatsiya ko'rsatiladi
-  - [ ] EGA kabinetida tarixni kengaytirilgan tahlil qilish va eksport; yakuniy UX tekshiruvi
+  - [x] EGA iqtisodiy jurnalini CSV formatida eksport qilish: joriy filtrlar saqlanadi, maksimal 5000 yozuv, sessiya/owner tekshiruvi va formula-injection himoyasi
+  - [ ] EGA kabinetida tarixni kengaytirilgan tahlil qilish va yakuniy UX tekshiruvi
   - [x] Xodim mukofoti/tasdig'i, duel tikishi/yutug'i/qaytarilishi, turnir kirish/sovrin/qaytarish hamda klan/missiya/liga yozuvlari uchun regression testlar
