@@ -908,6 +908,9 @@ async def ws_handler(request):
                 if res == "hearts":
                     await ws.send_str(json.dumps({"t": "gift_err", "msg": "Yurak yetarli emas"}))
                     continue
+                if res == "limit":
+                    await ws.send_str(json.dumps({"t": "gift_err", "msg": "Kunlik sovg'a yuborish limiti (100 ❤) tugadi"}))
+                    continue
                 if res is not None:
                     continue
                 missions.record(uid, "gift")  # missiya hisobi
