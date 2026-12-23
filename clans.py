@@ -119,6 +119,8 @@ def create(uid: int, name, icon: str = "🏰", now=None):
         )
         clan_id = cur.lastrowid
         _c.execute("INSERT INTO clan_members(uid, clan_id, role, joined) VALUES(?, ?, 'leader', ?)", (uid, clan_id, now))
+        db.record_economy(uid, "clan_create", hearts_delta=-CREATE_COST,
+                          reference_type="clan", reference_id=str(clan_id), note="Klan yaratish to'lovi")
         _c.commit()
         return clan_id, None
     except sqlite3.IntegrityError:
