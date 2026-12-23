@@ -61,6 +61,10 @@ class EconomyLedgerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             db.economy_history(900, from_ts=20, to_ts=10)
 
+    def test_history_export_limit_is_bounded_at_5000(self):
+        result = db.economy_history(900, target_uid=self.UID, limit=9000, offset=0)
+        self.assertEqual(result["limit"], 5000)
+
     def test_rejects_call_outside_transaction(self):
         with self.assertRaises(RuntimeError):
             db.record_economy(self.UID, "test", hearts_delta=1)
