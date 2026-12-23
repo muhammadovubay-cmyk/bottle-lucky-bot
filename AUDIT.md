@@ -25,6 +25,7 @@
 - [x] EGA kabineti Mini App tashqarisida alohida brauzer sahifasi sifatida ochiladi
 - [x] Bir martalik kirish tokeni (2 daqiqa), HttpOnly/Secure/SameSite cookie va 8 soatlik sessiya
 - [x] EGA kabinetidagi limit sozlash va mukofot tasdiqlash endpointlari owner-role hamda Origin tekshiruvi bilan himoyalangan
+- [x] EGA kabineti POST endpointlari JSON obyektini va raqamli maydonlarni qat'iy tekshiradi; noto'g'ri format xavfsiz 400 javob qaytaradi
 
 ## 3-bo'lim (jarayonda)
 - [x] EGA kabinetidan o'yinchiga sabab bilan BAN/MUTE berish va bekor qilish
