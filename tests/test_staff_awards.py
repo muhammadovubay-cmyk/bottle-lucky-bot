@@ -10,6 +10,7 @@ class StaffAwardTests(unittest.TestCase):
         db.OWNER_IDS.add(900)
         db._db.execute("DELETE FROM staff_awards")
         db._db.execute("DELETE FROM admins")
+        db._db.execute("DELETE FROM economy_transactions")
         db._db.execute("DELETE FROM users")
         db._db.commit()
         now = int(time.time())
