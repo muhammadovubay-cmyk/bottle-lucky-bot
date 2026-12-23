@@ -26,6 +26,7 @@ h1{font-size:22px;margin:0;letter-spacing:.2px}.sub{color:var(--muted);font-size
 .staffline{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.staffline:last-child{border-bottom:0}
 .empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
 footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
+.economy-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}.economy-filters .btn{min-height:43px}@media(max-width:760px){.economy-filters{grid-template-columns:1fr 1fr}.economy-filters .btn{width:100%}}
 @media(max-width:760px){main{padding:17px 12px 40px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start}.tag{display:none}.value{font-size:23px}.limits{grid-template-columns:1fr 1fr}.limits .btn{grid-column:1/-1}.row{display:block}.row>.status{display:inline-block;margin-top:9px}}
 </style>
 </head>
@@ -41,7 +42,8 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
  <button class="nav-btn" data-view="players"><span>👥</span><span>O'yinchilar</span></button>
  <button class="nav-btn" data-view="limits"><span>⚙️</span><span>Limitlar</span></button>
  <button class="nav-btn" data-view="pending"><span>⏳</span><span>Tasdiqlar</span></button>
- <button class="nav-btn" data-view="history"><span>📜</span><span>Jurnal</span></button>
+ <button class="nav-btn" data-view="history"><span>📜</span><span>Xodimlar jurnali</span></button>
+ <button class="nav-btn" data-view="economy"><span>💳</span><span>Iqtisodiyot</span></button>
 </nav>
 <section class="grid nav-panel active" data-panel="overview" id="metrics"></section>
 <section class="section card nav-panel" data-panel="players">
@@ -74,6 +76,19 @@ footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
  <div class="section-head"><h2>📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
  <div id="history" class="rows"></div>
 </section>
+<section class="section card nav-panel" data-panel="economy">
+ <div class="section-head"><h2>💳 Yagona iqtisodiy tranzaksiyalar</h2><span class="hint">Yurak va XP · faqat EGA</span></div>
+ <div class="economy-filters">
+  <div class="field"><label for="ecoUid">O'yinchi Telegram ID</label><input id="ecoUid" type="number" min="1" placeholder="Barchasi"></div>
+  <div class="field"><label for="ecoSource">Amal turi</label><input id="ecoSource" maxlength="40" placeholder="Masalan: gift_sent"></div>
+  <div class="field"><label for="ecoFrom">Boshlanish sanasi (UTC)</label><input id="ecoFrom" type="date"></div>
+  <div class="field"><label for="ecoTo">Tugash sanasi (UTC)</label><input id="ecoTo" type="date"></div>
+  <button class="btn gold" id="ecoApply">Filtrlash</button>
+  <button class="btn" id="ecoReset">Tozalash</button>
+ </div>
+ <div class="section-head" style="margin-top:16px"><span class="hint" id="ecoCount">Jurnal yuklanmagan</span><div class="actions"><button class="btn" id="ecoPrev">← Oldingi</button><button class="btn" id="ecoNext">Keyingi →</button></div></div>
+ <div id="economyRows" class="rows"><div class="empty">Tranzaksiyalarni yuklash uchun filtrni qo'llang.</div></div>
+</section>
 <footer>Himoyalangan EGA kabineti · Kirish 8 soatdan keyin tugaydi</footer>
 </main>
 <script>
@@ -88,6 +103,7 @@ function showView(view){
  if(!allowed.includes(view))view="overview";
  document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+ if(view==="economy")loadEconomy(true);
 }
 $("cabinetNav").addEventListener("click",e=>{
  const b=e.target.closest("[data-view]");
@@ -108,6 +124,50 @@ function render(data){
  if(!(rp.items||[]).length)$("history").append(el("div","empty","Jurnal hozircha bo'sh."));
  (rp.items||[]).forEach(x=>$("history").append(makeRow(x,false)));
  message("Ma'lumotlar yangilandi · "+new Date().toLocaleTimeString("uz-UZ"));
+}
+
+let economyOffset=0,economyTotal=0;
+const ECONOMY_LIMIT=30;
+const economySourceNames={
+ welcome_bonus:"Yangi foydalanuvchi bonusi",daily_bonus:"Kunlik bonus",game_reward:"O'yin mukofoti",
+ wheel_reward:"Baraban sovrini",frame_purchase:"Ramka xaridi",owner_adjust_hearts:"EGA yurak tuzatishi",
+ owner_set_hearts:"EGA yurak balansini belgiladi",owner_set_xp:"EGA XP balansini belgiladi",
+ owner_give_all:"Umumiy bonus",gift_sent:"Sovg'a yuborildi",gift_received:"Sovg'a qabul qilindi",
+ mission_reward:"Missiya mukofoti",league_reward:"Liga sovrini",duel_stake:"Duel tikishi",
+ duel_payout:"Duel yutug'i",duel_refund:"Duel qaytarishi",tournament_entry:"Turnir to'lovi",
+ tournament_prize:"Turnir sovrini",tournament_refund:"Turnir qaytarishi",clan_create:"Klan yaratish",
+ staff_award:"Xodim mukofoti",staff_award_approved:"Tasdiqlangan xodim mukofoti",heart_spend:"Yurak sarfi"
+};
+function signed(n){n=Number(n||0);return (n>0?"+":"")+number(n)}
+function renderEconomy(data){
+ const box=$("economyRows");box.textContent="";
+ economyTotal=Number(data.total||0);
+ const items=data.items||[];
+ $("ecoCount").textContent=number(economyTotal)+" ta yozuv · "+(economyTotal?number(economyOffset+1)+"–"+number(economyOffset+items.length):"0");
+ if(!items.length)box.append(el("div","empty","Tanlangan filtr bo'yicha tranzaksiya topilmadi."));
+ items.forEach(x=>{
+  const row=el("div","row"),left=el("div","row-main");
+  left.append(el("div","row-title",date(x.ts)+" · "+(x.user_name||("ID "+x.uid))+" · ID "+x.uid));
+  left.append(el("div","row-sub","Amal: "+(economySourceNames[x.source]||x.source)+" · Bajardi: "+(x.actor_name||"Tizim")+(x.actor_id?" · ID "+x.actor_id:"")));
+  left.append(el("div","row-sub","❤️ "+signed(x.hearts_delta)+" · ⭐ "+signed(x.xp_delta)+" · Balans: ❤️ "+number(x.hearts_after)+" / ⭐ "+number(x.xp_after)));
+  if(x.reference_type||x.reference_id)left.append(el("div","row-sub","Bog'lanish: "+[x.reference_type,x.reference_id].filter(Boolean).join(" · ")));
+  if(x.note)left.append(el("div","row-sub","Izoh: "+x.note));
+  row.append(left);box.append(row);
+ });
+ $("ecoPrev").disabled=economyOffset<=0;
+ $("ecoNext").disabled=economyOffset+items.length>=economyTotal;
+}
+async function loadEconomy(reset=false){
+ if(reset)economyOffset=0;
+ const params=new URLSearchParams({limit:String(ECONOMY_LIMIT),offset:String(economyOffset)});
+ const uid=$("ecoUid").value.trim(),source=$("ecoSource").value.trim();
+ if(uid){if(!/^\\d+$/.test(uid)||Number(uid)<=0){message("Telegram ID musbat butun son bo'lishi kerak.",true);return}params.set("uid",uid)}
+ if(source)params.set("source",source);
+ const from=$("ecoFrom").value,to=$("ecoTo").value;
+ if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
+ if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
+ try{const data=await api("economy?"+params.toString());renderEconomy(data)}
+ catch(e){message(e.message,true)}
 }
 function makeRow(x,actions){
  const n=el("div","row"),left=el("div","row-main");
@@ -200,6 +260,11 @@ async function runUserAction(id,action){
 async function load(){try{const d=await api("data");render(d)}catch(e){message(e.message,true)}}
 async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
 $("searchUsers").onclick=searchUsers;
+$("ecoApply").onclick=()=>loadEconomy(true);
+$("ecoReset").onclick=()=>{$("ecoUid").value="";$("ecoSource").value="";$("ecoFrom").value="";$("ecoTo").value="";loadEconomy(true)};
+$("ecoPrev").onclick=()=>{economyOffset=Math.max(0,economyOffset-ECONOMY_LIMIT);loadEconomy()};
+$("ecoNext").onclick=()=>{if(economyOffset+ECONOMY_LIMIT<economyTotal){economyOffset+=ECONOMY_LIMIT;loadEconomy()}};
+
 $("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchUsers()});
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
