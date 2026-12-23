@@ -58,6 +58,11 @@ class SeasonalLeagueTests(unittest.TestCase):
         after = db.load_user(uid)
         self.assertEqual(after["hearts"], before["hearts"] + 2)
         self.assertEqual(after["xp"], before["xp"] + 5)
+        mission_ledger = db._db.execute(
+            "SELECT hearts_delta, xp_delta, source FROM economy_transactions WHERE uid=? AND source='mission_reward'",
+            (uid,),
+        ).fetchone()
+        self.assertEqual(tuple(mission_ledger), (2, 5, "mission_reward"))
 
         reward, error = missions.claim(uid, "d_spin", now=1_800_000_000)
         self.assertIsNone(reward)
@@ -94,6 +99,12 @@ class SeasonalLeagueTests(unittest.TestCase):
         state = clans.info(member, now=2_000)["clan"]
         self.assertEqual(state["leader"], member)
         self.assertTrue(next(m for m in state["members"] if m["id"] == member)["leader"])
+        clan_ledger = db._db.execute(
+            "SELECT hearts_delta, source, reference_type FROM economy_transactions WHERE uid=? AND source='clan_create'",
+            (leader,),
+        ).fetchone()
+        self.assertEqual((clan_ledger["hearts_delta"], clan_ledger["source"], clan_ledger["reference_type"]),
+                         (-clans.CREATE_COST, "clan_create", "clan"))
 
         joined, error = clans.join(leader, clan_id, now=2_001)
         self.assertIsNone(joined)
@@ -125,6 +136,11 @@ class SeasonalLeagueTests(unittest.TestCase):
         self.assertEqual(db.load_user(users[1])["hearts"], before[users[1]] + 100)
         self.assertEqual(db.load_user(users[2])["hearts"], before[users[2]] + 60)
         self.assertEqual(db.load_user(users[0])["hearts"], before[users[0]] + 30)
+        rewards = db._db.execute(
+            "SELECT uid, hearts_delta, source FROM economy_transactions WHERE source='league_reward' ORDER BY hearts_delta DESC"
+        ).fetchall()
+        self.assertEqual([(r["uid"], r["hearts_delta"]) for r in rewards],
+                         [(users[1], 100), (users[2], 60), (users[0], 30)])
 
         leagues.season_info(users[0], now=future + 10)
         self.assertEqual(db.load_user(users[1])["hearts"], before[users[1]] + 100)
