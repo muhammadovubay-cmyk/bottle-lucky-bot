@@ -8,7 +8,7 @@ import re
 import secrets
 import time
 import zlib
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl
 
 import logging
 
@@ -1267,9 +1267,11 @@ def owner_session_uid(request):
 
 
 def owner_origin_ok(request):
-    origin = request.headers.get("Origin", "")
-    base = urlsplit(WEBAPP_URL)
-    return origin == "{}://{}".format(base.scheme, base.netloc)
+    return security.websocket_origin_allowed(
+        request.headers.get("Origin", ""),
+        WEBAPP_URL,
+        dev=DEV,
+    )
 
 
 async def owner_login(request):
