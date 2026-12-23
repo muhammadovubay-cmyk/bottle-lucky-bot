@@ -13,6 +13,7 @@ class EconomyLedgerTests(unittest.TestCase):
     UID = 987654321
 
     def setUp(self):
+        db.set_setting("daily_earn_cap", 50)
         db._db.execute("DELETE FROM economy_transactions WHERE uid=?", (self.UID,))
         db._db.execute("DELETE FROM users WHERE id=?", (self.UID,))
         db._db.execute(
