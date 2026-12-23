@@ -500,6 +500,12 @@ async def handle_admin(ws, uid: int, data: dict):
             await refresh_online(tid)
         return await out(ok=True, award=result, user=await detail() if result["status"] == "applied" else None)
 
+    if a == "gift_transactions":
+        try:
+            return await out(items=gifts.admin_history(uid, 50))
+        except PermissionError as e:
+            return await out(err=str(e))
+
     if a == "staff_report":
         try:
             return await out(report=db.staff_award_report(uid))
