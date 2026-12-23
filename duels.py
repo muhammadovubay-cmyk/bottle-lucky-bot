@@ -100,6 +100,7 @@ def create(a: int, b: int, stake: int):
             "INSERT INTO duels(ts, a, b, stake, state) VALUES(?, ?, ?, ?, 'open')", (now, a, b, stake)
         )
         duel_id = cur.lastrowid
+        db.record_economy(a, "duel_stake", hearts_delta=-stake, reference_type="duel", reference_id=str(duel_id), note="Duel tikishi")
         _c.commit()
         return duel_id, None
 
@@ -148,6 +149,7 @@ def accept(duel_id: int, b: int):
             _c.rollback()
             return None, "Yurak yetarli emas"
 
+        db.record_economy(b, "duel_stake", hearts_delta=-stake, reference_type="duel", reference_id=str(duel_id), note="Duel tikishi")
         winner = secrets.choice((d["a"], d["b"]))
         pot = 2 * stake
         fee = pot * FEE_PERCENT // 100
@@ -157,6 +159,8 @@ def accept(duel_id: int, b: int):
         if cur.rowcount != 1:
             _c.rollback()
             return None, "O'yinchi topilmadi"
+        db.record_economy(winner, "duel_payout", hearts_delta=payout, reference_type="duel",
+                          reference_id=str(duel_id), note="Duel yutug'i; komissiya {}".format(fee))
 
         cur = _c.execute(
             "UPDATE duels SET state = 'done', winner = ?, fee = ?, done_ts = ? WHERE id = ? AND state = 'open'",
@@ -192,6 +196,8 @@ def cancel(duel_id: int, by=None) -> bool:
             return False
 
         _c.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (d["stake"], d["a"]))
+        db.record_economy(d["a"], "duel_refund", hearts_delta=d["stake"], reference_type="duel",
+                          reference_id=str(duel_id), note="Duel bekor qilindi")
         _c.execute(
             "UPDATE duels SET state = 'cancelled', done_ts = ? WHERE id = ? AND state = 'open'",
             (int(time.time()), duel_id),
