@@ -174,6 +174,30 @@ class GiftTests(unittest.TestCase):
         self.assertEqual(history[1]["gift"], "🌹")
 
 
+    def test_admin_history_is_staff_only_and_newest_first(self):
+        now = int(time.time())
+        db._db.execute(
+            "INSERT OR REPLACE INTO admins(id,added_by,added_at,role) VALUES(303,1,?,'admin')",
+            (now,),
+        )
+        db._db.execute(
+            "INSERT OR REPLACE INTO admins(id,added_by,added_at,role) VALUES(304,1,?,'chief')",
+            (now,),
+        )
+        db._db.commit()
+        self.assertIsNone(gifts.send_gift(101, 202, "🌹", 5))
+        self.assertIsNone(gifts.send_gift(101, 202, "🍫", 10))
+        rows = gifts.admin_history(303, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["gift"], "🍫")
+        self.assertEqual(rows[0]["sname"], "Test 101")
+        self.assertEqual(rows[0]["rname"], "Test 202")
+        self.assertEqual(gifts.admin_history(304, 10)[0]["gift"], "🍫")
+        with self.assertRaises(PermissionError):
+            gifts.admin_history(101)
+        with self.assertRaises(PermissionError):
+            gifts.admin_history(900)
+
     def test_sender_daily_gift_spend_cap_blocks_extra_gifts_atomically(self):
         self.assertIsNone(gifts.send_gift(101, 202, "💎", 50))
         self.assertIsNone(gifts.send_gift(101, 202, "💎", 50))
