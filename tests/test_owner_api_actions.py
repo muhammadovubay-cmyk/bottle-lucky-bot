@@ -230,6 +230,33 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
             db.admin_moderation_action(self.OWNER, self.PLAYER, "mute", minutes=True)
         self.assertEqual(db.muted_left(self.PLAYER), 0)
 
+    async def test_admin_add_audit_failure_rolls_back_assignment(self):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.add_admin(self.PLAYER, self.OWNER)
+        self.assertIsNone(db.role_of(self.PLAYER))
+        row = db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=? AND action='admin_add'",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()
+        self.assertIsNone(row)
+
+    async def test_admin_add_writes_single_audit_entry(self):
+        self.assertTrue(db.add_admin(self.PLAYER, self.OWNER))
+        self.assertEqual(db.role_of(self.PLAYER), "admin")
+        rows = db._db.execute(
+            "SELECT action,target,detail FROM admin_log WHERE admin=? AND target=? AND action='admin_add'",
+            (self.OWNER, self.PLAYER),
+        ).fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["detail"], "Oddiy admin tayinlandi")
+
+    async def test_admin_add_rejects_owner_id(self):
+        with self.assertRaises(ValueError):
+            db.add_admin(self.OWNER, self.OWNER)
+        self.assertEqual(db.role_of(self.OWNER), "owner")
+
+
     async def test_admin_delete_audit_failure_rolls_back_user_deletion(self):
         with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
             with self.assertRaises(RuntimeError):
