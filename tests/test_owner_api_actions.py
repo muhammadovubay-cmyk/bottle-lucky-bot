@@ -230,6 +230,32 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
             db.admin_moderation_action(self.OWNER, self.PLAYER, "mute", minutes=True)
         self.assertEqual(db.muted_left(self.PLAYER), 0)
 
+    async def test_admin_delete_audit_failure_rolls_back_user_deletion(self):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.admin_delete_user(self.OWNER, self.PLAYER)
+        self.assertTrue(db.user_exists(self.PLAYER))
+        row = db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=? AND action='delete_user'",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()
+        self.assertIsNone(row)
+
+    async def test_admin_delete_user_writes_audit_and_removes_user(self):
+        db.admin_delete_user(self.OWNER, self.PLAYER)
+        self.assertFalse(db.user_exists(self.PLAYER))
+        row = db._db.execute(
+            "SELECT action,target,detail FROM admin_log WHERE admin=? AND target=? AND action='delete_user'",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["detail"], "Hisob o'chirildi")
+
+    async def test_admin_delete_cannot_remove_owner(self):
+        with self.assertRaises(PermissionError):
+            db.admin_delete_user(self.OWNER, self.OWNER)
+        self.assertTrue(db.user_exists(self.OWNER))
+
 
 if __name__ == "__main__":
     unittest.main()
