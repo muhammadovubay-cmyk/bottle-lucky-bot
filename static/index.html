@@ -443,6 +443,35 @@
 .daily-close:focus-visible,.daily-claim:focus-visible { outline:2px solid #f5d68c;outline-offset:4px; }
 @media(prefers-reduced-motion:reduce) { #dailyReward[open],.daily-orbit::before,.daily-orbit::after,.daily-gift { animation:none!important; } }
 
+
+/* Compact layout for Telegram's in-app viewport */
+#dailyReward {
+  width:min(350px,calc(100vw - 36px));
+  max-width:350px;
+  max-height:calc(100dvh - 44px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.daily-shell { padding:20px 18px 14px; }
+.daily-orbit { width:78px;height:78px;margin:0 auto 13px; }
+.daily-orbit::before { inset:-6px; }
+.daily-orbit::after { inset:6px; }
+.daily-gift { font-size:34px; }
+#dailyTitle { font-size:21px; }
+.daily-subtitle { margin:6px 0 13px;font-size:12px; }
+.daily-amount-card { width:min(220px,100%);margin:0 auto 14px;padding:10px 14px;border-radius:15px; }
+#dailyAmount { font-size:25px; }
+.daily-claim { min-height:46px;padding:10px 16px;border-radius:14px;font-size:12px; }
+#dailyMessage { min-height:16px;margin:9px 0 0;font-size:11px; }
+.daily-close { margin-top:5px;padding:7px 14px;font-size:12px; }
+@media(max-height:620px) {
+  .daily-shell { padding:14px 16px 10px; }
+  .daily-orbit { width:62px;height:62px;margin-bottom:9px; }
+  .daily-gift { font-size:28px; }
+  .daily-subtitle { margin:4px 0 9px; }
+  .daily-amount-card { margin-bottom:10px; }
+}
+
 </style>
 </head>
 <body>
@@ -2398,7 +2427,7 @@ function handleMsg(e) {
     if (m.daily) showDaily(m.daily);
     if (m.bonus) setTimeout(() => addFeed("🎁", "", "Bonus: +" + m.bonus + " ❤️"), 600);
   }
-  else if (m.t === "daily_claim") { dailyPending=false; dailyButton.disabled=false; document.getElementById("dailyMessage").textContent=m.ok?"Mukofot olindi!":"Bugungi bonus mavjud emas."; if(m.ok){dailyButton.disabled=true;addFeed("🎁","","Bonus: +"+m.amount+" ❤️");} }
+  else if (m.t === "daily_claim") { dailyPending=false; dailyButton.disabled=false; dailyMessage.textContent=m.ok?"Mukofot olindi!":"Bugungi bonus mavjud emas."; if(m.ok){dailyButton.disabled=true;addFeed("🎁","","Bonus: +"+m.amount+" ❤️");setTimeout(()=>{if(dailyDialog.open)dailyDialog.close();},850);} }
   else if (m.t === "top") renderTop(m.users, m.rank);
   else if (m.t === "state") onState(m);
   else if (m.t === "spin") startSpin(m);
