@@ -604,10 +604,18 @@ async def handle_admin(ws, uid: int, data: dict):
             db.log_action(uid, a, tid)
             await kick_online(tid, "Admin sizni o'yindan chiqardi")
         elif a == "delete_user":
-            db.log_action(uid, a, tid)
-            await kick_online(tid, "Hisobingiz o'chirildi")
-            db.delete_user(tid)
-            clans.purge_orphans()  # o'chirilgan hisobning klan a'zoligi tozalanadi
+            try:
+                db.admin_delete_user(uid, tid)
+            except (ValueError, TypeError, OverflowError, PermissionError) as e:
+                return await out(err=str(e))
+            try:
+                await kick_online(tid, "Hisobingiz o'chirildi")
+            except Exception:
+                log.exception("Hisob o'chirildi, ammo online ulanishni uzish bajarilmadi (uid=%s)", tid)
+            try:
+                clans.purge_orphans()  # o'chirilgan hisobning klan a'zoligi tozalanadi
+            except Exception:
+                log.exception("Hisob o'chirildi, ammo klan tozalash bajarilmadi (uid=%s)", tid)
             return await out(ok=True, deleted=True)
         try:
             await refresh_online(tid)
