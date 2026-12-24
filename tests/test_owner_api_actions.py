@@ -100,6 +100,32 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 400)
         self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
 
+    async def test_audit_failure_rolls_back_owner_action(self):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            response = await self.call_action({
+                "target_id": self.PLAYER, "action": "ban", "reason": "Qoidabuzarlik"
+            })
+        self.assertEqual(response.status, 500)
+        self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
+        row = db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=?",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()
+        self.assertIsNone(row)
+
+    async def test_refresh_failure_does_not_report_committed_action_as_failed(self):
+        with patch.object(main, "refresh_online", new_callable=AsyncMock, side_effect=RuntimeError("socket down")):
+            response = await self.call_action({
+                "target_id": self.PLAYER, "action": "ban", "reason": "Qoidabuzarlik"
+            })
+        self.assertEqual(response.status, 200)
+        self.assertTrue(db.is_banned(self.PLAYER)[0])
+        row = db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=?",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()
+        self.assertIsNotNone(row)
+
     async def test_successful_ban_updates_player_and_audit_log(self):
         response = await self.call_action({
             "target_id": self.PLAYER, "action": "ban", "reason": "Qoidabuzarlik"
