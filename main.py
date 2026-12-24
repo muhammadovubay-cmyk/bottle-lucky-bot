@@ -510,7 +510,10 @@ async def handle_admin(ws, uid: int, data: dict):
         except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
         if result["status"] == "applied":
-            await refresh_online(tid)
+            try:
+                await refresh_online(tid)
+            except Exception:
+                log.exception("Xodim mukofoti saqlandi, ammo online yangilash bajarilmadi (uid=%s)", tid)
         return await out(ok=True, award=result, user=await detail() if result["status"] == "applied" else None)
 
     if a == "gift_transactions":
@@ -541,7 +544,10 @@ async def handle_admin(ws, uid: int, data: dict):
         except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
         if result["status"] == "approved":
-            await refresh_online(result["target_id"])
+            try:
+                await refresh_online(result["target_id"])
+            except Exception:
+                log.exception("Xodim mukofoti tasdiqlandi, ammo online yangilash bajarilmadi (uid=%s)", result["target_id"])
         return await out(ok=True, result=result)
 
     if a == "stats":
