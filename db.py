@@ -1162,20 +1162,44 @@ def muted_left(uid: int) -> int:
 
     return max(0, int(r["muted_until"] - time.time())) if r else 0
 
+def admin_delete_user(admin: int, uid: int) -> None:
+    """Foydalanuvchini o'chirish va audit yozuvini bitta tranzaksiyada bajaradi."""
+    for value, label in ((admin, "EGA ID"), (uid, "Foydalanuvchi ID")):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{label} noto'g'ri")
+    if role_of(admin) != "owner":
+        raise PermissionError("Foydalanuvchini faqat EGA o'chira oladi")
+    if uid in OWNER_IDS:
+        raise PermissionError("EGA hisobini o'chirib bo'lmaydi")
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        exists = _db.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone()
+        if exists is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+
+        _insert_admin_log(admin, "delete_user", uid, "Hisob o'chirildi")
+        _db.execute("DELETE FROM user_frames WHERE uid=?", (uid,))
+        _db.execute("DELETE FROM reports WHERE reporter=? OR target=?", (uid, uid))
+        _db.execute("DELETE FROM admins WHERE id=?", (uid,))
+        _db.execute("DELETE FROM users WHERE id=?", (uid,))
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
+
 def delete_user(uid: int) -> None:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
 
     try:
         _db.execute("BEGIN IMMEDIATE")
-
         _db.execute("DELETE FROM user_frames WHERE uid=?", (uid,))
         _db.execute("DELETE FROM reports WHERE reporter=? OR target=?", (uid, uid))
         _db.execute("DELETE FROM admins WHERE id=?", (uid,))
         _db.execute("DELETE FROM users WHERE id=?", (uid,))
-
         _db.commit()
-
     except Exception:
         _db.rollback()
         raise
