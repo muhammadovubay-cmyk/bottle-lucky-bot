@@ -509,7 +509,6 @@ async def handle_admin(ws, uid: int, data: dict):
             result = db.staff_award(uid, tid, kind, amount, str(data.get("reason", "")))
         except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
-        db.log_action(uid, "staff_award", tid, "{} +{} · {}".format(kind, amount, str(data.get("reason", ""))[:200]))
         if result["status"] == "applied":
             await refresh_online(tid)
         return await out(ok=True, award=result, user=await detail() if result["status"] == "applied" else None)
