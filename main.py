@@ -578,19 +578,22 @@ async def handle_admin(ws, uid: int, data: dict):
         elif a == "resetwheel":
             db.reset_wheel(tid)
             db.log_action(uid, a, tid)
-        elif a == "ban":
-            why = str(data.get("reason", ""))[:100]
-            db.set_ban(tid, True, why)
-            clans.purge_orphans()  # ban qilingan o'yinchi klan tarkibidan ham chiqariladi
-            db.log_action(uid, a, tid, why)
-            await kick_online(tid, "Siz bloklandingiz" + (f": {why}" if why else ""))
-        elif a == "unban":
-            db.set_ban(tid, False)
-            db.log_action(uid, a, tid)
-        elif a == "mute":
-            mins = max(0, min(int(data.get("minutes", 0)), 60 * 24 * 365))
-            db.set_mute(tid, mins)
-            db.log_action(uid, a, tid, f"{mins} daqiqa")
+        elif a in ("ban", "unban", "mute"):
+            try:
+                if a == "mute":
+                    raw_minutes = data.get("minutes", 0)
+                    if isinstance(raw_minutes, bool):
+                        raise ValueError("Mute muddati noto'g'ri")
+                    mins = int(raw_minutes)
+                else:
+                    mins = 0
+                why = str(data.get("reason", ""))[:100] if a == "ban" else ""
+                db.admin_moderation_action(uid, tid, a, why, mins)
+            except (ValueError, TypeError, OverflowError, PermissionError) as e:
+                return await out(err=str(e))
+            if a == "ban":
+                clans.purge_orphans()  # ban qilingan o'yinchi klan tarkibidan ham chiqariladi
+                await kick_online(tid, "Siz bloklandingiz" + (f": {why}" if why else ""))
         elif a == "kick":
             db.log_action(uid, a, tid)
             await kick_online(tid, "Admin sizni o'yindan chiqardi")
