@@ -407,6 +407,42 @@
   #logo .l2 { font-size: 54px; transform: rotate(-4deg); display: block; margin-top: 6px; }
   #pb { position: relative; width: 52%; height: 28px; border-radius: 16px; background: #fff; padding: 4px; box-shadow: 0 3px 8px rgba(0,0,0,.2); }
   #pf { height: 100%; width: 6%; border-radius: 12px; background: linear-gradient(#ffd36b, #f39c1f); transition: width .3s; }
+
+/* Premium daily reward experience */
+#dailyReward {
+  width:min(420px,calc(100vw - 32px)); max-width:420px; margin:auto; padding:0;
+  overflow:hidden; color:#f6edda; text-align:center; border:1px solid rgba(230,190,105,.55);
+  border-radius:28px; background:radial-gradient(ellipse at 50% -20%,rgba(214,170,75,.24),transparent 58%),linear-gradient(155deg,#202638,#101520 72%);
+  box-shadow:0 24px 80px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.08);
+}
+#dailyReward::backdrop { background:rgba(5,8,15,.76); backdrop-filter:blur(9px); }
+#dailyReward[open] { animation:dailyEnter .42s cubic-bezier(.2,.85,.25,1) both; }
+@keyframes dailyEnter { from{opacity:0;transform:translateY(24px) scale(.94)} to{opacity:1;transform:translateY(0) scale(1)} }
+.daily-shell { position:relative; padding:30px 24px 22px; }
+.daily-orbit { width:116px;height:116px;margin:0 auto 18px;display:grid;place-items:center;position:relative;border-radius:50%;
+  background:radial-gradient(circle,#f5d98d 0 28%,#a9792d 29% 31%,rgba(215,171,87,.12) 32% 68%,rgba(215,171,87,.05) 69%);
+  box-shadow:0 0 0 1px rgba(231,190,105,.35),0 0 38px rgba(215,171,87,.2); }
+.daily-orbit::before,.daily-orbit::after { content:"";position:absolute;inset:-8px;border:1px solid rgba(228,190,110,.38);border-radius:50%;animation:dailySpin 12s linear infinite; }
+.daily-orbit::after { inset:8px;border-style:dashed;animation-direction:reverse;animation-duration:18s; }
+.daily-gift { font-size:46px;filter:drop-shadow(0 5px 10px rgba(0,0,0,.28));animation:dailyFloat 2.8s ease-in-out infinite; }
+@keyframes dailySpin { to{transform:rotate(360deg)} }
+@keyframes dailyFloat { 50%{transform:translateY(-5px) rotate(-4deg)} }
+#dailyTitle { margin:0;font:800 25px/1.15 system-ui,sans-serif;letter-spacing:-.5px;color:#f8e8c2; }
+.daily-subtitle { margin:9px 0 18px;color:#aeb8c9;font:500 13px/1.5 system-ui,sans-serif; }
+.daily-amount-card { display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 18px;padding:13px 18px;
+  width:min(250px,100%);border:1px solid rgba(227,188,104,.28);border-radius:18px;
+  background:linear-gradient(110deg,rgba(230,187,97,.08),rgba(230,187,97,.17),rgba(230,187,97,.08)); }
+#dailyAmount { color:#f8d98e;font:800 28px/1 system-ui,sans-serif;letter-spacing:.2px; }
+.daily-claim { width:100%;min-height:52px;padding:12px 20px;border:1px solid #f6d78c;border-radius:16px;
+  background:linear-gradient(180deg,#f5d68c,#c99a43);color:#241b0d;font:900 14px system-ui,sans-serif;letter-spacing:.7px;
+  box-shadow:0 5px 0 #8d6428,0 10px 25px rgba(202,153,65,.18);transition:transform .18s,filter .18s,opacity .18s; }
+.daily-claim:active:not(:disabled) { transform:translateY(3px);box-shadow:0 2px 0 #8d6428; }
+.daily-claim:disabled { opacity:.55;filter:saturate(.55);box-shadow:none; }
+#dailyMessage { min-height:20px;margin:14px 0 0;color:#cbd5e1;font:600 12px system-ui,sans-serif; }
+.daily-close { margin-top:12px;padding:8px 16px;border:0;background:transparent;color:#9ba6b8;font:600 13px system-ui,sans-serif; }
+.daily-close:focus-visible,.daily-claim:focus-visible { outline:2px solid #f5d68c;outline-offset:4px; }
+@media(prefers-reduced-motion:reduce) { #dailyReward[open],.daily-orbit::before,.daily-orbit::after,.daily-gift { animation:none!important; } }
+
 </style>
 </head>
 <body>
@@ -2455,15 +2491,35 @@ function sendChat() {
 $("send").onclick = sendChat;
 $("txt").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); sendChat(); } };
 </script>
-<dialog id="dailyReward" aria-labelledby="dailyTitle" style="border:1px solid #d9b66b;border-radius:24px;padding:24px;background:#151923;color:#f7e5b4;text-align:center;max-width:90vw">
-<h2 id="dailyTitle">🎁 Kunlik mukofot</h2><p id="dailyAmount"></p>
-<button id="dailyClaim" type="button" style="min-height:48px;padding:10px 24px;border:0;border-radius:14px;background:#d9b66b;color:#171820;font-weight:bold">BONUSNI OLISH</button>
-<p id="dailyMessage" role="status"></p><button id="dailyClose" type="button">Keyinroq</button></dialog>
+<dialog id="dailyReward" aria-labelledby="dailyTitle" aria-describedby="dailyDescription">
+  <div class="daily-shell">
+    <div class="daily-orbit" aria-hidden="true"><span class="daily-gift">🎁</span></div>
+    <h2 id="dailyTitle">Kunlik mukofot</h2>
+    <p class="daily-subtitle" id="dailyDescription">Har kuni kirib, sovg'angizni qo'lga kiriting.</p>
+    <div class="daily-amount-card"><span aria-hidden="true">❤️</span><span id="dailyAmount">+0</span></div>
+    <button id="dailyClaim" class="daily-claim" type="button">BONUSNI QABUL QILISH</button>
+    <p id="dailyMessage" role="status" aria-live="polite"></p>
+    <button id="dailyClose" class="daily-close" type="button">Keyinroq</button>
+  </div>
+</dialog>
 <script>
 const dailyDialog=document.getElementById("dailyReward"), dailyButton=document.getElementById("dailyClaim");
+const dailyMessage=document.getElementById("dailyMessage");
 let dailyPending=false;
 document.getElementById("dailyClose").onclick=()=>{if(!dailyPending)dailyDialog.close();};
-dailyButton.onclick=()=>{if(dailyPending||!ws||ws.readyState!==1)return;dailyPending=true;dailyButton.disabled=true;document.getElementById("dailyMessage").textContent="Tekshirilmoqda…";ws.send(JSON.stringify({t:"daily_claim"}));};
-function showDaily(d){if(!d||!d.available||dailyPending)return;document.getElementById("dailyAmount").textContent="+"+d.amount+" ❤️";document.getElementById("dailyMessage").textContent="";dailyButton.disabled=false;if(!dailyDialog.open)dailyDialog.showModal();}
+dailyButton.onclick=()=>{
+  if(dailyPending)return;
+  if(!ws||ws.readyState!==1){dailyMessage.textContent="Aloqa tiklanmoqda. Birozdan so'ng urinib ko'ring.";return;}
+  dailyPending=true;dailyButton.disabled=true;dailyMessage.textContent="Mukofot tekshirilmoqda…";
+  try{ws.send(JSON.stringify({t:"daily_claim"}));}
+  catch(_){dailyPending=false;dailyButton.disabled=false;dailyMessage.textContent="So'rov yuborilmadi. Qayta urinib ko'ring.";}
+};
+function showDaily(d){
+  if(!d||!d.available||dailyPending)return;
+  document.getElementById("dailyAmount").textContent="+"+d.amount;
+  dailyMessage.textContent="";
+  dailyButton.disabled=false;
+  if(!dailyDialog.open)dailyDialog.showModal();
+}
 </script></body>
 </html>
