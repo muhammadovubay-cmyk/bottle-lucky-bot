@@ -1580,6 +1580,10 @@ def staff_award(staff_id: int, target_id: int, kind: str, amount: int, reason: s
             record_economy(target_id, "staff_award", hearts_delta=amount if kind == "hearts" else 0,
                            xp_delta=amount if kind == "xp" else 0, actor_id=staff_id,
                            reference_type="staff_award", reference_id=str(cur.lastrowid), note=reason)
+        _insert_admin_log(
+            staff_id, "staff_award", target_id,
+            "{} +{} · {}".format(kind, amount, reason),
+        )
         _db.commit()
         return {"id": cur.lastrowid, "status": status, "used": used + (amount if status == "applied" else 0),
                 "limit": limit, "remaining": max(0, limit - used - (amount if status == "applied" else 0))}
