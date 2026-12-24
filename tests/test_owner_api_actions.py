@@ -203,5 +203,33 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(rows), 1)
 
 
+    async def test_admin_ban_audit_failure_rolls_back_moderation(self):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.admin_moderation_action(self.OWNER, self.PLAYER, "ban", "Test sabab")
+        self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
+
+    async def test_admin_mute_audit_failure_rolls_back_moderation(self):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.admin_moderation_action(self.OWNER, self.PLAYER, "mute", minutes=30)
+        self.assertEqual(db.muted_left(self.PLAYER), 0)
+
+    async def test_admin_moderation_success_writes_single_audit(self):
+        db.admin_moderation_action(self.OWNER, self.PLAYER, "ban", "Test sabab")
+        self.assertEqual(db.is_banned(self.PLAYER), (True, "Test sabab"))
+        rows = db._db.execute(
+            "SELECT action,target,detail FROM admin_log WHERE admin=? AND target=? AND action='ban'",
+            (self.OWNER, self.PLAYER),
+        ).fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["detail"], "Test sabab")
+
+    async def test_admin_moderation_rejects_boolean_minutes(self):
+        with self.assertRaises(ValueError):
+            db.admin_moderation_action(self.OWNER, self.PLAYER, "mute", minutes=True)
+        self.assertEqual(db.muted_left(self.PLAYER), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
