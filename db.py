@@ -277,6 +277,41 @@ def touch_user(uid: int, name: str, photo: str) -> int:
         _db.rollback()
         raise
 
+def daily_bonus_status(uid: int) -> dict:
+    """UTC kunlik bonus holati; balansni o'zgartirmaydi."""
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    row = _db.execute("SELECT last_bonus FROM users WHERE id=?", (uid,)).fetchone()
+    if row is None:
+        raise ValueError("Foydalanuvchi topilmadi")
+    amount = max(0, int(get_setting("daily_hearts")))
+    return {"available": row["last_bonus"] != today and amount > 0, "amount": amount}
+
+
+def claim_daily_bonus(uid: int) -> dict:
+    """Bonusni bir marta atomik olish; takroriy so'rov balansni o'zgartirmaydi."""
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        row = _db.execute("SELECT last_bonus FROM users WHERE id=?", (uid,)).fetchone()
+        if row is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+        amount = max(0, int(get_setting("daily_hearts")))
+        if row["last_bonus"] == today or amount == 0:
+            _db.commit()
+            return {"ok": False, "amount": 0}
+        _db.execute("UPDATE users SET hearts=hearts+?, last_bonus=? WHERE id=?", (amount, today, uid))
+        record_economy(uid, "daily_bonus", hearts_delta=amount, note="Kunlik kirish bonusi")
+        _db.commit()
+        return {"ok": True, "amount": amount}
+    except Exception:
+        _db.rollback()
+        raise
+
+
 def load_user(uid: int) -> dict:
     """Foydalanuvchi ma'lumotlarini xavfsiz yuklaydi."""
 
