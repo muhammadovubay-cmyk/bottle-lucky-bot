@@ -1593,7 +1593,6 @@ async def owner_api_limits(request):
         ):
             raise ValueError("Limitlar butun son bo'lishi kerak")
         limits = db.set_staff_limits(uid, hearts, xp)
-        db.log_action(uid, "staff_limits_set", None, "heart={} xp={}".format(limits["hearts"], limits["xp"]))
         return web.json_response(
             {"ok": True, "limits": limits},
             headers={"Cache-Control": "no-store"},
@@ -1620,9 +1619,11 @@ async def owner_api_review(request):
         if decision not in ("approve", "reject"):
             raise ValueError("Qaror noto'g'ri")
         result = db.staff_award_review(uid, award_id, decision)
-        db.log_action(uid, "staff_{}".format(result["status"]), result["target_id"], "so'rov #{}".format(result["id"]))
         if result["status"] == "approved":
-            await refresh_online(result["target_id"])
+            try:
+                await refresh_online(result["target_id"])
+            except Exception:
+                log.exception("Xodim mukofoti tasdiqlandi, ammo online yangilash bajarilmadi (uid=%s)", result["target_id"])
         return web.json_response({"ok": True, "result": result}, headers={"Cache-Control": "no-store"})
     except (ValueError, TypeError, OverflowError, PermissionError) as e:
         return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
