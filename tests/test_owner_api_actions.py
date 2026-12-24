@@ -30,7 +30,8 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         db.OWNER_IDS.add(self.OWNER)
-        db._db.execute("DELETE FROM admin_log WHERE admin=?", (self.OWNER,))
+        db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?)", (self.OWNER, self.STAFF))
+        db._db.execute("DELETE FROM staff_awards WHERE staff_id=? OR target_id=?", (self.STAFF, self.PLAYER))
         db._db.execute("DELETE FROM admins WHERE id IN (?,?)", (self.STAFF, self.PLAYER))
         db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", (self.OWNER, self.STAFF, self.PLAYER))
         db._db.commit()
@@ -53,7 +54,8 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.refresh.stop)
 
     async def asyncTearDown(self):
-        db._db.execute("DELETE FROM admin_log WHERE admin=?", (self.OWNER,))
+        db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?)", (self.OWNER, self.STAFF))
+        db._db.execute("DELETE FROM staff_awards WHERE staff_id=? OR target_id=?", (self.STAFF, self.PLAYER))
         db._db.execute("DELETE FROM admins WHERE id=?", (self.STAFF,))
         db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", (self.OWNER, self.STAFF, self.PLAYER))
         db._db.commit()
