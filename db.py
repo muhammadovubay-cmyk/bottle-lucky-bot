@@ -1084,6 +1084,43 @@ def set_ban(uid: int, banned: bool, reason: str = "") -> bool:
     _db.commit()
     return cur.rowcount == 1
 
+
+def admin_moderation_action(admin: int, target: int, action: str,
+                            reason: str = "", minutes: int = 0) -> None:
+    """Ban/unban/mute va audit yozuvini bitta tranzaksiyada bajaradi."""
+    for value, label in ((admin, "Admin"), (target, "Foydalanuvchi")):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{label} ID noto'g'ri")
+    if role_of(admin) not in ("owner", "admin", "chief"):
+        raise PermissionError("Moderatsiya huquqi yo'q")
+    if action not in ("ban", "unban", "mute"):
+        raise ValueError("Noma'lum moderatsiya amali")
+    if not isinstance(reason, str):
+        raise ValueError("Sabab matn bo'lishi kerak")
+    reason = reason.strip()[:100]
+    if isinstance(minutes, bool) or not isinstance(minutes, int) or not 0 <= minutes <= 60 * 24 * 365:
+        raise ValueError("Mute muddati noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        exists = _db.execute("SELECT 1 FROM users WHERE id=?", (target,)).fetchone()
+        if exists is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+        if action == "ban":
+            _db.execute("UPDATE users SET banned=1, ban_reason=? WHERE id=?", (reason, target))
+            detail = reason
+        elif action == "unban":
+            _db.execute("UPDATE users SET banned=0, ban_reason='' WHERE id=?", (target,))
+            detail = ""
+        else:
+            until = int(time.time()) + minutes * 60 if minutes else 0
+            _db.execute("UPDATE users SET muted_until=? WHERE id=?", (until, target))
+            detail = f"{minutes} daqiqa"
+        _insert_admin_log(admin, action, target, detail)
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
 def is_banned(uid: int):
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         return False, ""
