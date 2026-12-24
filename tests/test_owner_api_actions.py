@@ -1,0 +1,120 @@
+"""EGA HTTP boshqaruv endpointi uchun integratsion xavfsizlik sinovlari."""
+import json
+import os
+import time
+import unittest
+from unittest.mock import AsyncMock, patch
+
+# main.py importi ishga tushish vaqtida kerakli sozlamalarni tekshiradi.
+os.environ.setdefault("BOT_TOKEN", "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
+os.environ.setdefault("WEBAPP_URL", "https://example.test")
+
+import db
+import main
+
+
+class FakeRequest:
+    content_type = "application/json"
+
+    def __init__(self, payload=None):
+        self.payload = payload or {}
+
+    async def json(self):
+        return self.payload
+
+
+class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
+    OWNER = 991101
+    STAFF = 991102
+    PLAYER = 991103
+
+    async def asyncSetUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        db._db.execute("DELETE FROM admin_log WHERE admin=?", (self.OWNER,))
+        db._db.execute("DELETE FROM admins WHERE id IN (?,?)", (self.STAFF, self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", (self.OWNER, self.STAFF, self.PLAYER))
+        db._db.commit()
+        db._db.execute(
+            "INSERT INTO admins(id,added_by,added_at,role) VALUES(?,?,?,'admin')",
+            (self.STAFF, self.OWNER, int(time.time())),
+        )
+        db._db.commit()
+        db.touch_user(self.OWNER, "API Test Owner", "")
+        db.touch_user(self.STAFF, "API Test Staff", "")
+        db.touch_user(self.PLAYER, "API Test Player", "")
+        self.auth = patch.object(main, "owner_session_uid", return_value=self.OWNER)
+        self.origin = patch.object(main, "owner_origin_ok", return_value=True)
+        self.refresh = patch.object(main, "refresh_online", new_callable=AsyncMock)
+        self.auth.start()
+        self.origin.start()
+        self.refresh.start()
+        self.addCleanup(self.auth.stop)
+        self.addCleanup(self.origin.stop)
+        self.addCleanup(self.refresh.stop)
+
+    async def asyncTearDown(self):
+        db._db.execute("DELETE FROM admin_log WHERE admin=?", (self.OWNER,))
+        db._db.execute("DELETE FROM admins WHERE id=?", (self.STAFF,))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", (self.OWNER, self.STAFF, self.PLAYER))
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+
+    async def call_action(self, payload):
+        return await main.owner_api_user_action(FakeRequest(payload))
+
+    async def test_unauthenticated_request_does_not_change_player(self):
+        with patch.object(main, "owner_session_uid", return_value=None):
+            response = await main.owner_api_user_action(FakeRequest({
+                "target_id": self.PLAYER, "action": "ban", "reason": "Test sabab"
+            }))
+        self.assertEqual(response.status, 401)
+        self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
+
+    async def test_untrusted_origin_is_rejected_without_mutation(self):
+        with patch.object(main, "owner_origin_ok", return_value=False):
+            response = await self.call_action({
+                "target_id": self.PLAYER, "action": "ban", "reason": "Test sabab"
+            })
+        self.assertEqual(response.status, 403)
+        self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
+
+    async def test_staff_account_cannot_be_moderated(self):
+        response = await self.call_action({
+            "target_id": self.STAFF, "action": "ban", "reason": "Test sabab"
+        })
+        self.assertEqual(response.status, 403)
+        self.assertEqual(db.is_banned(self.STAFF), (False, ""))
+
+    async def test_invalid_mute_duration_does_not_mutate_player(self):
+        response = await self.call_action({
+            "target_id": self.PLAYER, "action": "mute", "minutes": True,
+            "reason": "Test sabab"
+        })
+        self.assertEqual(response.status, 400)
+        self.assertEqual(db.muted_left(self.PLAYER), 0)
+
+    async def test_boolean_target_id_is_rejected(self):
+        response = await self.call_action({
+            "target_id": True, "action": "ban", "reason": "Test sabab"
+        })
+        self.assertEqual(response.status, 400)
+        self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
+
+    async def test_successful_ban_updates_player_and_audit_log(self):
+        response = await self.call_action({
+            "target_id": self.PLAYER, "action": "ban", "reason": "Qoidabuzarlik"
+        })
+        self.assertEqual(response.status, 200)
+        self.assertTrue(db.is_banned(self.PLAYER)[0])
+        row = db._db.execute(
+            "SELECT action,target,detail FROM admin_log WHERE admin=? ORDER BY id DESC LIMIT 1",
+            (self.OWNER,),
+        ).fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["action"], "owner_user_ban")
+        self.assertEqual(row["target"], self.PLAYER)
+        self.assertIn("Qoidabuzarlik", row["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()
