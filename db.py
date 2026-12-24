@@ -1184,30 +1184,90 @@ def stats() -> dict:
 
 
 # ====================== JURNAL ======================
-def log_action(admin: int, action: str, target=None, detail: str = "") -> None:
-    """Admin harakatini xavfsiz jurnalga yozadi."""
-
+def _insert_admin_log(admin: int, action: str, target=None, detail: str = "") -> None:
+    """Audit yozuvini joriy tranzaksiyaga kiritadi; commit qilmaydi."""
     if isinstance(admin, bool) or not isinstance(admin, int) or admin <= 0:
         raise ValueError("Admin ID noto'g'ri")
-
     if not isinstance(action, str) or not action.strip():
         raise ValueError("Harakat nomi noto'g'ri")
-
-    if target is not None:
-        if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
-            raise ValueError("Maqsad ID noto'g'ri")
-
+    if target is not None and (isinstance(target, bool) or not isinstance(target, int) or target <= 0):
+        raise ValueError("Maqsad ID noto'g'ri")
     if not isinstance(detail, str):
         raise ValueError("Tafsilot noto'g'ri")
-
     _db.execute(
-        """
-        INSERT INTO admin_log(ts, admin, action, target, detail)
-        VALUES(?,?,?,?,?)
-        """,
-        (int(time.time()), admin, action.strip()[:100], target, detail[:200])
+        """INSERT INTO admin_log(ts, admin, action, target, detail)
+           VALUES(?,?,?,?,?)""",
+        (int(time.time()), admin, action.strip()[:100], target, detail[:200]),
     )
-    _db.commit()
+
+
+def log_action(admin: int, action: str, target=None, detail: str = "") -> None:
+    """Admin harakatini xavfsiz jurnalga yozadi."""
+    try:
+        _insert_admin_log(admin, action, target, detail)
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
+
+def owner_user_action(admin: int, target: int, action: str, reason: str,
+                      value=None, minutes=None) -> None:
+    """EGA amalini va audit yozuvini bitta SQLite tranzaksiyasida bajaradi."""
+    if isinstance(admin, bool) or not isinstance(admin, int) or admin <= 0:
+        raise ValueError("EGA ID noto'g'ri")
+    if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
+        raise ValueError("O'yinchi ID noto'g'ri")
+    if not isinstance(reason, str) or not 3 <= len(reason.strip()) <= 100:
+        raise ValueError("Sabab 3–100 belgi oralig'ida bo'lishi kerak")
+    reason = reason.strip()
+    actions = {
+        "ban": "owner_user_ban", "unban": "owner_user_unban",
+        "mute": "owner_user_mute", "unmute": "owner_user_unmute",
+        "set_hearts": "owner_user_set_hearts", "set_xp": "owner_user_set_xp",
+    }
+    if action not in actions:
+        raise ValueError("Noma'lum boshqaruv amali")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        row = _db.execute("SELECT hearts,xp FROM users WHERE id=?", (target,)).fetchone()
+        if row is None:
+            raise ValueError("O'yinchi topilmadi")
+        if action == "ban":
+            _db.execute("UPDATE users SET banned=1,ban_reason=? WHERE id=?", (reason[:100], target))
+            detail = "Sabab: " + reason
+        elif action == "unban":
+            _db.execute("UPDATE users SET banned=0,ban_reason='' WHERE id=?", (target,))
+            detail = "BAN bekor qilindi. Sabab: " + reason
+        elif action == "mute":
+            if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 10080:
+                raise ValueError("Mute muddati 1–10080 daqiqa oralig'ida bo'lishi kerak")
+            until = int(time.time()) + minutes * 60
+            _db.execute("UPDATE users SET muted_until=? WHERE id=?", (until, target))
+            detail = "{} daqiqa. Sabab: {}".format(minutes, reason)
+        elif action == "unmute":
+            _db.execute("UPDATE users SET muted_until=0 WHERE id=?", (target,))
+            detail = "Mute bekor qilindi. Sabab: " + reason
+        else:
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
+                raise ValueError("Qiymat 0–100000000 oralig'idagi butun son bo'lishi kerak")
+            field = "hearts" if action == "set_hearts" else "xp"
+            before = int(row[field])
+            _db.execute("UPDATE users SET {}=? WHERE id=?".format(field), (value, target))
+            delta = value - before
+            if delta:
+                record_economy(
+                    target, "owner_set_" + field,
+                    hearts_delta=delta if field == "hearts" else 0,
+                    xp_delta=delta if field == "xp" else 0,
+                    actor_id=admin, note="EGA balans qiymatini belgiladi",
+                )
+            detail = "{} yangi qiymat: {}. Sabab: {}".format(field, value, reason)
+        _insert_admin_log(admin, actions[action], target, detail)
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def get_log(limit: int = 50) -> list:
