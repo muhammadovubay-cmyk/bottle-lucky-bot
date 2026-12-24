@@ -162,5 +162,64 @@ class SeasonalLeagueTests(unittest.TestCase):
         self.assertEqual([n["uid"] for n in leagues.pending_notifications()], [users[2], users[0]])
 
 
+    def test_mission_week_rollover_and_daily_independence(self):
+        uid = 303
+        self._user(uid)
+        start = missions.week_start(1_800_000_000)
+        end = start + missions.WEEK
+        missions.record(uid, "spin", n=3, now=end-1)
+        old = {m["id"]: m for m in missions.info(uid, now=end-1)["missions"]}
+        new = {m["id"]: m for m in missions.info(uid, now=end)["missions"]}
+        self.assertEqual(old["w_spin"]["progress"], 3)
+        self.assertEqual(new["w_spin"]["progress"], 0)
+        self.assertEqual(new["d_spin"]["progress"], 0)
+        missions.record(uid, "spin", now=end)
+        state = {m["id"]: m for m in missions.info(uid, now=end)["missions"]}
+        self.assertEqual(state["w_spin"]["progress"], 1)
+        self.assertEqual(state["d_spin"]["progress"], 1)
+
+    def test_mission_invalid_input_and_incomplete_claim_do_not_pay(self):
+        uid = 304
+        self._user(uid)
+        now = 1_800_000_000
+        before = db.load_user(uid)
+        for n in (True, 0, -1, "5"):
+            missions.record(uid, "spin", n=n, now=now)
+        missions.record(uid, "unknown", n=5, now=now)
+        reward, error = missions.claim(uid, "d_spin", now=now)
+        self.assertIsNone(reward)
+        self.assertTrue(error)
+        reward, error = missions.claim(uid, "missing", now=now)
+        self.assertIsNone(reward)
+        self.assertTrue(error)
+        after = db.load_user(uid)
+        self.assertEqual((before["hearts"], before["xp"]), (after["hearts"], after["xp"]))
+        count = db._db.execute("SELECT COUNT(*) FROM economy_transactions WHERE uid=? AND source='mission_reward'", (uid,)).fetchone()[0]
+        self.assertEqual(count, 0)
+
+    def test_mission_claim_once_per_period_and_progress_capped(self):
+        uid = 305
+        self._user(uid)
+        now = 1_800_000_000
+        next_day = (now // missions.DAY + 1) * missions.DAY
+        before = db.load_user(uid)
+        for ts in (now, next_day):
+            missions.record(uid, "spin", n=100, now=ts)
+            state = {m["id"]: m for m in missions.info(uid, now=ts)["missions"]}
+            self.assertEqual(state["d_spin"]["progress"], state["d_spin"]["goal"])
+            reward, error = missions.claim(uid, "d_spin", now=ts)
+            self.assertIsNone(error)
+            self.assertEqual(reward["hearts"], 2)
+            self.assertEqual(reward["xp"], 5)
+            reward, error = missions.claim(uid, "d_spin", now=ts)
+            self.assertIsNone(reward)
+            self.assertTrue(error)
+        after = db.load_user(uid)
+        self.assertEqual(after["hearts"] - before["hearts"], 4)
+        self.assertEqual(after["xp"] - before["xp"], 10)
+        rows = db._db.execute("SELECT hearts_delta,xp_delta FROM economy_transactions WHERE uid=? AND source='mission_reward'", (uid,)).fetchall()
+        self.assertEqual([tuple(x) for x in rows], [(2,5),(2,5)])
+
+
 if __name__ == "__main__":
     unittest.main()
