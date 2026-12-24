@@ -147,13 +147,14 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         )
         award_id = cur.lastrowid
         db._db.commit()
+        hearts_before = db.load_user(self.PLAYER)["hearts"]
         try:
             with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
                 with self.assertRaises(RuntimeError):
                     db.staff_award_review(self.OWNER, award_id, "approve")
             row = db._db.execute("SELECT status FROM staff_awards WHERE id=?", (award_id,)).fetchone()
             self.assertEqual(row["status"], "pending")
-            self.assertEqual(db.load_user(self.PLAYER)["hearts"], 5)
+            self.assertEqual(db.load_user(self.PLAYER)["hearts"], hearts_before)
         finally:
             db._db.execute("DELETE FROM staff_awards WHERE id=?", (award_id,))
             db._db.commit()
