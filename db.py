@@ -660,30 +660,37 @@ def economy_action_allowed(role: str) -> bool:
 
 
 def add_admin(uid: int, by: int) -> bool:
-    """Faqat OWNER yangi oddiy admin tayinlaydi."""
+    """Admin tayinlash va audit yozuvini bitta tranzaksiyada bajaradi."""
 
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Admin ID noto'g'ri")
-
     if isinstance(by, bool) or not isinstance(by, int) or by <= 0:
         raise ValueError("Tayinlovchi ID noto'g'ri")
-
-    if role_of(by) not in ("owner", "chief"):
-        raise PermissionError("Sizda admin tayinlash huquqi yo'q")
-        
+    if uid in OWNER_IDS:
+        raise ValueError("Bu ID allaqachon ega")
     if uid == by:
         raise ValueError("O'zingizni admin qila olmaysiz")
 
-    cur = _db.execute(
-        """
-        INSERT OR IGNORE INTO admins(id, added_by, added_at, role)
-        VALUES(?,?,?,'admin')
-        """,
-        (uid, by, int(time.time()))
-    )
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        actor_role = role_of(by)
+        if actor_role not in ("owner", "chief"):
+            raise PermissionError("Sizda admin tayinlash huquqi yo'q")
 
-    _db.commit()
-    return cur.rowcount == 1
+        cur = _db.execute(
+            """
+            INSERT OR IGNORE INTO admins(id, added_by, added_at, role)
+            VALUES(?,?,?,'admin')
+            """,
+            (uid, by, int(time.time()))
+        )
+        if cur.rowcount == 1:
+            _insert_admin_log(by, "admin_add", uid, "Oddiy admin tayinlandi")
+        _db.commit()
+        return cur.rowcount == 1
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def set_chief_admin(uid: int, by: int) -> bool:
