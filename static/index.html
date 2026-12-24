@@ -2359,8 +2359,10 @@ function handleMsg(e) {
     me = m.id; connected = true; window.hideLoad(); setWheelLeft(m.wheel || 0);
     myRole = m.role || null; if (myRole === "admin" || myRole === "chief") addAdminTile();
     botName = m.bot || ""; updateInvite();
+    if (m.daily) showDaily(m.daily);
     if (m.bonus) setTimeout(() => addFeed("🎁", "", "Bonus: +" + m.bonus + " ❤️"), 600);
   }
+  else if (m.t === "daily_claim") { dailyPending=false; dailyButton.disabled=false; document.getElementById("dailyMessage").textContent=m.ok?"Mukofot olindi!":"Bugungi bonus mavjud emas."; if(m.ok){dailyButton.disabled=true;addFeed("🎁","","Bonus: +"+m.amount+" ❤️");} }
   else if (m.t === "top") renderTop(m.users, m.rank);
   else if (m.t === "state") onState(m);
   else if (m.t === "spin") startSpin(m);
@@ -2389,6 +2391,7 @@ function handleMsg(e) {
   else if (m.t === "table_err") tableErr(m.msg);
 }
 function scheduleReconnect() {
+  dailyPending=false; dailyButton.disabled=false;
   clearTimeout(reconnectT);
   reconnectT = setTimeout(connectWS, Math.min(10000, 1000 * Math.pow(2, wsTries++)));
 }
@@ -2452,5 +2455,15 @@ function sendChat() {
 $("send").onclick = sendChat;
 $("txt").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); sendChat(); } };
 </script>
-</body>
+<dialog id="dailyReward" aria-labelledby="dailyTitle" style="border:1px solid #d9b66b;border-radius:24px;padding:24px;background:#151923;color:#f7e5b4;text-align:center;max-width:90vw">
+<h2 id="dailyTitle">🎁 Kunlik mukofot</h2><p id="dailyAmount"></p>
+<button id="dailyClaim" type="button" style="min-height:48px;padding:10px 24px;border:0;border-radius:14px;background:#d9b66b;color:#171820;font-weight:bold">BONUSNI OLISH</button>
+<p id="dailyMessage" role="status"></p><button id="dailyClose" type="button">Keyinroq</button></dialog>
+<script>
+const dailyDialog=document.getElementById("dailyReward"), dailyButton=document.getElementById("dailyClaim");
+let dailyPending=false;
+document.getElementById("dailyClose").onclick=()=>{if(!dailyPending)dailyDialog.close();};
+dailyButton.onclick=()=>{if(dailyPending||!ws||ws.readyState!==1)return;dailyPending=true;dailyButton.disabled=true;document.getElementById("dailyMessage").textContent="Tekshirilmoqda…";ws.send(JSON.stringify({t:"daily_claim"}));};
+function showDaily(d){if(!d||!d.available||dailyPending)return;document.getElementById("dailyAmount").textContent="+"+d.amount+" ❤️";document.getElementById("dailyMessage").textContent="";dailyButton.disabled=false;if(!dailyDialog.open)dailyDialog.showModal();}
+</script></body>
 </html>

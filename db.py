@@ -209,7 +209,7 @@ def level_of(xp: int) -> int:
 
     return 1 + int((max(xp, 0) / 10) ** 0.5)
 
-def touch_user(uid: int, name: str, photo: str) -> int:
+def touch_user(uid: int, name: str, photo: str, manual_daily: bool = False) -> int:
     """Foydalanuvchini yaratadi/yangilaydi va bonusni atomik beradi."""
 
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
@@ -254,7 +254,7 @@ def touch_user(uid: int, name: str, photo: str) -> int:
         else:
             bonus = (
                 get_setting("daily_hearts")
-                if row["last_bonus"] != today
+                if not manual_daily and row["last_bonus"] != today
                 else 0
             )
 
@@ -265,7 +265,7 @@ def touch_user(uid: int, name: str, photo: str) -> int:
                     last_seen=?, last_bonus=?
                 WHERE id=?
                 """,
-                (name, photo or row["photo"], bonus, now, today, uid)
+                (name, photo or row["photo"], bonus, now, row["last_bonus"] if manual_daily else today, uid)
             )
             if bonus:
                 record_economy(uid, "daily_bonus", hearts_delta=bonus, note="Kunlik kirish bonusi")

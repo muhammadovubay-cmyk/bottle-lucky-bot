@@ -770,7 +770,7 @@ async def ws_handler(request):
                     await ws.send_str(json.dumps({"t": "maint", "msg": db.get_setting("maintenance_msg")}))
                     await ws.close()
                     break
-                bonus = db.touch_user(uid, name, photo)  # bazaga yozamiz, bonus beramiz
+                bonus = db.touch_user(uid, name, photo, manual_daily=True)  # kunlik bonus faqat so‘rov bilan
                 leagues.settle_due()  # yangi oy boshlangan bo'lsa, oldingi mavsumni avtomatik yopadi
                 st = db.load_user(uid)
                 # eski ulanishni yopamiz va eski o'rinni darhol bo'shatamiz (stolda ikki marta yozilib qolmasligi uchun)
@@ -788,7 +788,7 @@ async def ws_handler(request):
                     "frame": db.get_frame(uid),
                 })
                 await ws.send_str(
-                    json.dumps({"t": "me", "id": uid, "bonus": bonus, "wheel": db.wheel_left(uid), "role": role,
+                    json.dumps({"t": "me", "id": uid, "bonus": bonus, "daily": db.daily_bonus_status(uid), "wheel": db.wheel_left(uid), "role": role,
                                 "bot": BOT_USERNAME, "online": online_count()})
                 )
                 await room.broadcast(room.state())
@@ -796,6 +796,13 @@ async def ws_handler(request):
 
             elif room is None:
                 continue
+
+            elif kind == "daily_claim":
+                result = db.claim_daily_bonus(uid)
+                if result["ok"]:
+                    room.players[uid]["hearts"] = db.load_user(uid)["hearts"]
+                    await room.broadcast(room.state())
+                await ws.send_str(json.dumps({"t": "daily_claim", **result}))
 
             elif kind == "spin":
                 if room.turn == uid and not room.spinning and len(room.order) > 1:
