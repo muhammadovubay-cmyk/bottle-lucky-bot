@@ -1621,6 +1621,7 @@ def staff_award_review(actor_id: int, award_id: int, decision: str) -> dict:
             "UPDATE staff_awards SET status=?, reviewed_by=?, reviewed_at=? WHERE id=?",
             (status, actor_id, now, award_id),
         )
+        _insert_admin_log(actor_id, "staff_" + status, row["target_id"], "so'rov #{}".format(award_id))
         _db.commit()
         return {"id": award_id, "status": status, "target_id": row["target_id"]}
     except Exception:
@@ -1666,11 +1667,28 @@ def staff_award_report(actor_id: int) -> dict:
 
 
 def set_staff_limits(actor_id: int, hearts: int, xp: int) -> dict:
+    """Xodim limitlari va audit yozuvini bitta tranzaksiyada saqlaydi."""
     if role_of(actor_id) != "owner":
         raise PermissionError("Limitlarni faqat EGA o'zgartiradi")
     for value in (hearts, xp):
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000:
             raise ValueError("Limit 0 dan 100000 gacha bo'lishi kerak")
-    set_setting("staff_daily_hearts", hearts)
-    set_setting("staff_daily_xp", xp)
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        for key, value in (("staff_daily_hearts", hearts), ("staff_daily_xp", xp)):
+            _db.execute(
+                """INSERT INTO settings(key,value) VALUES(?,?)
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+                (key, str(value)),
+            )
+        _insert_admin_log(
+            actor_id, "staff_limits_set", None,
+            "heart={} xp={}".format(hearts, xp),
+        )
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+    _settings["staff_daily_hearts"] = hearts
+    _settings["staff_daily_xp"] = xp
     return {"hearts": hearts, "xp": xp}
