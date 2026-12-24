@@ -175,5 +175,31 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Qoidabuzarlik", row["detail"])
 
 
+    async def test_staff_award_audit_failure_rolls_back_award(self):
+        hearts_before = db.load_user(self.PLAYER)["hearts"]
+        awards_before = db._db.execute(
+            "SELECT COUNT(*) FROM staff_awards WHERE staff_id=? AND target_id=?",
+            (self.STAFF, self.PLAYER),
+        ).fetchone()[0]
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.staff_award(self.STAFF, self.PLAYER, "hearts", 1, "Audit test")
+        self.assertEqual(db.load_user(self.PLAYER)["hearts"], hearts_before)
+        awards_after = db._db.execute(
+            "SELECT COUNT(*) FROM staff_awards WHERE staff_id=? AND target_id=?",
+            (self.STAFF, self.PLAYER),
+        ).fetchone()[0]
+        self.assertEqual(awards_after, awards_before)
+
+    async def test_staff_award_writes_audit_once(self):
+        result = db.staff_award(self.STAFF, self.PLAYER, "hearts", 1, "Audit test")
+        self.assertEqual(result["status"], "applied")
+        rows = db._db.execute(
+            "SELECT action,target FROM admin_log WHERE admin=? AND target=? AND action='staff_award'",
+            (self.STAFF, self.PLAYER),
+        ).fetchall()
+        self.assertEqual(len(rows), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
