@@ -687,13 +687,15 @@ async def handle_admin(ws, uid: int, data: dict):
 
         try:
             added = db.add_admin(tid, uid)
-        except (ValueError, PermissionError) as e:
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
+        except Exception:
+            log.exception("Admin tayinlash va audit yozish bajarilmadi (actor=%s, target=%s)", uid, tid)
+            return await out(err="Admin tayinlash vaqtincha bajarilmadi")
 
         if not added:
             return await out(err="Bu foydalanuvchi allaqachon admin")
 
-        db.log_action(uid, a, tid)
         return await out(ok=True, admins=db.list_admins())
 
     if a == "admin_del":
