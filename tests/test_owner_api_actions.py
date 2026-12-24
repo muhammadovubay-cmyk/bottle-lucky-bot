@@ -126,6 +126,38 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         ).fetchone()
         self.assertIsNotNone(row)
 
+    async def test_staff_limits_audit_failure_rolls_back_both_settings(self):
+        old_hearts = db.get_setting("staff_daily_hearts")
+        old_xp = db.get_setting("staff_daily_xp")
+        try:
+            with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+                with self.assertRaises(RuntimeError):
+                    db.set_staff_limits(self.OWNER, 777, 888)
+            self.assertEqual(db.get_setting("staff_daily_hearts"), old_hearts)
+            self.assertEqual(db.get_setting("staff_daily_xp"), old_xp)
+        finally:
+            db.set_setting("staff_daily_hearts", old_hearts)
+            db.set_setting("staff_daily_xp", old_xp)
+
+    async def test_staff_award_review_audit_failure_keeps_request_pending(self):
+        cur = db._db.execute(
+            """INSERT INTO staff_awards(ts,staff_id,target_id,kind,amount,reason,status)
+               VALUES(?,?,?,?,?,?, 'pending')""",
+            (int(time.time()), self.STAFF, self.PLAYER, "hearts", 9, "Test award"),
+        )
+        award_id = cur.lastrowid
+        db._db.commit()
+        try:
+            with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+                with self.assertRaises(RuntimeError):
+                    db.staff_award_review(self.OWNER, award_id, "approve")
+            row = db._db.execute("SELECT status FROM staff_awards WHERE id=?", (award_id,)).fetchone()
+            self.assertEqual(row["status"], "pending")
+            self.assertEqual(db.load_user(self.PLAYER)["hearts"], 5)
+        finally:
+            db._db.execute("DELETE FROM staff_awards WHERE id=?", (award_id,))
+            db._db.commit()
+
     async def test_successful_ban_updates_player_and_audit_log(self):
         response = await self.call_action({
             "target_id": self.PLAYER, "action": "ban", "reason": "Qoidabuzarlik"
