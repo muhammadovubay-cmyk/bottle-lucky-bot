@@ -592,8 +592,14 @@ async def handle_admin(ws, uid: int, data: dict):
             except (ValueError, TypeError, OverflowError, PermissionError) as e:
                 return await out(err=str(e))
             if a == "ban":
-                clans.purge_orphans()  # ban qilingan o'yinchi klan tarkibidan ham chiqariladi
-                await kick_online(tid, "Siz bloklandingiz" + (f": {why}" if why else ""))
+                try:
+                    clans.purge_orphans()  # ban qilingan o'yinchi klan tarkibidan ham chiqariladi
+                except Exception:
+                    log.exception("Ban saqlandi, ammo klan tozalash bajarilmadi (uid=%s)", tid)
+                try:
+                    await kick_online(tid, "Siz bloklandingiz" + (f": {why}" if why else ""))
+                except Exception:
+                    log.exception("Ban saqlandi, ammo online foydalanuvchini chiqarish bajarilmadi (uid=%s)", tid)
         elif a == "kick":
             db.log_action(uid, a, tid)
             await kick_online(tid, "Admin sizni o'yindan chiqardi")
@@ -603,7 +609,10 @@ async def handle_admin(ws, uid: int, data: dict):
             db.delete_user(tid)
             clans.purge_orphans()  # o'chirilgan hisobning klan a'zoligi tozalanadi
             return await out(ok=True, deleted=True)
-        await refresh_online(tid)
+        try:
+            await refresh_online(tid)
+        except Exception:
+            log.exception("Admin amali saqlandi, ammo online yangilash bajarilmadi (uid=%s, action=%s)", tid, a)
         return await out(ok=True, user=await detail())
     if a == "tables":
         return await out(tables=[
