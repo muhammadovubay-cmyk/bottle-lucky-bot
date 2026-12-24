@@ -533,7 +533,6 @@ async def handle_admin(ws, uid: int, data: dict):
             limits = db.set_staff_limits(uid, hearts_limit, xp_limit)
         except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
-        db.log_action(uid, "staff_limits_set", None, "heart={} xp={}".format(limits["hearts"], limits["xp"]))
         return await out(ok=True, limits=limits)
 
     if a == "staff_review":
@@ -542,7 +541,6 @@ async def handle_admin(ws, uid: int, data: dict):
             result = db.staff_award_review(uid, award_id, str(data.get("decision", "")))
         except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
-        db.log_action(uid, "staff_{}".format(result["status"]), result["target_id"], "so'rov #{}".format(award_id))
         if result["status"] == "approved":
             await refresh_online(result["target_id"])
         return await out(ok=True, result=result)
