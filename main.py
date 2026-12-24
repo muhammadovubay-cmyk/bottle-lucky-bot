@@ -1381,53 +1381,22 @@ async def owner_api_user_action(request):
         if not isinstance(action, str):
             raise ValueError("Amal turi noto'g'ri")
         reason = data.get("reason", "")
-        if not isinstance(reason, str):
-            raise ValueError("Sabab matn bo'lishi kerak")
-        reason = reason.strip()
-        if len(reason) < 3:
-            raise ValueError("Har bir amal uchun kamida 3 belgili sabab kiriting")
-        if len(reason) > 100:
-            raise ValueError("Sabab 100 belgidan oshmasligi kerak")
-
+        if not isinstance(reason, str) or not 3 <= len(reason.strip()) <= 100:
+            raise ValueError("Har bir amal uchun 3–100 belgili sabab kiriting")
         if not db.user_exists(target):
             return web.json_response({"error": "O'yinchi topilmadi"}, status=404, headers={"Cache-Control": "no-store"})
         if target in db.OWNER_IDS or db.role_of(target) in ("owner", "chief", "admin"):
             return web.json_response({"error": "EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi"}, status=403, headers={"Cache-Control": "no-store"})
-
-        if action == "ban":
-            if not db.set_ban(target, True, reason):
-                raise ValueError("BAN qo'llanmadi")
-            log_action = "owner_user_ban"
-            detail = "Sabab: " + reason
-        elif action == "unban":
-            if not db.set_ban(target, False):
-                raise ValueError("O'yinchi topilmadi")
-            log_action = "owner_user_unban"
-            detail = "BAN bekor qilindi. Sabab: " + reason
-        elif action == "mute":
-            minutes = data.get("minutes")
-            if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 10080:
-                raise ValueError("Mute muddati 1–10080 daqiqa oralig'ida bo'lishi kerak")
-            db.set_mute(target, minutes)
-            log_action = "owner_user_mute"
-            detail = "{} daqiqa. Sabab: {}".format(minutes, reason)
-        elif action == "unmute":
-            db.set_mute(target, 0)
-            log_action = "owner_user_unmute"
-            detail = "Mute bekor qilindi. Sabab: " + reason
-        elif action in ("set_hearts", "set_xp"):
-            value = data.get("value")
-            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
-                raise ValueError("Qiymat 0–100000000 oralig'idagi butun son bo'lishi kerak")
-            field = "hearts" if action == "set_hearts" else "xp"
-            db.set_field(target, field, value, actor_id=owner_uid)
-            log_action = "owner_user_" + action
-            detail = "{} yangi qiymat: {}. Sabab: {}".format(field, value, reason)
-        else:
-            raise ValueError("Noma'lum boshqaruv amali")
-
-        db.log_action(owner_uid, log_action, target, detail)
-        await refresh_online(target)
+        db.owner_user_action(
+            owner_uid, target, action, reason,
+            value=data.get("value"), minutes=data.get("minutes"),
+        )
+        try:
+            await refresh_online(target)
+        except Exception:
+            # DB va audit allaqachon atomik saqlangan; websocket yangilanishi
+            # muvaffaqiyatsizligi bajarilgan amalni 500 sifatida ko'rsatmasin.
+            log.exception("EGA amali saqlandi, ammo online yangilash bajarilmadi (uid=%s)", target)
         row = db.user_detail(target)
         return web.json_response(
             {"ok": True, "message": "Amal bajarildi va audit jurnaliga yozildi.", "user": {
