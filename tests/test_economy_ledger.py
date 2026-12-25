@@ -172,6 +172,23 @@ class EconomyLedgerTests(unittest.TestCase):
         self.assertEqual(row["hearts_after"], 0)
         self.assertEqual(row["actor_id"], 900)
 
+    def test_admin_hearts_audit_failure_rolls_back_everything(self):
+        from unittest.mock import patch
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit failure")):
+            with self.assertRaises(RuntimeError):
+                db.admin_adjust_hearts(900, self.UID, 10)
+        self.assertEqual(db._db.execute("SELECT hearts FROM users WHERE id=?", (self.UID,)).fetchone()[0], 25)
+        self.assertEqual(db._db.execute("SELECT COUNT(*) FROM economy_transactions WHERE uid=? AND source='owner_adjust_hearts'", (self.UID,)).fetchone()[0], 0)
+
+    def test_admin_hearts_writes_one_audit_and_rejects_nonowner(self):
+        before = db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin=900 AND action='hearts' AND target=?", (self.UID,)).fetchone()[0]
+        db.admin_adjust_hearts(900, self.UID, 10)
+        after = db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin=900 AND action='hearts' AND target=?", (self.UID,)).fetchone()[0]
+        self.assertEqual(after - before, 1)
+        with self.assertRaises(PermissionError):
+            db.admin_adjust_hearts(self.UID, self.UID, 10)
+        self.assertEqual(db._db.execute("SELECT hearts FROM users WHERE id=?", (self.UID,)).fetchone()[0], 35)
+
     def test_ledger_row_rolls_back_with_balance(self):
         db._db.execute("BEGIN IMMEDIATE")
         db._db.execute("UPDATE users SET hearts=hearts-2 WHERE id=?", (self.UID,))
