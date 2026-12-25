@@ -1299,20 +1299,21 @@ def delete_user(uid: int) -> None:
         raise
 
 def give_all(hearts: int, actor_id=None) -> int:
-    if isinstance(hearts, bool) or not isinstance(hearts, int) or hearts < 0:
-        raise ValueError("Yurak miqdori noto'g'ri")
-    if actor_id is not None and (isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0):
+    if isinstance(hearts, bool) or not isinstance(hearts, int) or not 1 <= hearts <= 100_000:
+        raise ValueError("Yurak miqdori 1 dan 100000 gacha bo'lishi kerak")
+    if isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0:
         raise ValueError("Amal bajaruvchi ID noto'g'ri")
-    if hearts == 0:
-        return 0
+    _db.execute("BEGIN IMMEDIATE")
     try:
-        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor_id) != "owner":
+            raise PermissionError("Bu amal faqat ega uchun")
         targets = _db.execute("SELECT id FROM users WHERE banned=0 ORDER BY id").fetchall()
         for target in targets:
             uid = int(target["id"])
             _db.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, uid))
             record_economy(uid, "owner_give_all", hearts_delta=hearts, actor_id=actor_id,
                            reference_type="broadcast", note="EGA umumiy bonus berdi")
+        _insert_admin_log(actor_id, "give_all", None, f"+{hearts} ({len(targets)} kishi)")
         _db.commit()
         return len(targets)
     except Exception:
