@@ -11,6 +11,7 @@ class SettingsAtomicTests(unittest.TestCase):
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript("""
             CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE admins(id INTEGER PRIMARY KEY, role TEXT NOT NULL);
             CREATE TABLE admin_log(id INTEGER PRIMARY KEY, ts INTEGER, admin INTEGER,
                                    action TEXT, target INTEGER, detail TEXT);
             INSERT INTO settings VALUES('wheel_hours', '24');
