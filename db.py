@@ -1087,6 +1087,32 @@ def admin_set_hearts(actor_id: int, uid: int, value: int) -> None:
         raise
 
 
+def admin_set_xp(actor_id: int, uid: int, value: int) -> None:
+    """EGA XP qiymatini va auditni bitta tranzaksiyada saqlaydi."""
+    for ident in (actor_id, uid):
+        if isinstance(ident, bool) or not isinstance(ident, int) or ident <= 0:
+            raise ValueError("Foydalanuvchi ID noto'g'ri")
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10_000_000:
+        raise ValueError("XP miqdori 0–10000000 oralig'ida bo'lishi kerak")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor_id) != "owner":
+            raise PermissionError("XP boshqaruvi faqat EGA uchun")
+        row = _db.execute("SELECT xp FROM users WHERE id=?", (uid,)).fetchone()
+        if row is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+        delta = value - int(row["xp"])
+        _db.execute("UPDATE users SET xp=? WHERE id=?", (value, uid))
+        if delta:
+            record_economy(uid, "owner_set_xp", xp_delta=delta,
+                           actor_id=actor_id, note="EGA XP qiymatini belgiladi")
+        _insert_admin_log(actor_id, "setxp", uid, str(value))
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
+
 def set_field(uid: int, field: str, value: int, actor_id=None) -> None:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
