@@ -32,6 +32,30 @@ class EconomyLedgerTests(unittest.TestCase):
         db.OWNER_IDS.discard(900)
 
 
+    def test_give_all_owner_and_audit_rollback(self):
+        from unittest.mock import patch
+        def balance():
+            return db._db.execute("SELECT hearts FROM users WHERE id=?", (self.UID,)).fetchone()[0]
+        before = balance()
+        with self.assertRaises(PermissionError):
+            db.give_all(5, self.UID)
+        for invalid in (True, 0, -1, 100001, "5"):
+            with self.assertRaises(ValueError):
+                db.give_all(invalid, 900)
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("injected")):
+            with self.assertRaises(RuntimeError):
+                db.give_all(5, 900)
+        self.assertEqual(balance(), before)
+        self.assertEqual(db._db.execute("SELECT COUNT(*) FROM economy_transactions WHERE uid=?", (self.UID,)).fetchone()[0], 0)
+        count = db.give_all(5, 900)
+        self.assertGreaterEqual(count, 1)
+        self.assertEqual(balance(), before + 5)
+        row = db._db.execute("SELECT * FROM economy_transactions WHERE uid=? AND source='owner_give_all'", (self.UID,)).fetchone()
+        self.assertEqual(row["hearts_delta"], 5)
+        audit = db._db.execute("SELECT * FROM admin_log WHERE admin=900 AND action='give_all' ORDER BY id DESC LIMIT 1").fetchone()
+        self.assertIsNotNone(audit)
+        self.assertIn(str(count), audit["detail"])
+
     def test_admin_reset_wheel_atomic_and_owner_only(self):
         from unittest.mock import patch
         def wheel():
