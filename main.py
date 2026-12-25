@@ -758,10 +758,12 @@ async def handle_admin(ws, uid: int, data: dict):
         return await out(settings=db.all_settings())
     if a == "settings_set":
         try:
-            val = db.set_setting(str(data.get("key", "")), data.get("value"))
-        except (ValueError, TypeError) as e:
+            db.admin_set_setting(uid, data.get("key"), data.get("value"))
+        except (ValueError, TypeError, PermissionError) as e:
             return await out(err=str(e))
-        db.log_action(uid, a, None, f"{data.get('key')}={val}")
+        except Exception:
+            log.exception("Sozlamani saqlashda xatolik")
+            return await out(err="Sozlamani saqlab bo'lmadi")
         return await out(ok=True, settings=db.all_settings())
     if a == "log":
         return await out(log=db.get_log(50))
