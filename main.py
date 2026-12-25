@@ -707,13 +707,16 @@ async def handle_admin(ws, uid: int, data: dict):
 
         try:
             removed = db.remove_admin(tid, uid)
-        except (ValueError, PermissionError) as e:
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
+
+        except Exception:
+            log.exception("Admin huquqini olib tashlash va audit bajarilmadi (actor=%s, target=%s)", uid, tid)
+            return await out(err="Admin huquqini olib tashlash vaqtincha bajarilmadi")
 
         if not removed:
             return await out(err="Admin topilmadi")
 
-        db.log_action(uid, a, tid)
         return await out(ok=True, admins=db.list_admins())
 
     if a == "settings_get":
