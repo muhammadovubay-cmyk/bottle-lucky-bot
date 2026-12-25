@@ -257,6 +257,50 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db.role_of(self.OWNER), "owner")
 
 
+    async def test_admin_removal_audit_failure_rolls_back_role(self):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.remove_admin(self.STAFF, self.OWNER)
+        self.assertEqual(db.role_of(self.STAFF), "admin")
+        self.assertEqual(db._db.execute(
+            "SELECT COUNT(*) FROM admin_log WHERE admin=? AND target=? AND action='admin_del'",
+            (self.OWNER, self.STAFF),
+        ).fetchone()[0], 0)
+
+    async def test_owner_removes_admin_and_chief_with_single_audit(self):
+        self.assertTrue(db.remove_admin(self.STAFF, self.OWNER))
+        self.assertIsNone(db.role_of(self.STAFF))
+        self.assertFalse(db.remove_admin(self.STAFF, self.OWNER))
+        rows = db._db.execute(
+            "SELECT detail FROM admin_log WHERE admin=? AND target=? AND action='admin_del'",
+            (self.OWNER, self.STAFF),
+        ).fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertIn("admin", rows[0]["detail"])
+        self.assertTrue(db.add_admin(self.STAFF, self.OWNER))
+        self.assertTrue(db.set_chief_admin(self.STAFF, self.OWNER))
+        self.assertTrue(db.remove_admin(self.STAFF, self.OWNER))
+        self.assertIsNone(db.role_of(self.STAFF))
+
+    async def test_chief_can_remove_only_ordinary_admin(self):
+        self.assertTrue(db.set_chief_admin(self.STAFF, self.OWNER))
+        self.assertTrue(db.add_admin(self.PLAYER, self.OWNER))
+        with self.assertRaises(PermissionError):
+            db.remove_admin(self.OWNER, self.STAFF)
+        with self.assertRaises(PermissionError):
+            db.remove_admin(self.STAFF, self.STAFF)
+        self.assertTrue(db.remove_admin(self.PLAYER, self.STAFF))
+        self.assertIsNone(db.role_of(self.PLAYER))
+        self.assertEqual(db.role_of(self.STAFF), "chief")
+
+    async def test_ordinary_admin_cannot_remove_and_owner_is_protected(self):
+        with self.assertRaises(PermissionError):
+            db.remove_admin(self.PLAYER, self.STAFF)
+        with self.assertRaises(PermissionError):
+            db.remove_admin(self.OWNER, self.OWNER)
+        self.assertEqual(db.role_of(self.STAFF), "admin")
+        self.assertEqual(db.role_of(self.OWNER), "owner")
+
     async def test_chief_promotion_audit_failure_rolls_back_role(self):
         with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
             with self.assertRaises(RuntimeError):
