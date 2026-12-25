@@ -570,11 +570,11 @@ def all_settings() -> dict:
 
 
 def admin_set_setting(actor_id: int, key: str, value):
+    """Qiymatni tekshirib, xavfsiz saqlaydi."""
     if isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0:
         raise ValueError("Admin ID noto'g'ri")
     if not isinstance(key, str):
         raise ValueError("Noma'lum sozlama")
-    """Qiymatni tekshirib, xavfsiz saqlaydi."""
 
     if key not in SETTING_DEFAULTS:
         raise ValueError("Noma'lum sozlama")
