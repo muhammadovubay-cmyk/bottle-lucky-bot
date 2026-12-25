@@ -1579,11 +1579,13 @@ def admin_close_reports(admin: int, target: int) -> int:
     for value, label in ((admin, "Admin"), (target, "Foydalanuvchi")):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"{label} ID noto'g'ri")
-    if role_of(admin) not in ("owner", "admin", "chief"):
-        raise PermissionError("Shikoyatlarni yopish huquqi yo'q")
-
     try:
         _db.execute("BEGIN IMMEDIATE")
+        # Rolni tranzaksiya ichida tekshiramiz: ruxsat tekshiruvi va amal
+        # orasida admin huquqi bekor qilinishi bilan bog'liq race condition bo'lmaydi.
+        if role_of(admin) not in ("owner", "admin", "chief"):
+            raise PermissionError("Shikoyatlarni yopish huquqi yo'q")
+
         cur = _db.execute(
             "UPDATE reports SET closed=1 WHERE target=? AND closed=0",
             (target,),
