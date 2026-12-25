@@ -683,9 +683,16 @@ async def handle_admin(ws, uid: int, data: dict):
         asyncio.create_task(run_tg_broadcast(ws, rid, text))
         return await out(ok=True, started=len(db.all_user_ids()))
     if a == "give_all":
-        n = max(1, min(100_000, int(data.get("n", 0))))
-        count = db.give_all(n, actor_id=uid)
-        db.log_action(uid, a, None, f"+{n} ({count} kishi)")
+        try:
+            n = data.get("n")
+            if isinstance(n, bool) or not isinstance(n, int):
+                raise ValueError("Yurak miqdori butun son bo'lishi kerak")
+            count = db.give_all(n, actor_id=uid)
+        except (ValueError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Admin mass bonus failed (actor=%s)", uid)
+            return await out(err="Umumiy bonus saqlanmadi. Qayta urinib ko'ring")
         for r in rooms:
             for u in list(r.order):
                 st = db.load_user(u)
