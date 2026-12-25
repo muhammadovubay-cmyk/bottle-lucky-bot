@@ -32,6 +32,10 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         db.OWNER_IDS.add(self.OWNER)
         db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?)", (self.OWNER, self.STAFF))
         db._db.execute("DELETE FROM staff_awards WHERE staff_id=? OR target_id=?", (self.STAFF, self.PLAYER))
+        db._db.execute(
+            "DELETE FROM reports WHERE reporter IN (?,?,?) OR target IN (?,?,?)",
+            (self.OWNER, self.STAFF, self.PLAYER, self.OWNER, self.STAFF, self.PLAYER),
+        )
         db._db.execute("DELETE FROM admins WHERE id IN (?,?)", (self.STAFF, self.PLAYER))
         db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", (self.OWNER, self.STAFF, self.PLAYER))
         db._db.commit()
@@ -56,6 +60,10 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?)", (self.OWNER, self.STAFF))
         db._db.execute("DELETE FROM staff_awards WHERE staff_id=? OR target_id=?", (self.STAFF, self.PLAYER))
+        db._db.execute(
+            "DELETE FROM reports WHERE reporter IN (?,?,?) OR target IN (?,?,?)",
+            (self.OWNER, self.STAFF, self.PLAYER, self.OWNER, self.STAFF, self.PLAYER),
+        )
         db._db.execute("DELETE FROM admins WHERE id=?", (self.STAFF,))
         db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", (self.OWNER, self.STAFF, self.PLAYER))
         db._db.commit()
@@ -360,6 +368,80 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(PermissionError):
             db.admin_delete_user(self.OWNER, self.OWNER)
         self.assertTrue(db.user_exists(self.OWNER))
+
+
+    async def test_report_close_audit_failure_rolls_back_closure(self):
+        for reporter in (self.OWNER, self.STAFF):
+            db._db.execute(
+                "INSERT INTO reports(ts,reporter,target,reason,closed) VALUES(?,?,?,?,0)",
+                (int(time.time()), reporter, self.PLAYER, "Test report"),
+            )
+        db._db.commit()
+
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.admin_close_reports(self.STAFF, self.PLAYER)
+
+        self.assertEqual(
+            db._db.execute(
+                "SELECT COUNT(*) FROM reports WHERE target=? AND closed=1",
+                (self.PLAYER,),
+            ).fetchone()[0],
+            0,
+        )
+        self.assertEqual(
+            db._db.execute(
+                "SELECT COUNT(*) FROM admin_log WHERE admin=? AND target=? AND action='report_close'",
+                (self.STAFF, self.PLAYER),
+            ).fetchone()[0],
+            0,
+        )
+
+    async def test_report_close_updates_rows_and_writes_one_audit(self):
+        for reporter in (self.OWNER, self.STAFF):
+            db._db.execute(
+                "INSERT INTO reports(ts,reporter,target,reason,closed) VALUES(?,?,?,?,0)",
+                (int(time.time()), reporter, self.PLAYER, "Test report"),
+            )
+        db._db.commit()
+
+        closed = db.admin_close_reports(self.STAFF, self.PLAYER)
+        self.assertEqual(closed, 2)
+        self.assertEqual(
+            db._db.execute(
+                "SELECT COUNT(*) FROM reports WHERE target=? AND closed=1",
+                (self.PLAYER,),
+            ).fetchone()[0],
+            2,
+        )
+        audit = db._db.execute(
+            "SELECT detail FROM admin_log WHERE admin=? AND target=? AND action='report_close'",
+            (self.STAFF, self.PLAYER),
+        ).fetchone()
+        self.assertIsNotNone(audit)
+        self.assertEqual(audit["detail"], "2 ta shikoyat yopildi")
+
+    async def test_report_close_rejects_non_staff_and_invalid_ids(self):
+        db._db.execute(
+            "INSERT INTO reports(ts,reporter,target,reason,closed) VALUES(?,?,?,?,0)",
+            (int(time.time()), self.OWNER, self.PLAYER, "Test report"),
+        )
+        db._db.commit()
+
+        with self.assertRaises(PermissionError):
+            db.admin_close_reports(self.PLAYER, self.PLAYER)
+        for actor, target in ((True, self.PLAYER), (self.STAFF, True), (0, self.PLAYER)):
+            with self.assertRaises(ValueError):
+                db.admin_close_reports(actor, target)
+
+        self.assertEqual(
+            db._db.execute(
+                "SELECT COUNT(*) FROM reports WHERE target=? AND closed=1",
+                (self.PLAYER,),
+            ).fetchone()[0],
+            0,
+        )
+
 
 
 if __name__ == "__main__":
