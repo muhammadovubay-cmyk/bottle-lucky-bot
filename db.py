@@ -1033,6 +1033,34 @@ def adjust_hearts(uid: int, delta: int, actor_id=None) -> None:
         _db.rollback()
         raise
 
+
+def admin_adjust_hearts(actor_id: int, uid: int, delta: int) -> None:
+    """Admin balans o'zgarishi, iqtisodiy jurnal va auditni atomik saqlaydi."""
+    for value in (actor_id, uid):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError("Foydalanuvchi ID noto'g'ri")
+    if isinstance(delta, bool) or not isinstance(delta, int) or not -1_000_000 <= delta <= 1_000_000:
+        raise ValueError("Yurak miqdori noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor_id) != "owner":
+            raise PermissionError("Yurak boshqaruvi faqat EGA uchun")
+        row = _db.execute("SELECT hearts FROM users WHERE id=?", (uid,)).fetchone()
+        if row is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+        before = int(row["hearts"])
+        _db.execute("UPDATE users SET hearts=MAX(0, hearts+?) WHERE id=?", (delta, uid))
+        after = int(_db.execute("SELECT hearts FROM users WHERE id=?", (uid,)).fetchone()["hearts"])
+        if after != before:
+            record_economy(uid, "owner_adjust_hearts", hearts_delta=after-before,
+                           actor_id=actor_id, note="EGA balansni o'zgartirdi")
+        _insert_admin_log(actor_id, "hearts", uid, f"{delta:+d}")
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
+
 def set_field(uid: int, field: str, value: int, actor_id=None) -> None:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
