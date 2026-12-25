@@ -1141,17 +1141,21 @@ def set_field(uid: int, field: str, value: int, actor_id=None) -> None:
         raise
 
 
-def reset_wheel(uid: int) -> bool:
-    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+def admin_reset_wheel(actor_id: int, uid: int) -> None:
+    if any(isinstance(v, bool) or not isinstance(v, int) or v <= 0 for v in (actor_id, uid)):
         raise ValueError("Foydalanuvchi ID noto'g'ri")
-
-    cur = _db.execute(
-        "UPDATE users SET last_wheel = 0 WHERE id=?",
-        (uid,)
-    )
-    _db.commit()
-
-    return cur.rowcount == 1
+    _db.execute("BEGIN IMMEDIATE")
+    try:
+        if role_of(actor_id) != "owner":
+            raise PermissionError("Bu amal faqat ega uchun")
+        cur = _db.execute("UPDATE users SET last_wheel=0 WHERE id=?", (uid,))
+        if cur.rowcount != 1:
+            raise ValueError("Foydalanuvchi topilmadi")
+        log_action(actor_id, "resetwheel", uid)
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def set_ban(uid: int, banned: bool, reason: str = "") -> bool:
