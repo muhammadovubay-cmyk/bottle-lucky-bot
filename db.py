@@ -702,20 +702,23 @@ def set_chief_admin(uid: int, by: int) -> bool:
     if isinstance(by, bool) or not isinstance(by, int) or by <= 0:
         raise ValueError("Tayinlovchi ID noto'g'ri")
 
-    if role_of(by) != "owner":
-        raise PermissionError("Faqat OWNER bosh admin tayinlay oladi")
-
-    cur = _db.execute(
-        """
-        UPDATE admins
-        SET role='chief'
-        WHERE id=? AND role='admin'
-        """,
-        (uid,)
-    )
-
-    _db.commit()
-    return cur.rowcount == 1
+    if uid in OWNER_IDS:
+        raise ValueError("Bu ID allaqachon ega")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(by) != "owner":
+            raise PermissionError("Faqat OWNER bosh admin tayinlay oladi")
+        cur = _db.execute(
+            "UPDATE admins SET role='chief' WHERE id=? AND role='admin'",
+            (uid,)
+        )
+        if cur.rowcount == 1:
+            _insert_admin_log(by, "admin_chief", uid, "Bosh admin tayinlandi")
+        _db.commit()
+        return cur.rowcount == 1
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def remove_admin(uid: int, by: int) -> bool:
