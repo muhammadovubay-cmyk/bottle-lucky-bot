@@ -18,7 +18,8 @@ class GiftTests(unittest.TestCase):
         db._db.execute("DELETE FROM economy_transactions")
         db._db.execute("DELETE FROM users")
         db._db.commit()
-        db.set_setting("daily_earn_cap", 50)
+        db.OWNER_IDS.add(991201)
+        db.admin_set_setting(991201, "daily_earn_cap", 50)
         self.today = time.strftime("%Y-%m-%d", time.gmtime())
         self._user(101)
         self._user(202)
@@ -59,7 +60,7 @@ class GiftTests(unittest.TestCase):
                          [(101, "gift_sent", -10, 0), (202, "gift_received", 5, 5)])
 
     def test_received_hearts_respect_remaining_daily_cap(self):
-        db.set_setting("daily_earn_cap", 3)
+        db.admin_set_setting(991201,"daily_earn_cap", 3)
         db._db.execute(
             "UPDATE users SET earn_day=?, earn_hearts=2 WHERE id=202",
             (self.today,),
@@ -132,7 +133,7 @@ class GiftTests(unittest.TestCase):
 
 
     def test_exhausted_daily_cap_still_records_gift_and_xp(self):
-        db.set_setting("daily_earn_cap", 0)
+        db.admin_set_setting(991201,"daily_earn_cap", 0)
         before = db.load_user(202)
 
         result = gifts.send_gift(101, 202, "🍫", 10)
