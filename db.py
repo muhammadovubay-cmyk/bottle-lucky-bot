@@ -1061,6 +1061,32 @@ def admin_adjust_hearts(actor_id: int, uid: int, delta: int) -> None:
         raise
 
 
+def admin_set_hearts(actor_id: int, uid: int, value: int) -> None:
+    """EGA hearts qiymatini va auditni bitta tranzaksiyada saqlaydi."""
+    for ident in (actor_id, uid):
+        if isinstance(ident, bool) or not isinstance(ident, int) or ident <= 0:
+            raise ValueError("Foydalanuvchi ID noto'g'ri")
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10_000_000:
+        raise ValueError("Yurak miqdori 0–10000000 oralig'ida bo'lishi kerak")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor_id) != "owner":
+            raise PermissionError("Yurak boshqaruvi faqat EGA uchun")
+        row = _db.execute("SELECT hearts FROM users WHERE id=?", (uid,)).fetchone()
+        if row is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+        delta = value - int(row["hearts"])
+        _db.execute("UPDATE users SET hearts=? WHERE id=?", (value, uid))
+        if delta:
+            record_economy(uid, "owner_set_hearts", hearts_delta=delta,
+                           actor_id=actor_id, note="EGA balans qiymatini belgiladi")
+        _insert_admin_log(actor_id, "sethearts", uid, str(value))
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
+
 def set_field(uid: int, field: str, value: int, actor_id=None) -> None:
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
