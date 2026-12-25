@@ -599,8 +599,13 @@ async def handle_admin(ws, uid: int, data: dict):
                 log.exception("Admin setxp failed (uid=%s)", tid)
                 return await out(err="XP saqlanmadi. Qayta urinib ko'ring")
         elif a == "resetwheel":
-            db.reset_wheel(tid)
-            db.log_action(uid, a, tid)
+            try:
+                db.admin_reset_wheel(uid, tid)
+            except (ValueError, PermissionError) as e:
+                return await out(err=str(e))
+            except Exception:
+                log.exception("Admin wheel reset failed (uid=%s)", tid)
+                return await out(err="G'ildirak qayta ochilmadi. Qayta urinib ko'ring")
         elif a in ("ban", "unban", "mute"):
             try:
                 if a == "mute":
