@@ -217,6 +217,40 @@ class EconomyLedgerTests(unittest.TestCase):
         db.admin_set_hearts(900, self.UID, 80)
         self.assertEqual(counts(), (before[0]+1, before[1]+2))
 
+    def test_admin_set_xp_atomic_and_authorized(self):
+        from unittest.mock import patch
+        def counts():
+            return (
+                db._db.execute("SELECT COUNT(*) FROM economy_transactions WHERE uid=?", (self.UID,)).fetchone()[0],
+                db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin=900 AND action='setxp' AND target=?", (self.UID,)).fetchone()[0],
+            )
+        def xp():
+            return db._db.execute("SELECT xp FROM users WHERE id=?", (self.UID,)).fetchone()[0]
+        before = counts()
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit failure")):
+            with self.assertRaises(RuntimeError):
+                db.admin_set_xp(900, self.UID, 100)
+        self.assertEqual(xp(), 10)
+        self.assertEqual(counts(), before)
+        for invalid in (True, -1, 10_000_001, "100"):
+            with self.assertRaises(ValueError):
+                db.admin_set_xp(900, self.UID, invalid)
+        with self.assertRaises(PermissionError):
+            db.admin_set_xp(self.UID, self.UID, 100)
+        with self.assertRaises(ValueError):
+            db.admin_set_xp(900, self.UID + 1, 100)
+        self.assertEqual(xp(), 10)
+        self.assertEqual(counts(), before)
+        db.admin_set_xp(900, self.UID, 100)
+        row = db._db.execute("SELECT xp_delta, xp_after, actor_id FROM economy_transactions WHERE uid=? AND source='owner_set_xp' ORDER BY id DESC", (self.UID,)).fetchone()
+        self.assertEqual(tuple(row), (90, 100, 900))
+        self.assertEqual(counts(), (before[0]+1, before[1]+1))
+        db.admin_set_xp(900, self.UID, 100)
+        self.assertEqual(counts(), (before[0]+1, before[1]+2))
+        db.admin_set_xp(900, self.UID, 0)
+        self.assertEqual(xp(), 0)
+        self.assertEqual(counts(), (before[0]+2, before[1]+3))
+
     def test_ledger_row_rolls_back_with_balance(self):
         db._db.execute("BEGIN IMMEDIATE")
         db._db.execute("UPDATE users SET hearts=hearts-2 WHERE id=?", (self.UID,))
