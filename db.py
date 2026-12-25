@@ -730,27 +730,27 @@ def remove_admin(uid: int, by: int) -> bool:
     if isinstance(by, bool) or not isinstance(by, int) or by <= 0:
         raise ValueError("O'chiruvchi ID noto'g'ri")
 
-    actor_role = role_of(by)
-    target_role = role_of(uid)
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        actor_role = role_of(by)
+        target_role = role_of(uid)
+        if actor_role == "owner":
+            if target_role == "owner":
+                raise PermissionError("OWNER huquqini o'chirib bo'lmaydi")
+        elif actor_role == "chief":
+            if target_role != "admin":
+                raise PermissionError("CHIEF faqat oddiy adminni o'chira oladi")
+        else:
+            raise PermissionError("Sizda admin o'chirish huquqi yo'q")
 
-    if actor_role == "owner":
-        if target_role == "owner":
-            raise PermissionError("OWNER huquqini o'chirib bo'lmaydi")
-
-    elif actor_role == "chief":
-        if target_role != "admin":
-            raise PermissionError("CHIEF faqat oddiy adminni o'chira oladi")
-
-    else:
-        raise PermissionError("Sizda admin o'chirish huquqi yo'q")
-
-    cur = _db.execute(
-        "DELETE FROM admins WHERE id=?",
-        (uid,)
-    )
-
-    _db.commit()
-    return cur.rowcount == 1
+        cur = _db.execute("DELETE FROM admins WHERE id=?", (uid,))
+        if cur.rowcount == 1:
+            _insert_admin_log(by, "admin_del", uid, f"Admin huquqi olib tashlandi ({target_role})")
+        _db.commit()
+        return cur.rowcount == 1
+    except Exception:
+        _db.rollback()
+        raise
 
 
 def list_admins():
