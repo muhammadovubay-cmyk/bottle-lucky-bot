@@ -257,6 +257,40 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db.role_of(self.OWNER), "owner")
 
 
+    async def test_chief_promotion_audit_failure_rolls_back_role(self):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.set_chief_admin(self.STAFF, self.OWNER)
+        self.assertEqual(db.role_of(self.STAFF), "admin")
+        rows = db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=? AND action='admin_chief'",
+            (self.OWNER, self.STAFF),
+        ).fetchall()
+        self.assertEqual(rows, [])
+
+    async def test_chief_promotion_writes_single_audit_entry(self):
+        self.assertTrue(db.set_chief_admin(self.STAFF, self.OWNER))
+        self.assertEqual(db.role_of(self.STAFF), "chief")
+        rows = db._db.execute(
+            "SELECT detail FROM admin_log WHERE admin=? AND target=? AND action='admin_chief'",
+            (self.OWNER, self.STAFF),
+        ).fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["detail"], "Bosh admin tayinlandi")
+        self.assertFalse(db.set_chief_admin(self.STAFF, self.OWNER))
+        self.assertEqual(len(db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=? AND action='admin_chief'",
+            (self.OWNER, self.STAFF),
+        ).fetchall()), 1)
+
+    async def test_chief_promotion_rejects_non_owner_and_owner_target(self):
+        with self.assertRaises(PermissionError):
+            db.set_chief_admin(self.STAFF, self.STAFF)
+        with self.assertRaises(ValueError):
+            db.set_chief_admin(self.OWNER, self.OWNER)
+        self.assertEqual(db.role_of(self.STAFF), "admin")
+        self.assertEqual(db.role_of(self.OWNER), "owner")
+
     async def test_admin_delete_audit_failure_rolls_back_user_deletion(self):
         with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit unavailable")):
             with self.assertRaises(RuntimeError):
