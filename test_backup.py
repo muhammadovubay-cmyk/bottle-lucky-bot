@@ -1,10 +1,11 @@
+import asyncio
 import os
 import sqlite3
 import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import backup
 
@@ -65,6 +66,17 @@ class BackupRestartTests(unittest.TestCase):
         self.assertEqual(len(valid), 1)
         with sqlite3.connect(valid[0]) as conn:
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+
+
+class BackupScheduleTests(unittest.IsolatedAsyncioTestCase):
+    async def test_loop_rechecks_hourly(self):
+        sleep = AsyncMock(side_effect=asyncio.CancelledError)
+        with patch.object(backup, "backup_if_due", return_value=False) as check, patch.object(backup.asyncio, "sleep", sleep):
+            with self.assertRaises(asyncio.CancelledError):
+                await backup.backup_loop()
+        check.assert_called_once_with()
+        sleep.assert_awaited_once_with(backup.BACKUP_CHECK_INTERVAL)
+        self.assertEqual(backup.BACKUP_CHECK_INTERVAL, 3600)
 
 
 if __name__ == "__main__":
