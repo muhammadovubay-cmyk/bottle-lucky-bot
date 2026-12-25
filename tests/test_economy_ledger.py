@@ -14,7 +14,7 @@ class EconomyLedgerTests(unittest.TestCase):
 
     def setUp(self):
         db.OWNER_IDS.add(900)
-        db.set_setting("daily_earn_cap", 50)
+        db.admin_set_setting(900, "daily_earn_cap", 50)
         db._db.execute("DELETE FROM economy_transactions WHERE uid=?", (self.UID,))
         db._db.execute("DELETE FROM economy_system_events")
         db._db.execute("DELETE FROM users WHERE id=?", (self.UID,))
@@ -179,7 +179,7 @@ class EconomyLedgerTests(unittest.TestCase):
 
 
     def test_game_reward_records_only_actual_hearts_and_all_xp(self):
-        db.set_setting("daily_earn_cap", 2)
+        db.admin_set_setting(900, "daily_earn_cap", 2)
         today = __import__("time").strftime("%Y-%m-%d", __import__("time").gmtime())
         db._db.execute("UPDATE users SET earn_day=?, earn_hearts=1 WHERE id=?", (today, self.UID))
         db._db.commit()

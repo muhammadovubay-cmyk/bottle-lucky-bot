@@ -138,8 +138,8 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(db.get_setting("staff_daily_hearts"), old_hearts)
             self.assertEqual(db.get_setting("staff_daily_xp"), old_xp)
         finally:
-            db.set_setting("staff_daily_hearts", old_hearts)
-            db.set_setting("staff_daily_xp", old_xp)
+            db.admin_set_setting(self.OWNER,"staff_daily_hearts", old_hearts)
+            db.admin_set_setting(self.OWNER,"staff_daily_xp", old_xp)
 
     async def test_staff_award_review_audit_failure_keeps_request_pending(self):
         cur = db._db.execute(

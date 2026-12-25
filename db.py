@@ -569,8 +569,12 @@ def all_settings() -> dict:
     return dict(_settings)
 
 
-def set_setting(key: str, value):
+def admin_set_setting(actor_id: int, key: str, value):
     """Qiymatni tekshirib, xavfsiz saqlaydi."""
+    if isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+    if not isinstance(key, str):
+        raise ValueError("Noma'lum sozlama")
 
     if key not in SETTING_DEFAULTS:
         raise ValueError("Noma'lum sozlama")
@@ -604,6 +608,8 @@ def set_setting(key: str, value):
 
     try:
         _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor_id) != "owner":
+            raise PermissionError("Sozlamalar faqat EGA uchun")
 
         _db.execute(
             """
@@ -615,6 +621,7 @@ def set_setting(key: str, value):
             (key, str(value))
         )
 
+        _insert_admin_log(actor_id, "settings_set", None, f"{key}={value}")
         _db.commit()
 
     except Exception:
