@@ -1151,7 +1151,7 @@ def admin_reset_wheel(actor_id: int, uid: int) -> None:
         cur = _db.execute("UPDATE users SET last_wheel=0 WHERE id=?", (uid,))
         if cur.rowcount != 1:
             raise ValueError("Foydalanuvchi topilmadi")
-        log_action(actor_id, "resetwheel", uid)
+        _insert_admin_log(actor_id, "resetwheel", uid)
         _db.commit()
     except Exception:
         _db.rollback()
