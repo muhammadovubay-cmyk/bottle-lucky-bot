@@ -189,6 +189,34 @@ class EconomyLedgerTests(unittest.TestCase):
             db.admin_adjust_hearts(self.UID, self.UID, 10)
         self.assertEqual(db._db.execute("SELECT hearts FROM users WHERE id=?", (self.UID,)).fetchone()[0], 35)
 
+    def test_admin_set_hearts_atomic_and_authorized(self):
+        from unittest.mock import patch
+        def counts():
+            return (
+                db._db.execute("SELECT COUNT(*) FROM economy_transactions WHERE uid=?", (self.UID,)).fetchone()[0],
+                db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin=900 AND action='sethearts' AND target=?", (self.UID,)).fetchone()[0],
+            )
+        before = counts()
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("audit failure")):
+            with self.assertRaises(RuntimeError):
+                db.admin_set_hearts(900, self.UID, 80)
+        self.assertEqual(counts(), before)
+        self.assertEqual(db._db.execute("SELECT hearts FROM users WHERE id=?", (self.UID,)).fetchone()[0], 25)
+        for invalid in (True, -1, 10_000_001, "80"):
+            with self.assertRaises(ValueError):
+                db.admin_set_hearts(900, self.UID, invalid)
+        with self.assertRaises(PermissionError):
+            db.admin_set_hearts(self.UID, self.UID, 80)
+        with self.assertRaises(ValueError):
+            db.admin_set_hearts(900, self.UID + 1, 80)
+        self.assertEqual(counts(), before)
+        db.admin_set_hearts(900, self.UID, 80)
+        row = db._db.execute("SELECT hearts_delta, hearts_after, actor_id FROM economy_transactions WHERE uid=? AND source='owner_set_hearts' ORDER BY id DESC", (self.UID,)).fetchone()
+        self.assertEqual(tuple(row), (55, 80, 900))
+        self.assertEqual(counts(), (before[0]+1, before[1]+1))
+        db.admin_set_hearts(900, self.UID, 80)
+        self.assertEqual(counts(), (before[0]+1, before[1]+2))
+
     def test_ledger_row_rolls_back_with_balance(self):
         db._db.execute("BEGIN IMMEDIATE")
         db._db.execute("UPDATE users SET hearts=hearts-2 WHERE id=?", (self.UID,))
