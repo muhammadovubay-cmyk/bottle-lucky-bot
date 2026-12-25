@@ -31,6 +31,36 @@ class EconomyLedgerTests(unittest.TestCase):
         db._db.commit()
         db.OWNER_IDS.discard(900)
 
+
+    def test_admin_reset_wheel_atomic_and_owner_only(self):
+        from unittest.mock import patch
+        def wheel():
+            return db._db.execute("SELECT last_wheel FROM users WHERE id=?", (self.UID,)).fetchone()[0]
+        def audits():
+            return db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin_id=900 AND action='resetwheel' AND target_id=?", (self.UID,)).fetchone()[0]
+        db._db.execute("UPDATE users SET last_wheel=12345 WHERE id=?", (self.UID,))
+        db._db.execute("DELETE FROM admin_log WHERE admin_id=900 AND action='resetwheel' AND target_id=?", (self.UID,))
+        db._db.commit()
+        with patch.object(db, "log_action", side_effect=RuntimeError("injected")):
+            with self.assertRaises(RuntimeError):
+                db.admin_reset_wheel(900, self.UID)
+        self.assertEqual(wheel(), 12345)
+        self.assertEqual(audits(), 0)
+        with self.assertRaises(PermissionError):
+            db.admin_reset_wheel(self.UID, self.UID)
+        for invalid in (True, 0, "900"):
+            with self.assertRaises(ValueError):
+                db.admin_reset_wheel(invalid, self.UID)
+        with self.assertRaises(ValueError):
+            db.admin_reset_wheel(900, self.UID + 1)
+        self.assertEqual(wheel(), 12345)
+        self.assertEqual(audits(), 0)
+        db.admin_reset_wheel(900, self.UID)
+        self.assertEqual(wheel(), 0)
+        self.assertEqual(audits(), 1)
+        db.admin_reset_wheel(900, self.UID)
+        self.assertEqual(audits(), 2)
+
     def test_records_balance_snapshot_inside_existing_transaction(self):
         db._db.execute("BEGIN IMMEDIATE")
         db._db.execute("UPDATE users SET hearts=hearts-5, xp=xp+3 WHERE id=?", (self.UID,))
