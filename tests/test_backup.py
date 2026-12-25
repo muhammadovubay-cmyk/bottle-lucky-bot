@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -24,7 +25,7 @@ class BackupRestartTests(unittest.TestCase):
         self.dir_patch.start()
         self.addCleanup(self.db_patch.stop)
         self.addCleanup(self.dir_patch.stop)
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn, conn:
             conn.execute("CREATE TABLE sample (id INTEGER)")
             conn.execute("INSERT INTO sample VALUES (1)")
 
@@ -33,7 +34,7 @@ class BackupRestartTests(unittest.TestCase):
         if corrupt:
             path.write_bytes(b"not a sqlite database")
         else:
-            with sqlite3.connect(path) as conn:
+            with closing(sqlite3.connect(path)) as conn, conn:
                 conn.execute("CREATE TABLE sample (id INTEGER)")
         stamp = time.time() - age
         os.utime(path, (stamp, stamp))
@@ -43,7 +44,7 @@ class BackupRestartTests(unittest.TestCase):
         self.assertTrue(backup.backup_if_due())
         files = list(self.backups.glob("*.sqlite3"))
         self.assertEqual(len(files), 1)
-        with sqlite3.connect(files[0]) as conn:
+        with closing(sqlite3.connect(files[0])) as conn, conn:
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone(), ("ok",))
 
     def test_recent_valid_backup_skips_restart(self):
@@ -64,7 +65,7 @@ class BackupRestartTests(unittest.TestCase):
         self.assertEqual(len(files), 2)
         valid = [p for p in files if p.stat().st_size > 100]
         self.assertEqual(len(valid), 1)
-        with sqlite3.connect(valid[0]) as conn:
+        with closing(sqlite3.connect(valid[0])) as conn, conn:
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone(), ("ok",))
 
 
