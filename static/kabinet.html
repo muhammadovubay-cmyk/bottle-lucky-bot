@@ -277,6 +277,22 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  #ecoCount{overflow-wrap:anywhere}
  #ecoPrev,#ecoNext{min-height:44px}
 }
+/* ILX 05.4: keep economy controls inside mobile cards */
+.economy-filters{grid-template-columns:repeat(4,minmax(0,1fr));min-width:0}
+.economy-filters>.field,.economy-filters>.btn{min-width:0;max-width:100%}
+.economy-filters .field input{display:block;width:100%;max-width:100%;min-width:0}
+@media(max-width:760px){
+ .economy-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .economy-filters .field input{padding:10px 8px;font-size:14px}
+ .economy-filters .field input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;text-align:left}
+ .economy-filters .btn{width:100%;padding:9px 5px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+ .nav-panel[data-panel="economy"] .section-head{min-width:0}
+ .nav-panel[data-panel="economy"] .section-head>.actions{min-width:0;max-width:100%;margin-left:0}
+ .nav-panel[data-panel="economy"] .section-head>.actions .btn{min-width:0;max-width:100%;padding-inline:8px}
+}
+@media(max-width:359px){
+ .economy-filters{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 </head>
 <body>
