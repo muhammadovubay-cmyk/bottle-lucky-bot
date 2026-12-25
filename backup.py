@@ -84,8 +84,11 @@ def backup_if_due():
         age = time.time() - latest.stat().st_mtime
         if 0 <= age < BACKUP_INTERVAL:
             try:
-                with sqlite3.connect(latest.resolve().as_uri() + "?mode=ro", uri=True) as conn:
+                conn = sqlite3.connect(latest.resolve().as_uri() + "?mode=ro", uri=True)
+                try:
                     result = conn.execute("PRAGMA integrity_check").fetchone()
+                finally:
+                    conn.close()
                 if result == ("ok",):
                     log.info("Backup hali yangi va tekshirildi: %s", latest)
                     return False
