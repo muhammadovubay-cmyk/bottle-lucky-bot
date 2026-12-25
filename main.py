@@ -576,9 +576,20 @@ async def handle_admin(ws, uid: int, data: dict):
             except Exception:
                 log.exception("Admin hearts adjustment failed (uid=%s)", tid)
                 return await out(err="Yurak o'zgartirilmadi. Qayta urinib ko'ring")
-        elif a in ("sethearts", "setxp"):
+        elif a == "sethearts":
+            try:
+                n = data.get("n", 0)
+                if isinstance(n, bool) or not isinstance(n, int):
+                    raise ValueError("Yurak miqdori butun son bo'lishi kerak")
+                db.admin_set_hearts(uid, tid, n)
+            except (ValueError, PermissionError) as e:
+                return await out(err=str(e))
+            except Exception:
+                log.exception("Admin sethearts failed (uid=%s)", tid)
+                return await out(err="Yurak saqlanmadi. Qayta urinib ko'ring")
+        elif a == "setxp":
             n = max(0, min(10_000_000, int(data.get("n", 0))))
-            db.set_field(tid, "hearts" if a == "sethearts" else "xp", n, actor_id=uid)
+            db.set_field(tid, "xp", n, actor_id=uid)
             db.log_action(uid, a, tid, str(n))
         elif a == "resetwheel":
             db.reset_wheel(tid)
