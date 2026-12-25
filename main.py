@@ -569,8 +569,13 @@ async def handle_admin(ws, uid: int, data: dict):
             return await out(err="Foydalanuvchi topilmadi")
         if a == "hearts":
             delta = max(-1_000_000, min(1_000_000, int(data.get("n", 0))))
-            db.adjust_hearts(tid, delta, actor_id=uid)
-            db.log_action(uid, a, tid, f"{delta:+d}")
+            try:
+                db.admin_adjust_hearts(uid, tid, delta)
+            except (ValueError, PermissionError) as e:
+                return await out(err=str(e))
+            except Exception:
+                log.exception("Admin hearts adjustment failed (uid=%s)", tid)
+                return await out(err="Yurak o'zgartirilmadi. Qayta urinib ko'ring")
         elif a in ("sethearts", "setxp"):
             n = max(0, min(10_000_000, int(data.get("n", 0))))
             db.set_field(tid, "hearts" if a == "sethearts" else "xp", n, actor_id=uid)
