@@ -772,9 +772,14 @@ async def handle_admin(ws, uid: int, data: dict):
     if a == "report_close":
         if tid is None:
             return await out(err="ID kerak")
-        db.close_reports_for(tid)
-        db.log_action(uid, a, tid, "")
-        return await out(ok=True)
+        try:
+            closed = db.admin_close_reports(uid, tid)
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Shikoyatlarni yopish va audit bajarilmadi (actor=%s, target=%s)", uid, tid)
+            return await out(err="Shikoyatlarni yopib bo'lmadi")
+        return await out(ok=True, closed=closed)
     await out(err="Noma'lum amal")
 
 async def ws_handler(request):

@@ -1574,7 +1574,35 @@ def list_reports(limit: int = 50) -> list:
 
 
 
+def admin_close_reports(admin: int, target: int) -> int:
+    """Shikoyatlarni yopish va audit yozuvini bitta tranzaksiyada bajaradi."""
+    for value, label in ((admin, "Admin"), (target, "Foydalanuvchi")):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{label} ID noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        # Rolni tranzaksiya ichida tekshiramiz: ruxsat tekshiruvi va amal
+        # orasida admin huquqi bekor qilinishi bilan bog'liq race condition bo'lmaydi.
+        if role_of(admin) not in ("owner", "admin", "chief"):
+            raise PermissionError("Shikoyatlarni yopish huquqi yo'q")
+
+        cur = _db.execute(
+            "UPDATE reports SET closed=1 WHERE target=? AND closed=0",
+            (target,),
+        )
+        _insert_admin_log(
+            admin, "report_close", target,
+            f"{cur.rowcount} ta shikoyat yopildi",
+        )
+        _db.commit()
+        return cur.rowcount
+    except Exception:
+        _db.rollback()
+        raise
+
+
 def close_reports_for(target: int) -> int:
+    """Legacy ichki yordamchi; yangi admin amallarida admin_close_reports ishlatiladi."""
     if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
 
@@ -1583,7 +1611,6 @@ def close_reports_for(target: int) -> int:
         (target,)
     )
     _db.commit()
-
     return cur.rowcount
 
 # ---------- ramkalar do'koni ----------
