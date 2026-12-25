@@ -12,6 +12,8 @@ DB_PATH = Path(os.getenv("DB_PATH", "bottle.db"))
 BACKUP_DIR = DB_PATH.parent / "backups"
 
 BACKUP_INTERVAL = 24 * 60 * 60
+# Check hourly so restarts cannot postpone the next due backup by a full day.
+BACKUP_CHECK_INTERVAL = 60 * 60
 KEEP_BACKUPS = 7
 
 
@@ -106,4 +108,4 @@ async def backup_loop():
         except Exception:
             log.exception("Avtomatik backup bajarilmadi")
 
-        await asyncio.sleep(BACKUP_INTERVAL)
+        await asyncio.sleep(BACKUP_CHECK_INTERVAL)
