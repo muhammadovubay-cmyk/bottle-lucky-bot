@@ -673,13 +673,16 @@ async def handle_admin(ws, uid: int, data: dict):
 
         try:
             promoted = db.set_chief_admin(tid, uid)
-        except (ValueError, PermissionError) as e:
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
             return await out(err=str(e))
+
+        except Exception:
+            log.exception("Bosh admin tayinlash va audit bajarilmadi (actor=%s, target=%s)", uid, tid)
+            return await out(err="Bosh admin tayinlash vaqtincha bajarilmadi")
 
         if not promoted:
             return await out(err="Bu foydalanuvchi oddiy admin emas")
 
-        db.log_action(uid, a, tid)
         return await out(ok=True, admins=db.list_admins())
     if a == "admin_add":
         if tid is None or tid in db.OWNER_IDS:
