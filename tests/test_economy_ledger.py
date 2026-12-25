@@ -37,11 +37,11 @@ class EconomyLedgerTests(unittest.TestCase):
         def wheel():
             return db._db.execute("SELECT last_wheel FROM users WHERE id=?", (self.UID,)).fetchone()[0]
         def audits():
-            return db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin_id=900 AND action='resetwheel' AND target_id=?", (self.UID,)).fetchone()[0]
+            return db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin=900 AND action='resetwheel' AND target=?", (self.UID,)).fetchone()[0]
         db._db.execute("UPDATE users SET last_wheel=12345 WHERE id=?", (self.UID,))
-        db._db.execute("DELETE FROM admin_log WHERE admin_id=900 AND action='resetwheel' AND target_id=?", (self.UID,))
+        db._db.execute("DELETE FROM admin_log WHERE admin=900 AND action='resetwheel' AND target=?", (self.UID,))
         db._db.commit()
-        with patch.object(db, "log_action", side_effect=RuntimeError("injected")):
+        with patch.object(db, "_insert_admin_log", side_effect=RuntimeError("injected")):
             with self.assertRaises(RuntimeError):
                 db.admin_reset_wheel(900, self.UID)
         self.assertEqual(wheel(), 12345)
