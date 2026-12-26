@@ -499,7 +499,6 @@ def spin_wheel(uid: int):
         _db.rollback()
         raise
 
-
 def profile(uid: int) -> dict:
     """Profil ma'lumotlarini xavfsiz qaytaradi."""
 
@@ -997,7 +996,6 @@ def _brief(r) -> dict:
 
 def user_detail(uid: int):
     """Foydalanuvchi ma'lumotlarini xavfsiz qaytaradi."""
-
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         return None
 
@@ -1192,8 +1190,6 @@ def admin_moderation_action(admin: int, target: int, action: str,
     for value, label in ((admin, "Admin"), (target, "Foydalanuvchi")):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"{label} ID noto'g'ri")
-    if role_of(admin) not in ("owner", "admin", "chief"):
-        raise PermissionError("Moderatsiya huquqi yo'q")
     if action not in ("ban", "unban", "mute"):
         raise ValueError("Noma'lum moderatsiya amali")
     if not isinstance(reason, str):
@@ -1203,6 +1199,8 @@ def admin_moderation_action(admin: int, target: int, action: str,
         raise ValueError("Mute muddati noto'g'ri")
     try:
         _db.execute("BEGIN IMMEDIATE")
+        if role_of(admin) not in ("owner", "admin", "chief"):
+            raise PermissionError("Moderatsiya huquqi yo'q")
         exists = _db.execute("SELECT 1 FROM users WHERE id=?", (target,)).fetchone()
         if exists is None:
             raise ValueError("Foydalanuvchi topilmadi")
@@ -1498,7 +1496,6 @@ def add_report(reporter: int, target: int, reason: str) -> bool:
     for uid in (reporter, target):
         if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
             raise ValueError("Foydalanuvchi ID noto'g'ri")
-
     if reporter == target:
         return False
 
@@ -1784,14 +1781,16 @@ def staff_award(staff_id: int, target_id: int, kind: str, amount: int, reason: s
 
 def staff_award_review(actor_id: int, award_id: int, decision: str) -> dict:
     """EGA pending mukofotni tasdiqlaydi yoki rad etadi."""
-    if role_of(actor_id) != "owner":
-        raise PermissionError("Faqat EGA tasdiqlashi mumkin")
+    if isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0:
+        raise ValueError("EGA ID noto'g'ri")
     if isinstance(award_id, bool) or not isinstance(award_id, int) or award_id <= 0:
         raise ValueError("So'rov ID noto'g'ri")
     if decision not in ("approve", "reject"):
         raise ValueError("Qaror noto'g'ri")
     try:
         _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor_id) != "owner":
+            raise PermissionError("Faqat EGA tasdiqlashi mumkin")
         row = _db.execute("SELECT * FROM staff_awards WHERE id=? AND status='pending'", (award_id,)).fetchone()
         if row is None:
             raise ValueError("Kutilayotgan so'rov topilmadi")
@@ -1862,13 +1861,15 @@ def staff_award_report(actor_id: int) -> dict:
 
 def set_staff_limits(actor_id: int, hearts: int, xp: int) -> dict:
     """Xodim limitlari va audit yozuvini bitta tranzaksiyada saqlaydi."""
-    if role_of(actor_id) != "owner":
-        raise PermissionError("Limitlarni faqat EGA o'zgartiradi")
+    if isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0:
+        raise ValueError("EGA ID noto'g'ri")
     for value in (hearts, xp):
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000:
             raise ValueError("Limit 0 dan 100000 gacha bo'lishi kerak")
     try:
         _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor_id) != "owner":
+            raise PermissionError("Limitlarni faqat EGA o'zgartiradi")
         for key, value in (("staff_daily_hearts", hearts), ("staff_daily_xp", xp)):
             _db.execute(
                 """INSERT INTO settings(key,value) VALUES(?,?)
