@@ -559,7 +559,7 @@ async function searchUsers(offset=0){
   prev.onclick=()=>searchUsers(Math.max(0,at-limit));next.onclick=()=>searchUsers(at+limit);
   bar.append(prev,el("span","hint",total? (at+1)+"–"+Math.min(at+limit,total)+" / "+total:"0 / 0"),next);box.append(bar);
   message((q?"Qidiruv yakunlandi":"Barcha o'yinchilar")+" · "+total+" ta");
- }catch(e){if(seq!==ownerUserSeq)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
+ }catch(e){if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
 }
 async function openUser(id){
  try{
@@ -644,7 +644,7 @@ $("ecoPrev").onclick=()=>{economyOffset=Math.max(0,economyOffset-ECONOMY_LIMIT);
 $("ecoNext").onclick=()=>{if(economyOffset+ECONOMY_LIMIT<economyTotal){economyOffset+=ECONOMY_LIMIT;loadEconomy()}};
 
 $("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchUsers()}});
-$("userQuery").addEventListener("input",()=>{if(!$("userQuery").value.trim())searchUsers()});
+$("userQuery").addEventListener("input",()=>{if(!$("userQuery").value.trim()){searchUsers();return}ownerUserSeq++;$("userResults").replaceChildren(el("div","empty","Qidirish tugmasini bosing yoki Enter yuboring."));});
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
 function showLoggedOut(){
