@@ -377,6 +377,7 @@ function showView(view){
  if(!allowed.includes(view))view="overview";
  document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
  document.querySelectorAll(".nav-btn").forEach(b=>{const active=b.dataset.view===view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+ if(view==="players")searchUsers();
  if(view==="economy"){loadEconomy(true);loadSystemEconomy(true);}
 }
 $("cabinetNav").addEventListener("click",e=>{
@@ -544,9 +545,10 @@ function renderUsers(rows){
  });
 }
 async function searchUsers(){
- const q=$("userQuery").value.trim();
- try{const d=await api("users?q="+encodeURIComponent(q));renderUsers(d.users||[]);message("Qidiruv yakunlandi · "+(d.users||[]).length+" ta natija")}
- catch(e){message(e.message,true)}
+ const q=$("userQuery").value.trim(),box=$("userResults");
+ box.replaceChildren(el("div","empty","O'yinchilar yuklanmoqda…"));
+ try{const d=await api("users?q="+encodeURIComponent(q));if($("userQuery").value.trim()!==q)return;renderUsers(d.users||[]);message((q?"Qidiruv yakunlandi":"Oxirgi faol o'yinchilar")+" · "+(d.users||[]).length+" ta")}
+ catch(e){box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
 }
 async function openUser(id){
  try{
@@ -631,6 +633,7 @@ $("ecoPrev").onclick=()=>{economyOffset=Math.max(0,economyOffset-ECONOMY_LIMIT);
 $("ecoNext").onclick=()=>{if(economyOffset+ECONOMY_LIMIT<economyTotal){economyOffset+=ECONOMY_LIMIT;loadEconomy()}};
 
 $("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchUsers()}});
+$("userQuery").addEventListener("input",()=>{if(!$("userQuery").value.trim())searchUsers()});
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
 function showLoggedOut(){
