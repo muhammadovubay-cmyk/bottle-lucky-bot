@@ -451,9 +451,12 @@ async def run_tg_broadcast(ws, rid, text: str):
 
 async def handle_admin(ws, uid: int, data: dict):
     role = db.role_of(uid)
-    if not role or role == "owner":
-        return  # oddiy o'yinchi va EGA: alohida EGA kabineti orqali ishlaydi
+    if not role:
+        return
     a = str(data.get("a", ""))
+    # EGA kabineti alohida; WebSocket orqali faqat rollarni boshqarish.
+    if role == "owner" and a not in ("admins", "admin_add", "admin_del", "admin_chief"):
+        return
     rid = data.get("rid")
 
     async def out(**kw):
