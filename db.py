@@ -844,6 +844,29 @@ def find_users(q: str, limit: int = 20) -> list:
 
 
 
+def owner_list_users(q: str = "", limit: int = 25, offset: int = 0) -> dict:
+    """EGA uchun sahifalangan o'yinchilar ro'yxati."""
+    if not isinstance(q, str):
+        q = ""
+    q = q.strip()[:40]
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("Limit noto'g'ri")
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ValueError("Sahifa noto'g'ri")
+    where, args = "", []
+    if q.isdigit():
+        where, args = " WHERE CAST(id AS TEXT) LIKE ?", [q + "%"]
+        order, order_args = "(CAST(id AS TEXT) = ?) DESC, last_seen DESC, id DESC", [q]
+    elif q:
+        where, args = " WHERE name LIKE ?", ["%" + q + "%"]
+        order, order_args = "last_seen DESC, id DESC", []
+    else:
+        order, order_args = "last_seen DESC, id DESC", []
+    total = _db.execute("SELECT COUNT(*) FROM users" + where, args).fetchone()[0]
+    rows = _db.execute("SELECT * FROM users" + where + " ORDER BY " + order + " LIMIT ? OFFSET ?", args + order_args + [limit, offset]).fetchall()
+    return {"users": [_brief(row) for row in rows], "total": total, "offset": offset, "limit": limit}
+
+
 def record_economy(uid: int, source: str, hearts_delta: int = 0, xp_delta: int = 0,
                    actor_id=None, reference_type: str = "", reference_id: str = "",
                    note: str = "") -> int:
