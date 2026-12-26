@@ -1402,9 +1402,12 @@ async def owner_api_users(request):
         query = ""
     query = query.strip()[:40]
     try:
-        rows = db.find_users(query, limit=25)
+        offset_text = request.query.get("offset", "0")
+        if not isinstance(offset_text, str) or not offset_text.isascii() or not offset_text.isdigit() or len(offset_text) > 9:
+            return web.json_response({"error": "Sahifa noto'g'ri"}, status=400, headers={"Cache-Control": "no-store"})
+        result = db.owner_list_users(query, limit=25, offset=int(offset_text))
         return web.json_response(
-            {"users": rows},
+            result,
             headers={"Cache-Control": "no-store"},
         )
     except Exception:
