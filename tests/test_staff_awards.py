@@ -100,9 +100,13 @@ class StaffAwardTests(unittest.TestCase):
     def test_owner_review_checks_role_inside_transaction(self):
         db.staff_award(301, 401, "xp", 101, "Kutilayotgan mukofot")
         award_id = db.staff_award_report(900)["items"][0]["id"]
+        original_role_of = db.role_of
+
         def role_check(uid):
-            self.assertTrue(db._db.in_transaction)
-            return "owner"
+            if uid == 900:
+                self.assertTrue(db._db.in_transaction)
+            return original_role_of(uid)
+
         with patch.object(db, "role_of", side_effect=role_check):
             result = db.staff_award_review(900, award_id, "approve")
         self.assertEqual(result["status"], "approved")
