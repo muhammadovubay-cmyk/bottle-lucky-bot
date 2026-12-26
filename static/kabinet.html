@@ -377,6 +377,7 @@ function showView(view){
  if(!allowed.includes(view))view="overview";
  document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
  document.querySelectorAll(".nav-btn").forEach(b=>{const active=b.dataset.view===view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
+ if(view==="players")searchUsers();
  if(view==="economy"){loadEconomy(true);loadSystemEconomy(true);}
 }
 $("cabinetNav").addEventListener("click",e=>{
@@ -543,10 +544,22 @@ function renderUsers(rows){
   n.append(left,b);box.append(n);
  });
 }
-async function searchUsers(){
- const q=$("userQuery").value.trim();
- try{const d=await api("users?q="+encodeURIComponent(q));renderUsers(d.users||[]);message("Qidiruv yakunlandi · "+(d.users||[]).length+" ta natija")}
- catch(e){message(e.message,true)}
+let ownerUserSeq=0;
+async function searchUsers(offset=0){
+ if(!Number.isInteger(offset)||offset<0)offset=0;
+ const q=$("userQuery").value.trim(),box=$("userResults"),seq=++ownerUserSeq;
+ box.replaceChildren(el("div","empty","O'yinchilar yuklanmoqda…"));
+ try{
+  const d=await api("users?q="+encodeURIComponent(q)+"&offset="+offset);
+  if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;
+  renderUsers(d.users||[]);
+  const total=Number(d.total)||0,limit=Number(d.limit)||25,at=Number(d.offset)||0;
+  const bar=el("div","actions"),prev=el("button","btn","← Oldingi"),next=el("button","btn","Keyingi →");
+  prev.disabled=at===0;next.disabled=at+limit>=total;
+  prev.onclick=()=>searchUsers(Math.max(0,at-limit));next.onclick=()=>searchUsers(at+limit);
+  bar.append(prev,el("span","hint",total? (at+1)+"–"+Math.min(at+limit,total)+" / "+total:"0 / 0"),next);box.append(bar);
+  message((q?"Qidiruv yakunlandi":"Barcha o'yinchilar")+" · "+total+" ta");
+ }catch(e){if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
 }
 async function openUser(id){
  try{
@@ -624,13 +637,14 @@ async function load(){
  }finally{overviewLoading=false;}
 }
 async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
-$("searchUsers").onclick=searchUsers;
+$("searchUsers").onclick=()=>searchUsers();
 $("ecoApply").onclick=()=>{loadEconomy(true);loadSystemEconomy(true)};
 $("ecoReset").onclick=()=>{$("ecoUid").value="";$("ecoSource").value="";$("ecoSystemSource").value="";$("ecoFrom").value="";$("ecoTo").value="";loadEconomy(true);loadSystemEconomy(true)};
 $("ecoPrev").onclick=()=>{economyOffset=Math.max(0,economyOffset-ECONOMY_LIMIT);loadEconomy()};
 $("ecoNext").onclick=()=>{if(economyOffset+ECONOMY_LIMIT<economyTotal){economyOffset+=ECONOMY_LIMIT;loadEconomy()}};
 
 $("userQuery").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchUsers()}});
+$("userQuery").addEventListener("input",()=>{if(!$("userQuery").value.trim()){searchUsers();return}ownerUserSeq++;$("userResults").replaceChildren(el("div","empty","Qidirish tugmasini bosing yoki Enter yuboring."));});
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
 function showLoggedOut(){
