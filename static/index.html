@@ -313,8 +313,8 @@
   .atab.on { background: var(--orange); color: #fff; }
   .admbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); }
   .admcard { height: min(88dvh, 640px); }
-  .admbody > .arow:first-child { position: sticky; top: -8px; z-index: 2; margin: 0 -12px 6px; padding: 8px 12px; background: #fff; }
-  .admbody > .arow:first-child .ain { min-width: 0; }
+  .admbody[data-adm-tab="users"] > .arow:first-child { position: sticky; top: -8px; z-index: 2; margin: 0 -12px 6px; padding: 8px 12px; background: #fff; }
+  .admbody[data-adm-tab="users"] > .arow:first-child .ain { min-width: 0; }
   .ur { min-height: 58px; }
   .ur .unn b { line-height: 1.4; }
   .ur .unn small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1744,7 +1744,7 @@ function renderAdm() {
     b.onclick = () => { admTab = t[0]; admUser = null; renderAdm(); };
     tb.appendChild(b);
   });
-  const body = $("admbody"); body.textContent = "";
+  const body = $("admbody"); body.dataset.admTab = admTab; body.textContent = "";
   ({ stats: admStats, users: admUsers, ann: admAnn, tables: admTables, reports: admReports, admins: admAdmins, staff: admStaff, giftlog: admGiftLog, set: admSet, log: admLog })[admTab](body);
 }
 function tagsInto(el, u) {
