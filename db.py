@@ -210,7 +210,7 @@ def level_of(xp: int) -> int:
     return 1 + int((max(xp, 0) / 10) ** 0.5)
 
 def touch_user(uid: int, name: str, photo: str, manual_daily: bool = False, update_profile: bool = True) -> int:
-    """Foydalanuvchini yaratadi/yangilaydi va bonusni atomik beradi."""
+    """Foydalanuvchini yaratadi/bonus beradi; update_profile=False eskirgan initData profilini yozmaydi."""
 
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Foydalanuvchi ID noto'g'ri")
