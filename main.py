@@ -109,6 +109,33 @@ async def refresh_telegram_profile(uid: int) -> bool:
         return False
 
 
+async def apply_profile_refresh(uid: int, room) -> bool:
+    """Tasdiqlangan profil o'zgarishini o'yin xonasiga va faol staff panellariga tarqatadi."""
+    if not await refresh_telegram_profile(uid) or not room or uid not in room.players:
+        return False
+
+    fresh = db.load_user(uid)
+    if not isinstance(fresh, dict):
+        return False
+
+    room.players[uid]["name"] = fresh["name"]
+    room.players[uid]["photo"] = fresh["photo"]
+    await room.broadcast(room.state())
+    changed_msg = json.dumps({
+        "t": "profile_changed", "id": uid,
+        "name": fresh["name"], "photo": fresh["photo"],
+    })
+    # Ochiq admin ro'yxatlaridagi profil ham deploysiz yangilanadi.
+    for active_room in list(rooms):
+        for staff_uid, staff in list(active_room.players.items()):
+            if db.role_of(staff_uid) in ("owner", "chief", "admin"):
+                try:
+                    await staff["ws"].send_str(changed_msg)
+                except Exception:
+                    pass
+    return True
+
+
 async def user_avatar(request):
     """Telegram file_id'ni serverda yuklab, tokenni mijozga oshkor qilmasdan beradi."""
     try:
@@ -1218,23 +1245,7 @@ async def ws_handler(request):
                 if now - last_profile_refresh < 60:
                     continue
                 last_profile_refresh = now
-                if await refresh_telegram_profile(uid) and room and uid in room.players:
-                    fresh = db.load_user(uid)
-                    room.players[uid]["name"] = fresh["name"]
-                    room.players[uid]["photo"] = fresh["photo"]
-                    await room.broadcast(room.state())
-                    changed_msg = json.dumps({
-                        "t": "profile_changed", "id": uid,
-                        "name": fresh["name"], "photo": fresh["photo"],
-                    })
-                    # Ochiq admin ro'yxatlaridagi profil ham deploysiz yangilanadi.
-                    for active_room in list(rooms):
-                        for staff_uid, staff in list(active_room.players.items()):
-                            if db.role_of(staff_uid) in ("owner", "chief", "admin"):
-                                try:
-                                    await staff["ws"].send_str(changed_msg)
-                                except Exception:
-                                    pass
+                await apply_profile_refresh(uid, room)
 
             elif kind == "gift_history":
                 now = time.time()
