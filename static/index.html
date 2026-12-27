@@ -952,6 +952,8 @@ function updateMe() {
 function setAvatarContent(node, p) {
   const initial = Array.from((p.name || "?").trim())[0] || "?";
   const fallback = initial.toUpperCase();
+  const requestId = (node._avatarLoadId || 0) + 1;
+  node._avatarLoadId = requestId;
   node.textContent = fallback;
   if (typeof p.photo !== "string") return;
   let src = "";
@@ -964,8 +966,14 @@ function setAvatarContent(node, p) {
   const im = new Image();
   im.alt = "";
   im.referrerPolicy = "no-referrer";
-  im.onload = () => { node.textContent = ""; node.appendChild(im); };
-  im.onerror = () => { node.textContent = fallback; };
+  im.onload = () => {
+    if (node._avatarLoadId !== requestId) return;
+    node.textContent = ""; node.appendChild(im);
+  };
+  im.onerror = () => {
+    if (node._avatarLoadId !== requestId) return;
+    node.textContent = fallback;
+  };
   im.src = src;
 }
 function mkAvatar(p, size) {
