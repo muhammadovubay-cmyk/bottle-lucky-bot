@@ -73,6 +73,11 @@ async def refresh_telegram_profile(uid: int) -> bool:
     if now - _PROFILE_REFRESH_AT.get(uid, 0) < _PROFILE_REFRESH_TTL:
         return False
     _PROFILE_REFRESH_AT[uid] = now
+    if len(_PROFILE_REFRESH_AT) > 5000:
+        cutoff = now - (_PROFILE_REFRESH_TTL * 2)
+        for old_uid, checked_at in list(_PROFILE_REFRESH_AT.items()):
+            if checked_at < cutoff:
+                _PROFILE_REFRESH_AT.pop(old_uid, None)
     if BOT is None:
         return False
 
@@ -112,7 +117,7 @@ async def user_avatar(request):
 
     profile = db.load_user(uid)
     marker = profile.get("photo", "")
-    if profile.get("name") == "?" or not isinstance(marker, str) or not marker.startswith("tgfile:"):
+    if not isinstance(marker, str) or not marker.startswith("tgfile:"):
         return web.Response(status=404)
 
     file_id = marker[7:]
@@ -131,9 +136,9 @@ async def user_avatar(request):
             buffer = io.BytesIO()
             await BOT.download_file(tg_file.file_path, destination=buffer)
             payload = buffer.getvalue()
-            if not payload or len(payload) > 3 * 1024 * 1024:
+            if not payload or len(payload) > 512 * 1024:
                 return web.Response(status=502)
-            if len(_AVATAR_CACHE) >= 256:
+            if len(_AVATAR_CACHE) >= 64:
                 _AVATAR_CACHE.pop(next(iter(_AVATAR_CACHE)))
             _AVATAR_CACHE[file_id] = (now, payload)
         except Exception as exc:
