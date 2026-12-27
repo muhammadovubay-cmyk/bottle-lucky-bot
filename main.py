@@ -117,6 +117,8 @@ async def user_avatar(request):
         return web.Response(status=404)
 
     profile = db.load_user(uid)
+    if not isinstance(profile, dict):
+        return web.Response(status=404)
     marker = profile.get("photo", "")
     if not isinstance(marker, str) or not marker.startswith("tgfile:"):
         return web.Response(status=404)
@@ -134,6 +136,9 @@ async def user_avatar(request):
             return web.Response(status=503)
         try:
             tg_file = await BOT.get_file(file_id)
+            file_size = getattr(tg_file, "file_size", None)
+            if isinstance(file_size, int) and file_size > 512 * 1024:
+                return web.Response(status=502)
             buffer = io.BytesIO()
             await BOT.download_file(tg_file.file_path, destination=buffer)
             payload = buffer.getvalue()
