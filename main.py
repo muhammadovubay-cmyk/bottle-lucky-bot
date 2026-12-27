@@ -70,7 +70,8 @@ _AVATAR_CACHE_TTL = 300
 async def refresh_telegram_profile(uid: int) -> bool:
     """Telegram Bot API'dan hozirgi ism/avatarni oladi; initData'ga qayta ishonmaydi."""
     now = time.monotonic()
-    if now - _PROFILE_REFRESH_AT.get(uid, 0) < _PROFILE_REFRESH_TTL:
+    last_checked = _PROFILE_REFRESH_AT.get(uid)
+    if last_checked is not None and now - last_checked < _PROFILE_REFRESH_TTL:
         return False
     _PROFILE_REFRESH_AT[uid] = now
     if len(_PROFILE_REFRESH_AT) > 5000:
