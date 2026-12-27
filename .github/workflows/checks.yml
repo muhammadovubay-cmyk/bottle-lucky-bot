@@ -20,6 +20,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Compile all Python modules
         run: python -m compileall -q .
+      - name: Run owner profile race regression tests
+        run: node tests/owner_profile_race.test.cjs
       - name: Check frontend JavaScript syntax
         run: node --check static/ext.js
       - name: Check EGA cabinet inline JavaScript syntax
