@@ -47,6 +47,9 @@ class TelegramAvatarProxyTests(unittest.TestCase):
             load.assert_not_called()
 
         self.request.match_info["uid"] = "77"
+        with patch.object(main.db, "load_user", return_value=None):
+            self.assertEqual(self.run_handler().status, 404)
+
         with patch.object(main.db, "load_user", return_value={"photo": "https://example.test/avatar.png"}):
             self.assertEqual(self.run_handler().status, 404)
 
@@ -69,6 +72,21 @@ class TelegramAvatarProxyTests(unittest.TestCase):
             response = self.run_handler()
         self.assertEqual(response.status, 502)
         self.assertNotIn("large-id", main._AVATAR_CACHE)
+
+    def test_advertised_oversized_avatar_is_rejected_before_download(self):
+        bot = SimpleNamespace(
+            get_file=AsyncMock(return_value=SimpleNamespace(
+                file_path="photos/large.jpg", file_size=512 * 1024 + 1
+            )),
+            download_file=AsyncMock(),
+        )
+        with patch.object(main, "BOT", bot), patch.object(
+            main.db, "load_user", return_value={"photo": "tgfile:large-advertised-id"}
+        ):
+            response = self.run_handler()
+        self.assertEqual(response.status, 502)
+        bot.download_file.assert_not_awaited()
+        self.assertNotIn("large-advertised-id", main._AVATAR_CACHE)
 
     def test_telegram_download_error_returns_502_without_caching(self):
         bot = SimpleNamespace(
