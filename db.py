@@ -258,14 +258,21 @@ def touch_user(uid: int, name: str, photo: str, manual_daily: bool = False) -> i
                 else 0
             )
 
+            # Bo'sh photo Telegram rasmini bermagan bo'lishi mumkin.
+            # Faqat tasdiqlangan, o'zgargan profil maydonlarini yozamiz.
             _db.execute(
                 """
-                UPDATE users
-                SET name=?, photo=?, hearts=hearts+?,
-                    last_seen=?, last_bonus=?
+                UPDATE users SET name=?, photo=COALESCE(NULLIF(?, ''), photo)
+                WHERE id=? AND (name IS NOT ? OR (? <> '' AND photo IS NOT ?))
+                """,
+                (name, photo, uid, name, photo, photo)
+            )
+            _db.execute(
+                """
+                UPDATE users SET hearts=hearts+?, last_seen=?, last_bonus=?
                 WHERE id=?
                 """,
-                (name, photo or row["photo"], bonus, now, row["last_bonus"] if manual_daily else today, uid)
+                (bonus, now, row["last_bonus"] if manual_daily else today, uid)
             )
             if bonus:
                 record_economy(uid, "daily_bonus", hearts_delta=bonus, note="Kunlik kirish bonusi")
