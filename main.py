@@ -1217,6 +1217,18 @@ async def ws_handler(request):
                     room.players[uid]["name"] = fresh["name"]
                     room.players[uid]["photo"] = fresh["photo"]
                     await room.broadcast(room.state())
+                    changed_msg = json.dumps({
+                        "t": "profile_changed", "id": uid,
+                        "name": fresh["name"], "photo": fresh["photo"],
+                    })
+                    # Ochiq admin ro'yxatlaridagi profil ham deploysiz yangilanadi.
+                    for active_room in list(rooms):
+                        for staff_uid, staff in list(active_room.players.items()):
+                            if db.role_of(staff_uid) in ("owner", "chief", "admin"):
+                                try:
+                                    await staff["ws"].send_str(changed_msg)
+                                except Exception:
+                                    pass
 
             elif kind == "gift_history":
                 now = time.time()
