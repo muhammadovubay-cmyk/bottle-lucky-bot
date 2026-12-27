@@ -1,8 +1,11 @@
 import asyncio
-import io
+import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+
+os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN")
+os.environ.setdefault("WEBAPP_URL", "https://example.test")
 
 import main
 
