@@ -73,8 +73,16 @@ class CompetitionLedgerTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(refund["hearts_delta"], 5)
 
+    def test_tournament_join_closes_at_exact_cutoff(self):
+        start = tournaments.week_start(1767571200)
+        cutoff = start + tournaments.WEEK - tournaments.JOIN_CLOSE_BEFORE
+        self.assertEqual(tournaments.join(71001, now=cutoff - 1), (True, None))
+        self.assertEqual(tournaments.join(71002, now=cutoff), (None, "Ro'yxatdan o'tish yopilgan"))
+        self.assertEqual(tournaments.join(71003, now=cutoff + 1), (None, "Ro'yxatdan o'tish yopilgan"))
+        self.assertEqual(db._db.execute("SELECT COUNT(*) FROM tournament_entries").fetchone()[0], 1)
+
     def test_tournament_entry_and_cancel_refunds_are_recorded(self):
-        now = int(time.time())
+        now = tournaments.week_start(1767571200) + 86400
         self.assertEqual(tournaments.join(71001, now=now), (True, None))
         self.assertEqual(tournaments.join(71002, now=now), (True, None))
         row = db._db.execute(
@@ -95,7 +103,7 @@ class CompetitionLedgerTests(unittest.TestCase):
         self.assertEqual(sum(1 for r in entries if r["source"] == "tournament_refund"), 2)
 
     def test_tournament_prizes_are_recorded(self):
-        now = int(time.time())
+        now = tournaments.week_start(1767571200) + 86400
         for uid in self.USERS:
             self.assertEqual(tournaments.join(uid, now=now), (True, None))
         row = db._db.execute(
