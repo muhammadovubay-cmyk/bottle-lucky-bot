@@ -953,13 +953,20 @@ function setAvatarContent(node, p) {
   const initial = Array.from((p.name || "?").trim())[0] || "?";
   const fallback = initial.toUpperCase();
   node.textContent = fallback;
-  if (typeof p.photo !== "string" || !p.photo.startsWith("https://t.me/i/userpic/")) return;
+  if (typeof p.photo !== "string") return;
+  let src = "";
+  if (p.photo.startsWith("tgfile:") && Number.isSafeInteger(Number(p.id)) && Number(p.id) > 0) {
+    src = "/api/avatar/" + encodeURIComponent(p.id) + "?v=" + encodeURIComponent(p.photo.slice(7));
+  } else if (p.photo.startsWith("https://t.me/i/userpic/")) {
+    src = p.photo;
+  }
+  if (!src) return;
   const im = new Image();
   im.alt = "";
   im.referrerPolicy = "no-referrer";
   im.onload = () => { node.textContent = ""; node.appendChild(im); };
   im.onerror = () => { node.textContent = fallback; };
-  im.src = p.photo;
+  im.src = src;
 }
 function mkAvatar(p, size) {
   const d = document.createElement("div"); d.className = "av";
@@ -2491,6 +2498,19 @@ document.addEventListener("visibilitychange", () => {   // ilovaga qaytganda dar
 });
 connectWS();
 setTimeout(startDemo, 2500);
+
+// Telegram profilini Bot API orqali davriy yangilash; initData qayta ishlatilmaydi.
+setInterval(() => {
+  if (!demo && connected && !document.hidden && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ t: "profile_refresh" }));
+  }
+}, 5 * 60 * 1000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !demo && connected && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ t: "profile_refresh" }));
+  }
+});
 
 $("tap").onclick = () => {
   if (spinning || turn !== me || players.length < 2) return;
