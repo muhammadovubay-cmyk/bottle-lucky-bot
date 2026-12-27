@@ -61,6 +61,93 @@ MEDIA_KINDS = {"yt", "yt_stop", "radio_add", "radio_play", "radio_stop", "media_
 MAX_QUEUE = 30
 BOT_USERNAME = ""  # taklif havolasi uchun (main() da o'rnatiladi)
 BOT = None  # Telegram bot obyekti (admin e'lonlari uchun), main() da o'rnatiladi
+_PROFILE_REFRESH_AT = {}
+_PROFILE_REFRESH_TTL = 45
+_AVATAR_CACHE = {}
+_AVATAR_CACHE_TTL = 300
+
+
+async def refresh_telegram_profile(uid: int) -> bool:
+    """Telegram Bot API'dan hozirgi ism/avatarni oladi; initData'ga qayta ishonmaydi."""
+    now = time.monotonic()
+    if now - _PROFILE_REFRESH_AT.get(uid, 0) < _PROFILE_REFRESH_TTL:
+        return False
+    _PROFILE_REFRESH_AT[uid] = now
+    if BOT is None:
+        return False
+
+    try:
+        chat = await BOT.get_chat(uid)
+        name = (getattr(chat, "first_name", "") or "").strip()[:100] or None
+        photo = None
+        try:
+            photos = await BOT.get_user_profile_photos(uid, limit=1)
+            if photos.total_count and photos.photos:
+                sizes = photos.photos[0]
+                best = max(
+                    sizes,
+                    key=lambda item: (
+                        getattr(item, "file_size", 0) or 0,
+                        (getattr(item, "width", 0) or 0) * (getattr(item, "height", 0) or 0),
+                    ),
+                )
+                photo = "tgfile:" + best.file_id
+            else:
+                photo = ""  # foydalanuvchi avatarni olib tashlagan
+        except Exception as exc:
+            log.warning("Telegram avatarini yangilab bo'lmadi (uid=%s): %s", uid, exc)
+
+        return db.update_telegram_profile(uid, name=name, photo=photo)
+    except Exception as exc:
+        log.warning("Telegram profilini yangilab bo'lmadi (uid=%s): %s", uid, exc)
+        return False
+
+
+async def user_avatar(request):
+    """Telegram file_id'ni serverda yuklab, tokenni mijozga oshkor qilmasdan beradi."""
+    try:
+        uid = int(request.match_info.get("uid", ""))
+    except (TypeError, ValueError):
+        return web.Response(status=404)
+
+    profile = db.load_user(uid)
+    marker = profile.get("photo", "")
+    if profile.get("name") == "?" or not isinstance(marker, str) or not marker.startswith("tgfile:"):
+        return web.Response(status=404)
+
+    file_id = marker[7:]
+    if not file_id:
+        return web.Response(status=404)
+
+    cached = _AVATAR_CACHE.get(file_id)
+    now = time.monotonic()
+    if cached and now - cached[0] < _AVATAR_CACHE_TTL:
+        payload = cached[1]
+    else:
+        if BOT is None:
+            return web.Response(status=503)
+        try:
+            tg_file = await BOT.get_file(file_id)
+            buffer = io.BytesIO()
+            await BOT.download_file(tg_file.file_path, destination=buffer)
+            payload = buffer.getvalue()
+            if not payload or len(payload) > 3 * 1024 * 1024:
+                return web.Response(status=502)
+            if len(_AVATAR_CACHE) >= 256:
+                _AVATAR_CACHE.pop(next(iter(_AVATAR_CACHE)))
+            _AVATAR_CACHE[file_id] = (now, payload)
+        except Exception as exc:
+            log.warning("Avatar faylini yuklab bo'lmadi (uid=%s): %s", uid, exc)
+            return web.Response(status=502)
+
+    return web.Response(
+        body=payload,
+        content_type="image/jpeg",
+        headers={
+            "Cache-Control": "public, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 # EGA kabineti uchun qisqa muddatli, bir martalik kirish va brauzer sessiyalari.
 _OWNER_LOGIN_TOKENS = {}
@@ -799,6 +886,7 @@ async def ws_handler(request):
     uid = None
     last_top = 0.0
     last_prof = 0.0
+    last_profile_refresh = 0.0
     last_media = 0.0
     last_switch = 0.0
     last_gift = 0.0
@@ -846,9 +934,12 @@ async def ws_handler(request):
                     await ws.send_str(json.dumps({"t": "maint", "msg": db.get_setting("maintenance_msg")}))
                     await ws.close()
                     break
-                bonus = db.touch_user(uid, name, photo, manual_daily=True)  # kunlik bonus faqat so‘rov bilan
+                # initData sessiya davomida eskirishi mumkin: u faqat yangi user uchun fallback.
+                bonus = db.touch_user(uid, name, photo, manual_daily=True, update_profile=False)
+                await refresh_telegram_profile(uid)
                 leagues.settle_due()  # yangi oy boshlangan bo'lsa, oldingi mavsumni avtomatik yopadi
                 st = db.load_user(uid)
+                name, photo = st["name"], st["photo"]
                 # eski ulanishni yopamiz va eski o'rinni darhol bo'shatamiz (stolda ikki marta yozilib qolmasligi uchun)
                 for r in list(rooms):
                     if uid in r.players:
@@ -860,7 +951,7 @@ async def ws_handler(request):
                             pass
                 room = find_room()
                 sit(room, uid, {
-                    "name": name, "photo": st["photo"], "hearts": st["hearts"], "xp": st["xp"], "ws": ws,
+                    "name": name, "photo": photo, "hearts": st["hearts"], "xp": st["xp"], "ws": ws,
                     "frame": db.get_frame(uid),
                 })
                 await ws.send_str(
@@ -1110,6 +1201,17 @@ async def ws_handler(request):
                     continue
                 last_prof = now
                 await ws.send_str(json.dumps({"t": "profile", **db.profile(uid), **ratings.profile_stats(uid)}))
+
+            elif kind == "profile_refresh":
+                now = time.time()
+                if now - last_profile_refresh < 60:
+                    continue
+                last_profile_refresh = now
+                if await refresh_telegram_profile(uid) and room and uid in room.players:
+                    fresh = db.load_user(uid)
+                    room.players[uid]["name"] = fresh["name"]
+                    room.players[uid]["photo"] = fresh["photo"]
+                    await room.broadcast(room.state())
 
             elif kind == "gift_history":
                 now = time.time()
@@ -1806,6 +1908,7 @@ async def main():
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
     app.router.add_post("/kabinet/api/logout", owner_api_logout)
+    app.router.add_get("/api/avatar/{uid}", user_avatar)
     app.router.add_get("/api/yt/popular", yt_popular)
     app.router.add_get("/api/yt/search", yt_search)
     app.router.add_get("/", index)
