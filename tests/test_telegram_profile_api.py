@@ -15,7 +15,8 @@ class TelegramProfileApiTests(unittest.TestCase):
         main._PROFILE_REFRESH_AT.clear()
 
     def run_refresh(self, bot, uid=77):
-        with patch.object(main, "BOT", bot):
+        # Monotonic vaqt 45 soniyadan kichik bo'lgan yangi server startini ham qoplaydi.
+        with patch.object(main, "BOT", bot), patch.object(main.time, "monotonic", return_value=1.0):
             return asyncio.run(main.refresh_telegram_profile(uid))
 
     def test_latest_photo_size_and_first_name_are_saved(self):
@@ -52,6 +53,7 @@ class TelegramProfileApiTests(unittest.TestCase):
         with patch.object(main.db, "update_telegram_profile") as save:
             self.assertFalse(self.run_refresh(bot))
         save.assert_not_called()
+        bot.get_chat.assert_awaited_once_with(77)
         bot.get_user_profile_photos.assert_not_awaited()
 
     def test_refresh_is_throttled_per_user(self):
