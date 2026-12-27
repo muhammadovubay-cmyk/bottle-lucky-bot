@@ -311,7 +311,13 @@
   .admtabs { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; border-bottom: 1px solid #ececf0; }
   .atab { flex: none; border: 0; background: #f2f2f5; border-radius: 14px; padding: 6px 11px; font: 700 13px "Baloo 2", system-ui, sans-serif; color: #555; }
   .atab.on { background: var(--orange); color: #fff; }
-  .admbody { flex: 1; min-height: 160px; overflow-y: auto; padding: 12px; }
+  .admbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px max(12px, env(safe-area-inset-bottom)); }
+  .admcard { height: min(88dvh, 640px); }
+  .admbody[data-adm-tab="users"] > .arow:first-child { position: sticky; top: -8px; z-index: 2; margin: 0 -12px 6px; padding: 8px 12px; background: #fff; }
+  .admbody[data-adm-tab="users"] > .arow:first-child .ain { min-width: 0; }
+  .ur { min-height: 58px; }
+  .ur .unn b { line-height: 1.4; }
+  .ur .unn small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acard { background: #f7f7fa; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
   .acard h4 { margin: 0 0 6px; font-size: 14px; color: #6b6b78; }
   .arow { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
@@ -907,11 +913,7 @@ function render() {
     const crown = document.createElement("div"); crown.className = "crown"; crown.textContent = "👑";
     const fr = document.createElement("div"); fr.className = "frame" + (p.frame ? " fr-" + p.frame : "");
     fr.style.setProperty("--c", "hsl(" + ((p.id * 47) % 360) + " 62% 50%)");
-    fr.textContent = p.name[0].toUpperCase();
-    if (p.photo && p.photo.indexOf("https://t.me/i/userpic/") === 0) {
-      const im = new Image(); im.src = p.photo; im.alt = "";
-      im.onload = () => { fr.textContent = ""; fr.appendChild(im); };
-    }
+    setAvatarContent(fr, p);
     const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = p.name;
     const st = document.createElement("div"); st.className = "stats";
     const lb = document.createElement("span"); lb.className = "lvb"; lb.textContent = "⭐" + (p.level || 1);
@@ -947,15 +949,38 @@ function updateMe() {
   $("xpf").style.width = Math.round(100 * Math.max(0, Math.min(1, ((p.xp || 0) - a) / (b - a)))) + "%";
   $("lv").title = titleOf(lv) + " · " + (p.xp || 0) + "/" + b + " XP";
 }
+function setAvatarContent(node, p) {
+  const initial = Array.from((p.name || "?").trim())[0] || "?";
+  const fallback = initial.toUpperCase();
+  const requestId = (node._avatarLoadId || 0) + 1;
+  node._avatarLoadId = requestId;
+  node.textContent = fallback;
+  if (typeof p.photo !== "string") return;
+  let src = "";
+  if (p.photo.startsWith("tgfile:") && Number.isSafeInteger(Number(p.id)) && Number(p.id) > 0) {
+    src = "/api/avatar/" + encodeURIComponent(p.id) + "?v=" + encodeURIComponent(p.photo.slice(7));
+  } else if (p.photo.startsWith("https://t.me/i/userpic/")) {
+    src = p.photo;
+  }
+  if (!src) return;
+  const im = new Image();
+  im.alt = "";
+  im.referrerPolicy = "no-referrer";
+  im.onload = () => {
+    if (node._avatarLoadId !== requestId) return;
+    node.textContent = ""; node.appendChild(im);
+  };
+  im.onerror = () => {
+    if (node._avatarLoadId !== requestId) return;
+    node.textContent = fallback;
+  };
+  im.src = src;
+}
 function mkAvatar(p, size) {
   const d = document.createElement("div"); d.className = "av";
   if (size) { d.style.width = d.style.height = size + "px"; d.style.fontSize = Math.round(size * 0.48) + "px"; d.style.borderRadius = Math.round(size * 0.28) + "px"; }
   d.style.setProperty("--c", "hsl(" + ((p.id * 47) % 360) + " 62% 50%)");
-  d.textContent = (p.name || "?")[0].toUpperCase();
-  if (p.photo && p.photo.indexOf("https://t.me/i/userpic/") === 0) {
-    const im = new Image(); im.src = p.photo; im.alt = "";
-    im.onload = () => { d.textContent = ""; d.appendChild(im); };
-  }
+  setAvatarContent(d, p);
   return d;
 }
 function requestTop() {
@@ -1738,7 +1763,7 @@ function renderAdm() {
     b.onclick = () => { admTab = t[0]; admUser = null; renderAdm(); };
     tb.appendChild(b);
   });
-  const body = $("admbody"); body.textContent = "";
+  const body = $("admbody"); body.dataset.admTab = admTab; body.textContent = "";
   ({ stats: admStats, users: admUsers, ann: admAnn, tables: admTables, reports: admReports, admins: admAdmins, staff: admStaff, giftlog: admGiftLog, set: admSet, log: admLog })[admTab](body);
 }
 function tagsInto(el, u) {
@@ -1751,11 +1776,31 @@ function tagsInto(el, u) {
 }
 function userRow(u, sub) {
   const r = ah("div", "ur"), nn = ah("div", "unn"), b = ah("b", null, u.name || "Noma'lum");
+  r.dataset.uid = String(u.id);
   tagsInto(b, u);
   nn.append(b, ah("small", null, sub || ("ID " + u.id + " · ❤ " + fmt(u.hearts || 0) + " · ⭐ " + (u.level || 1))));
   r.append(mkAvatar({ id: u.id, name: u.name || "?", photo: u.photo || "" }, 38), nn);
   r.onclick = () => openUser(u.id);
   return r;
+}
+function updateAdminProfile(m) {
+  if (admUser && admUser.id === m.id) {
+    admUser.name = m.name || admUser.name;
+    admUser.photo = m.photo || "";
+    renderAdm();
+    return;
+  }
+  $("admbody").querySelectorAll(".ur").forEach(row => {
+    if (row.dataset.uid !== String(m.id)) return;
+    const avatar = row.querySelector(".av");
+    if (avatar) setAvatarContent(avatar, m);
+    const label = row.querySelector(".unn b");
+    if (label) {
+      const textNode = Array.from(label.childNodes).find(node => node.nodeType === 3);
+      if (textNode) textNode.nodeValue = m.name || "Noma'lum";
+      else label.insertBefore(document.createTextNode(m.name || "Noma'lum"), label.firstChild);
+    }
+  });
 }
 function openUser(id) {
   aSend("user", { id }, m => {
@@ -2430,6 +2475,7 @@ function handleMsg(e) {
   else if (m.t === "daily_claim") { dailyPending=false; dailyButton.disabled=false; dailyMessage.textContent=m.ok?"Mukofot olindi!":"Bugungi bonus mavjud emas."; if(m.ok){dailyButton.disabled=true;addFeed("🎁","","Bonus: +"+m.amount+" ❤️");setTimeout(()=>{if(dailyDialog.open)dailyDialog.close();},850);} }
   else if (m.t === "top") renderTop(m.users, m.rank);
   else if (m.t === "state") onState(m);
+  else if (m.t === "profile_changed") updateAdminProfile(m);
   else if (m.t === "spin") startSpin(m);
   else if (m.t === "result") showResult(m);
   else if (m.t === "chat") { if (!(m.id && blocked.has(m.id))) addFeed("💬", m.name, m.text); }
@@ -2481,6 +2527,19 @@ document.addEventListener("visibilitychange", () => {   // ilovaga qaytganda dar
 });
 connectWS();
 setTimeout(startDemo, 2500);
+
+// Telegram profilini Bot API orqali davriy yangilash; initData qayta ishlatilmaydi.
+setInterval(() => {
+  if (!demo && connected && !document.hidden && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ t: "profile_refresh" }));
+  }
+}, 5 * 60 * 1000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !demo && connected && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ t: "profile_refresh" }));
+  }
+});
 
 $("tap").onclick = () => {
   if (spinning || turn !== me || players.length < 2) return;

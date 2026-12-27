@@ -24,6 +24,19 @@ jobs:
         run: node tests/owner_profile_race.test.cjs
       - name: Check frontend JavaScript syntax
         run: node --check static/ext.js
+      - name: Check game inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("static/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S | re.I)
+          if not scripts:
+              raise SystemExit("No inline game scripts found")
+          for index, script in enumerate(scripts):
+              Path(f"/tmp/game-inline-{index}.js").write_text(script, encoding="utf-8")
+          PY
+          for file in /tmp/game-inline-*.js; do node --check "$file"; done
       - name: Check EGA cabinet inline JavaScript syntax
         run: |
           python - <<'PY'
