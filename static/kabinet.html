@@ -561,9 +561,17 @@ async function searchUsers(offset=0){
   message((q?"Qidiruv yakunlandi":"Barcha o'yinchilar")+" · "+total+" ta");
  }catch(e){if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
 }
+let ownerProfileSeq=0,ownerSelectedUserId=null;
 async function openUser(id){
+ const seq=++ownerProfileSeq;
+ ownerSelectedUserId=null;
+ const detail=$('userDetail');detail.replaceChildren(el('div','empty','Profil yuklanmoqda…'));
  try{
-  const d=await api("user?id="+encodeURIComponent(id)),u=d.user,box=$("userDetail");box.textContent="";
+  const d=await api("user?id="+encodeURIComponent(id));
+  if(seq!==ownerProfileSeq)return;
+  const u=d.user,box=$('userDetail');
+  if(!u||String(u.id)!==String(id))throw new Error('Profil ID mos kelmadi.');
+  box.textContent="";
   const card=el("div","card"),title=el("h2","",u.name+" · ID "+u.id);
   card.append(title);
   const lines=[
@@ -597,10 +605,12 @@ async function openUser(id){
   controls.append(actions);
   controls.append(el("div","hint","Eslatma: EGA va xodimlar hisoblari himoyalangan. Yurak/XP qiymati aniq yangi balans sifatida belgilanadi."));
   card.append(controls);
+  ownerSelectedUserId=String(id);
   box.append(card);card.scrollIntoView({behavior:"smooth",block:"nearest"});
- }catch(e){message(e.message,true)}
+ }catch(e){if(seq!==ownerProfileSeq)return;detail.replaceChildren(el('div','empty','Profilni yuklab bo‘lmadi.'));message(e.message,true)}
 }
 async function runUserAction(id,action){
+ if(ownerSelectedUserId!==String(id)){message('Avval amaldagi profilni qayta oching.',true);return}
  const reason=$("actionReason")?.value.trim()||"";
  if(reason.length<3){message("Amal sababini kamida 3 belgi bilan kiriting.",true);return}
  const payload={target_id:Number(id),action,reason};
@@ -616,10 +626,12 @@ async function runUserAction(id,action){
  }
  const labels={ban:"O'yinchiga BAN berilsinmi?",unban:"O'yinchining BAN holati bekor qilinsinmi?",mute:"O'yinchiga MUTE berilsinmi?",unmute:"O'yinchining MUTE holati bekor qilinsinmi?",set_hearts:"Yurak balansi yangi qiymatga almashtirilsinmi?",set_xp:"XP balansi yangi qiymatga almashtirilsinmi?"};
  if(!confirm(labels[action]))return;
+ if(ownerSelectedUserId!==String(id))return;
  try{
   const d=await api("user/action",{method:"POST",body:JSON.stringify(payload)});
   message(d.message||"Amal bajarildi.");
-  await openUser(id);await load();
+  if(ownerSelectedUserId===String(id))await openUser(id);
+  await load();
  }catch(e){message(e.message,true)}
 }
 let overviewLoading=false,lastOverviewSuccess=null;
