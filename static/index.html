@@ -1768,11 +1768,31 @@ function tagsInto(el, u) {
 }
 function userRow(u, sub) {
   const r = ah("div", "ur"), nn = ah("div", "unn"), b = ah("b", null, u.name || "Noma'lum");
+  r.dataset.uid = String(u.id);
   tagsInto(b, u);
   nn.append(b, ah("small", null, sub || ("ID " + u.id + " · ❤ " + fmt(u.hearts || 0) + " · ⭐ " + (u.level || 1))));
   r.append(mkAvatar({ id: u.id, name: u.name || "?", photo: u.photo || "" }, 38), nn);
   r.onclick = () => openUser(u.id);
   return r;
+}
+function updateAdminProfile(m) {
+  if (admUser && admUser.id === m.id) {
+    admUser.name = m.name || admUser.name;
+    admUser.photo = m.photo || "";
+    renderAdm();
+    return;
+  }
+  $("admbody").querySelectorAll(".ur").forEach(row => {
+    if (row.dataset.uid !== String(m.id)) return;
+    const avatar = row.querySelector(".av");
+    if (avatar) setAvatarContent(avatar, m);
+    const label = row.querySelector(".unn b");
+    if (label) {
+      const textNode = Array.from(label.childNodes).find(node => node.nodeType === 3);
+      if (textNode) textNode.nodeValue = m.name || "Noma'lum";
+      else label.insertBefore(document.createTextNode(m.name || "Noma'lum"), label.firstChild);
+    }
+  });
 }
 function openUser(id) {
   aSend("user", { id }, m => {
@@ -2447,6 +2467,7 @@ function handleMsg(e) {
   else if (m.t === "daily_claim") { dailyPending=false; dailyButton.disabled=false; dailyMessage.textContent=m.ok?"Mukofot olindi!":"Bugungi bonus mavjud emas."; if(m.ok){dailyButton.disabled=true;addFeed("🎁","","Bonus: +"+m.amount+" ❤️");setTimeout(()=>{if(dailyDialog.open)dailyDialog.close();},850);} }
   else if (m.t === "top") renderTop(m.users, m.rank);
   else if (m.t === "state") onState(m);
+  else if (m.t === "profile_changed") updateAdminProfile(m);
   else if (m.t === "spin") startSpin(m);
   else if (m.t === "result") showResult(m);
   else if (m.t === "chat") { if (!(m.id && blocked.has(m.id))) addFeed("💬", m.name, m.text); }
