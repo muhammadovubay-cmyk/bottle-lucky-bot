@@ -209,7 +209,7 @@ def level_of(xp: int) -> int:
 
     return 1 + int((max(xp, 0) / 10) ** 0.5)
 
-def touch_user(uid: int, name: str, photo: str, manual_daily: bool = False) -> int:
+def touch_user(uid: int, name: str, photo: str, manual_daily: bool = False, update_profile: bool = True) -> int:
     """Foydalanuvchini yaratadi/yangilaydi va bonusni atomik beradi."""
 
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
@@ -258,15 +258,16 @@ def touch_user(uid: int, name: str, photo: str, manual_daily: bool = False) -> i
                 else 0
             )
 
-            # Bo'sh photo Telegram rasmini bermagan bo'lishi mumkin.
-            # Faqat tasdiqlangan, o'zgargan profil maydonlarini yozamiz.
-            _db.execute(
-                """
-                UPDATE users SET name=?, photo=COALESCE(NULLIF(?, ''), photo)
-                WHERE id=? AND (name IS NOT ? OR (? <> '' AND photo IS NOT ?))
-                """,
-                (name, photo, uid, name, photo, photo)
-            )
+            # Eski WebApp initData qayta ulanishda eskirgan bo'lishi mumkin.
+            # Profilni yangilash alohida, Telegram Bot API tasdig'i bilan bajariladi.
+            if update_profile:
+                _db.execute(
+                    """
+                    UPDATE users SET name=?, photo=COALESCE(NULLIF(?, ''), photo)
+                    WHERE id=? AND (name IS NOT ? OR (? <> '' AND photo IS NOT ?))
+                    """,
+                    (name, photo, uid, name, photo, photo)
+                )
             _db.execute(
                 """
                 UPDATE users SET hearts=hearts+?, last_seen=?, last_bonus=?
@@ -283,6 +284,43 @@ def touch_user(uid: int, name: str, photo: str, manual_daily: bool = False) -> i
     except Exception:
         _db.rollback()
         raise
+
+
+def update_telegram_profile(uid: int, name=None, photo=None) -> bool:
+    """Telegram Bot API'dan olingan profil ma'lumotlarini atomik yangilaydi.
+
+    None — maydonni o'zgartirmaslik; bo'sh photo — avatar olib tashlanganini bildiradi.
+    """
+    if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        raise ValueError("Foydalanuvchi ID noto'g'ri")
+
+    fields = []
+    values = []
+    if name is not None:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Foydalanuvchi nomi noto'g'ri")
+        fields.append("name=?")
+        values.append(name.strip()[:100])
+    if photo is not None:
+        if not isinstance(photo, str):
+            raise ValueError("Rasm ma'lumoti noto'g'ri")
+        fields.append("photo=?")
+        values.append(photo[:500])
+    if not fields:
+        return False
+
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        cur = _db.execute(
+            "UPDATE users SET " + ", ".join(fields) + " WHERE id=?",
+            (*values, uid),
+        )
+        _db.commit()
+        return cur.rowcount > 0
+    except Exception:
+        _db.rollback()
+        raise
+
 
 def daily_bonus_status(uid: int) -> dict:
     """UTC kunlik bonus holati; balansni o'zgartirmaydi."""
