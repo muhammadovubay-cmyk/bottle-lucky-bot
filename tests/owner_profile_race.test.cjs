@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync('static/kabinet.html', 'utf8');
 const start = html.indexOf('let ownerProfileSeq=');
-const end = html.indexOf('let overviewLoading=', start);
+const end = html.indexOf('// EGA_REQUEST_GATE_START', start);
 assert.ok(start >= 0 && end > start, 'Profile/action source boundaries missing');
 const source = html.slice(start, end);
 const pending = [], messages = [], rendered = [];
