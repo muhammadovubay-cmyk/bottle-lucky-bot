@@ -1101,3 +1101,56 @@ class OwnerApiPermissionHttpStatusTests(unittest.IsolatedAsyncioTestCase):
             response=await main.owner_api_review(FakeRequest({"award_id":1,"decision":"reject"}))
         self.assertEqual(response.status,403)
         self.assertEqual(json.loads(response.text)["error"],"owner role revoked")
+
+
+class TelegramBroadcastAuditTests(unittest.IsolatedAsyncioTestCase):
+    async def test_broadcast_records_sent_failed_and_total_counts(self):
+        actor_id = 991188
+
+        async def send_message(target_id, text):
+            if target_id == 2:
+                raise RuntimeError("Telegram delivery failed")
+
+        bot = type("FakeBot", (), {"send_message": AsyncMock(side_effect=send_message)})()
+        ws = type("FakeWebSocket", (), {"send_str": AsyncMock()})()
+
+        with patch.object(main, "BOT", bot), \\
+             patch.object(main.db, "all_user_ids", return_value=[1, 2, 3]), \\
+             patch.object(main.db, "log_action") as audit, \\
+             patch.object(main.asyncio, "sleep", new=AsyncMock()):
+            await main.run_tg_broadcast(ws, 77, "Audit test", actor_id)
+
+        audit.assert_called_once_with(
+            actor_id,
+            "tgbroadcast_result",
+            None,
+            "status=completed; sent=2; failed=1; total=3",
+        )
+        bot.send_message.assert_has_awaits([
+            unittest.mock.call(1, "Audit test"),
+            unittest.mock.call(2, "Audit test"),
+            unittest.mock.call(3, "Audit test"),
+        ])
+        payload = json.loads(ws.send_str.await_args.args[0])
+        self.assertEqual(payload["status"], "completed")
+        self.assertEqual(payload["sent"], 2)
+        self.assertEqual(payload["failed"], 1)
+        self.assertEqual(payload["total"], 3)
+
+    async def test_broadcast_records_unexpected_failure(self):
+        actor_id = 991187
+        ws = type("FakeWebSocket", (), {"send_str": AsyncMock()})()
+
+        with patch.object(main.db, "all_user_ids", side_effect=RuntimeError("DB unavailable")), \\
+             patch.object(main.db, "log_action") as audit:
+            await main.run_tg_broadcast(ws, 78, "Audit failure test", actor_id)
+
+        audit.assert_called_once_with(
+            actor_id,
+            "tgbroadcast_result",
+            None,
+            "status=failed; sent=0; failed=0; total=0",
+        )
+        payload = json.loads(ws.send_str.await_args.args[0])
+        self.assertEqual(payload["status"], "failed")
+        self.assertEqual(payload["total"], 0)
