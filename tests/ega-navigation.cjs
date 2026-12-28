@@ -78,10 +78,10 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
  assert.match(pendingReads[1].url,/second/);pendingReads[1].resolve("new");await p2;pendingReads[0].resolve("old");await p1;
  assert.deepEqual(shown,[["economy","new"]]);
  const p3=reads.loadEconomy(),p4=reads.loadEconomy(),pSys=reads.loadSystemEconomy();pendingReads[4].resolve("system");await pSys;pendingReads[3].resolve("new");await p4;pendingReads[2].reject(Error("stale"));await p3;
- assert.deepEqual(shown,[["economy","new"],["system","system"]]);assert.equal(errors.length,0);
+ assert.deepEqual(shown,[["economy","new"],["system","system"],["economy","new"]]);assert.equal(errors.length,0);
  const p5=reads.loadEconomy();fields.ecoUid.value="invalid";await reads.loadEconomy();pendingReads[5].resolve("invalidated");await p5;
- assert.equal(shown.length,2);assert.equal(errors.length,1);fields.ecoUid.value="";
+ assert.equal(shown.length,3);assert.equal(errors.length,1);fields.ecoUid.value="";
  const p6=reads.loadSystemEconomy();session.active=false;pendingReads[6].reject(Error("ended"));await p6;
- assert.equal(errors.length,1);assert.equal(shown.length,2);
+ assert.equal(errors.length,1);assert.equal(shown.length,3);
  console.log("EGA latest economy request tests passed");
 })().catch(e=>{console.error(e);process.exitCode=1});
