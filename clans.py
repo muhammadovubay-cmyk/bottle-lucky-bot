@@ -1,7 +1,7 @@
 """Klanlar: yaratish, qo'shilish, chiqish, a'zolarni chiqarish va klanlar reytingi.
 
 Qoidalar va xavfsizlik:
-- klan yaratish CREATE_COST yurak (yo'qoladi), bir o'yinchi faqat bitta klanda bo'lishi mumkin;
+- klan yaratish sozlanadigan yurak miqdori (yo'qoladi), bir o'yinchi faqat bitta klanda bo'lishi mumkin;
 - klanda ko'pi bilan MAX_MEMBERS a'zo; klan ochiq (hamma qo'shila oladi);
 - chiqqan yoki chiqarilgan o'yinchi LEAVE_COOLDOWN soat boshqa klanga qo'shila olmaydi ("sakrab yurish"ga qarshi);
 - faqat lider a'zolarni chiqara oladi; lider chiqsa, lavozim eng eski a'zoga o'tadi, a'zo qolmasa klan o'chadi;
@@ -15,7 +15,6 @@ import time
 
 import db
 
-CREATE_COST = 100
 MAX_MEMBERS = 20
 LEAVE_COOLDOWN = 24 * 3600
 ICONS = ("🏰", "⚔️", "🐉", "🦁", "🔥", "⭐", "🍀", "🦅")
