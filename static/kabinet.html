@@ -384,7 +384,7 @@ const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
 function endOwnerSession(){overviewGate.invalidate();if(refreshTimer!==null){clearInterval(refreshTimer);refreshTimer=null;}}
-async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){endOwnerSession();message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
+async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){if(overviewGate.active()){endOwnerSession();message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true)}throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
 // EGA_NAVIGATION_START
 const CABINET_VIEWS=Object.freeze({
  overview:{panels:["metrics","overview-quick","overview-summary"]},
@@ -777,7 +777,7 @@ function showLoggedOut(){
 $("logout").onclick=async()=>{
  const button=$("logout");button.disabled=true;
  try{await api("logout",{method:"POST",body:"{}"});showLoggedOut()}
- catch(e){button.disabled=false;message(e.message,true)}
+ catch(e){if(!overviewGate.active()){showLoggedOut();return}button.disabled=false;message(e.message,true)}
 };
 refreshTimer=setInterval(load,15000);load();
 </script>
