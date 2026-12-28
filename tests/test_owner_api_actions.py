@@ -448,7 +448,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class OwnerSessionHttpBoundaryTests(unittest.TestCase):
+class OwnerSessionHttpBoundaryTests(unittest.IsolatedAsyncioTestCase):
     OWNER = 991104
 
     def setUp(self):
@@ -507,7 +507,7 @@ class OwnerSessionHttpBoundaryTests(unittest.TestCase):
         class Request:
             query = {"token": ""}
 
-        with self.assertRaises(web.HTTPForbidden):
+        with self.assertRaises(main.web.HTTPForbidden):
             await main.owner_login(Request())
 
         Request.query = {"token": "already-used"}
