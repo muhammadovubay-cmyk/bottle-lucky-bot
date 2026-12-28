@@ -152,7 +152,7 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
 }
 
 {
- const reasonLabel=script.match(/const reasonLabel=el\("label","", "Amal sababi \(majburiy\)"\)/);
+ const reasonLabel=script.match(/const reasonLabel=el\("label","","Amal sababi \(majburiy\)"\)/);
  assert.ok(reasonLabel,"Dynamic action reason must have a visible label");
  assert.match(script,/reasonLabel\.htmlFor\s*=\s*"actionReason"/,"Reason label must be associated with its input");
  assert.match(script,/const field=\(label,id,value\)=>\{[^}]*l\.htmlFor=id;/,"Generated numeric input labels must be associated with their inputs");
