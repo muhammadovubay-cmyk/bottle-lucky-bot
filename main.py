@@ -757,7 +757,13 @@ async def handle_admin(ws, uid: int, data: dict):
                 except Exception:
                     log.exception("Ban saqlandi, ammo online foydalanuvchini chiqarish bajarilmadi (uid=%s)", tid)
         elif a == "kick":
-            db.log_action(uid, a, tid)
+            try:
+                db.admin_kick_action(uid, tid)
+            except (ValueError, TypeError, OverflowError, PermissionError) as e:
+                return await out(err=str(e))
+            except Exception:
+                log.exception("Kick vakolati va auditini tekshirish bajarilmadi (actor=%s, target=%s)", uid, tid)
+                return await out(err="O'yinchini chiqarish vaqtincha bajarilmadi")
             await kick_online(tid, "Admin sizni o'yindan chiqardi")
         elif a == "delete_user":
             try:
