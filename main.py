@@ -1793,6 +1793,26 @@ async def owner_api_economy_export(request):
                                  headers={"Cache-Control": "no-store"})
 
 
+OWNER_PRICE_KEYS = ("clan_create_cost", "tournament_entry_fee")
+
+async def owner_api_prices(request):
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "Ruxsat yo'q"}, status=401)
+    if request.method == "GET":
+        return web.json_response({k: db.get_setting(k) for k in OWNER_PRICE_KEYS})
+    try:
+        data = await request.json()
+        key, value = data.get("key"), data.get("value")
+        if key not in OWNER_PRICE_KEYS or isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 100000:
+            raise ValueError("Narx 1–100000 oralig'ida bo'lishi kerak")
+        db.admin_set_setting(uid, key, value)
+        return web.json_response({k: db.get_setting(k) for k in OWNER_PRICE_KEYS})
+    except PermissionError:
+        return web.json_response({"error": "Ruxsat yo'q"}, status=403)
+    except (ValueError, TypeError, AttributeError):
+        return web.json_response({"error": "Noto'g'ri narx"}, status=400)
+
 async def owner_api_limits(request):
     uid = owner_session_uid(request)
     if uid is None:
@@ -1939,6 +1959,8 @@ async def main():
     app.router.add_get("/kabinet/api/economy/system/export", owner_api_economy_system_export)
     app.router.add_get("/kabinet/api/economy/export", owner_api_economy_export)
     app.router.add_post("/kabinet/api/user/action", owner_api_user_action)
+    app.router.add_get("/kabinet/api/prices", owner_api_prices)
+    app.router.add_post("/kabinet/api/prices", owner_api_prices)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
     app.router.add_post("/kabinet/api/logout", owner_api_logout)
