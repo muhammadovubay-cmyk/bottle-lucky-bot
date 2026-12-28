@@ -146,9 +146,7 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
 {
  const messageLine=script.split("\n").find(x=>x.startsWith("function message("));
  assert.ok(messageLine&&messageLine.includes('if(!node)return'),"Notice updates must tolerate logged-out DOM");
- const exportLine=script.split("\n").find(x=>x.startsWith("function exportEconomy("));
- const systemExportLine=script.split("\n").find(x=>x.startsWith("function exportSystemEconomy("));
- assert.ok(exportLine&&exportLine.includes("if(!overviewGate.active())return"),"Economy export must stop after logout");
- assert.ok(systemExportLine&&systemExportLine.includes("if(!overviewGate.active())return"),"System economy export must stop after logout");
+ assert.match(script,/function exportEconomy\(\)\{\s*if\(!overviewGate\.active\(\)\)return;/,"Economy export must stop after logout");
+ assert.match(script,/function exportSystemEconomy\(\)\{\s*if\(!overviewGate\.active\(\)\)return;/,"System economy export must stop after logout");
  console.log("Post-logout UI and export guard tests passed");
 }
