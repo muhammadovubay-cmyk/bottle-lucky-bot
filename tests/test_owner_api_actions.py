@@ -142,6 +142,54 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
             db._db.execute("DELETE FROM staff_awards WHERE id=?", (award_id,))
             db._db.commit()
 
+    async def test_invalid_json_shapes_are_rejected_without_mutation(self):
+        old_hearts = db.get_setting("staff_daily_hearts")
+        old_xp = db.get_setting("staff_daily_xp")
+        cur = db._db.execute(
+            """INSERT INTO staff_awards(ts,staff_id,target_id,kind,amount,reason,status)
+               VALUES(?,?,?,?,?,?, 'pending')""",
+            (int(time.time()), self.STAFF, self.PLAYER, "hearts", 8, "JSON test"),
+        )
+        award_id = cur.lastrowid
+        db._db.commit()
+
+        class InvalidJsonRequest(FakeRequest):
+            def __init__(self, content_type, error=None, payload=None):
+                self.content_type = content_type
+                self.error = error
+                self.payload = payload
+
+            async def json(self):
+                if self.error:
+                    raise self.error
+                return self.payload
+
+        try:
+            cases = (
+                InvalidJsonRequest("text/plain", payload={"target_id": self.PLAYER}),
+                InvalidJsonRequest("application/json", error=ValueError("bad json")),
+                InvalidJsonRequest("application/json", payload=[]),
+            )
+            for request in cases:
+                with self.subTest(content_type=request.content_type, payload=request.payload):
+                    action = await main.owner_api_user_action(request)
+                    limits = await main.owner_api_limits(request)
+                    review = await main.owner_api_review(request)
+                    self.assertEqual(action.status, 400)
+                    self.assertEqual(limits.status, 400)
+                    self.assertEqual(review.status, 400)
+
+            self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
+            self.assertEqual(db.get_setting("staff_daily_hearts"), old_hearts)
+            self.assertEqual(db.get_setting("staff_daily_xp"), old_xp)
+            row = db._db.execute(
+                "SELECT status FROM staff_awards WHERE id=?", (award_id,)
+            ).fetchone()
+            self.assertEqual(row["status"], "pending")
+        finally:
+            db._db.execute("DELETE FROM staff_awards WHERE id=?", (award_id,))
+            db._db.commit()
+
     async def test_untrusted_origin_is_rejected_without_mutation(self):
         with patch.object(main, "owner_origin_ok", return_value=False):
             response = await self.call_action({
