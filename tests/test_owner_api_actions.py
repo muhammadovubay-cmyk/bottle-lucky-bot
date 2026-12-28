@@ -1014,3 +1014,37 @@ class OwnerApiDataErrorBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status,403)
         self.assertEqual(json.loads(response.text)["error"],"Ruxsat yo'q")
         self.assertNotIn("internal role detail",response.text)
+
+
+class OwnerApiPermissionHttpStatusTests(unittest.IsolatedAsyncioTestCase):
+    OWNER = 991181
+    PLAYER = 991180
+
+    async def asyncSetUp(self):
+        self.auth=patch.object(main,"owner_session_uid",return_value=self.OWNER)
+        self.origin=patch.object(main,"owner_origin_ok",return_value=True)
+        self.exists=patch.object(db,"user_exists",return_value=True)
+        self.target_role=patch.object(db,"role_of",return_value=None)
+        for p in (self.auth,self.origin,self.exists,self.target_role):
+            p.start()
+            self.addCleanup(p.stop)
+
+    async def test_user_action_permission_failure_returns_403(self):
+        with patch.object(db,"owner_user_action",side_effect=PermissionError("owner role revoked")):
+            response=await main.owner_api_user_action(FakeRequest({
+                "target_id":self.PLAYER,"action":"ban","reason":"Tekshiruv sababi"
+            }))
+        self.assertEqual(response.status,403)
+        self.assertEqual(json.loads(response.text)["error"],"owner role revoked")
+
+    async def test_limits_permission_failure_returns_403(self):
+        with patch.object(db,"set_staff_limits",side_effect=PermissionError("owner role revoked")):
+            response=await main.owner_api_limits(FakeRequest({"hearts":10,"xp":20}))
+        self.assertEqual(response.status,403)
+        self.assertEqual(json.loads(response.text)["error"],"owner role revoked")
+
+    async def test_award_review_permission_failure_returns_403(self):
+        with patch.object(db,"staff_award_review",side_effect=PermissionError("owner role revoked")):
+            response=await main.owner_api_review(FakeRequest({"award_id":1,"decision":"reject"}))
+        self.assertEqual(response.status,403)
+        self.assertEqual(json.loads(response.text)["error"],"owner role revoked")
