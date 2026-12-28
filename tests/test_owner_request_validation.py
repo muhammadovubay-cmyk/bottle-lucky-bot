@@ -62,6 +62,12 @@ class OwnerJsonRequestTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "hajmi"):
             await security.read_json_object(request)
 
+    async def test_rejects_excessively_nested_json(self):
+        raw = b'{"value":' + (b"[" * 2000) + b"0" + (b"]" * 2000) + b"}"
+        request = FakeRequest(raw=raw)
+        with self.assertRaisesRegex(ValueError, "JSON formati"):
+            await security.read_json_object(request)
+
 
 if __name__ == "__main__":
     unittest.main()
