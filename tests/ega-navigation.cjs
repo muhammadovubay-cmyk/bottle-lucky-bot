@@ -85,3 +85,26 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
  assert.equal(errors.length,1);assert.equal(shown.length,3);
  console.log("EGA latest economy request tests passed");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+
+{
+ const start=script.indexOf("let ownerUserSeq=0;"),end=script.indexOf("let ownerProfileSeq=",start);
+ assert.ok(start>=0&&end>start);
+ const source=script.slice(start,end);
+ const session={active:true},pending=[],messages=[],rendered=[];
+ const fields={userQuery:{value:"a"},userResults:{replaceChildren(){},append(){}}};
+ const el=(tag,cls,text)=>({tag,cls,text,append(){}});
+ const api=url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject}));
+ const fn=new Function("ownerSessionReadActive","api","$","el","renderUsers","message",source+";return searchUsers");
+ const search=fn(()=>session.active,api,id=>fields[id],el,users=>rendered.push(users),(...args)=>messages.push(args));
+ (async()=>{
+  const first=search();fields.userQuery.value="b";const second=search();
+  pending[1].resolve({users:["new"],total:1});await second;
+  pending[0].reject(Error("old"));await first;
+  assert.deepEqual(rendered,[["new"]]);assert.equal(messages.length,1);
+  const third=search();session.active=false;pending[2].resolve({users:["late"]});await third;
+  assert.deepEqual(rendered,[["new"]]);assert.equal(messages.length,1);
+  await search();assert.equal(pending.length,3);
+  console.log("Owner search session tests passed");
+ })().catch(e=>{console.error(e);process.exitCode=1});
+}
