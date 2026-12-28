@@ -293,6 +293,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 @media(max-width:359px){
  .economy-filters{grid-template-columns:minmax(0,1fr)}
 }
+.nav-panel[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -311,7 +312,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  <button class="nav-btn" data-view="economy"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20v-5h3v5zm6 0V9h4v11zm7 0V4h3v16z"/></svg></span><span>Iqtisodiyot</span></button>
 </nav>
 <section class="grid nav-panel active" data-panel="overview" id="metrics"></section>
-<section class="section card nav-panel" data-panel="players">
+<section class="section card nav-panel" data-panel="players" id="players-panel">
  <div class="section-head"><h2>👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
  <div class="limits" style="grid-template-columns:1fr auto">
   <div class="field"><label for="userQuery">O'yinchi qidirish</label><input id="userQuery" type="search" enterkeyhint="search" autocomplete="off" maxlength="40" placeholder="Ism yoki Telegram ID"></div>
@@ -320,7 +321,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  <div id="userResults" class="rows" style="margin-top:12px"><div class="empty">Qidiruv uchun ism yoki ID kiriting.</div></div>
  <div id="userDetail" style="margin-top:12px"></div>
 </section>
-<section class="section card nav-panel" data-panel="limits">
+<section class="section card nav-panel" data-panel="limits" id="limits-panel">
  <div class="section-head"><h2>⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
  <div class="limits">
   <div class="field"><label for="heartLimit">❤️ Yurak limiti / xodim</label><input id="heartLimit" type="number" min="0" max="100000" value="100"></div>
@@ -329,19 +330,19 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  </div>
  <div class="hint" style="margin-top:10px">Limitdan oshgan mukofotlar EGA tasdig'isiz o'yinchiga berilmaydi.</div>
 </section>
-<section class="section card nav-panel active" data-panel="overview">
+<section class="section card nav-panel active" data-panel="overview" id="overview-summary">
  <div class="section-head"><h2>📊 Xodimlar hisoboti</h2><span class="hint">Bugungi jami mukofotlar</span></div>
  <div id="staffSummary" class="rows"></div>
 </section>
-<section class="section card nav-panel" data-panel="pending">
+<section class="section card nav-panel" data-panel="pending" id="pending-panel">
  <div class="section-head"><h2>⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
  <div id="pending" class="rows"></div>
 </section>
-<section class="section card nav-panel" data-panel="history">
+<section class="section card nav-panel" data-panel="history" id="history-panel">
  <div class="section-head"><h2>📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
  <div id="history" class="rows"></div>
 </section>
-<section class="section card nav-panel" data-panel="economy">
+<section class="section card nav-panel" data-panel="economy" id="economy-panel">
  <div class="section-head"><h2>💳 Yagona iqtisodiy tranzaksiyalar</h2><span class="hint">Yurak va XP · faqat EGA</span></div>
  <div class="economy-filters">
   <div class="field"><label for="ecoUid">O'yinchi Telegram ID</label><input id="ecoUid" type="number" inputmode="numeric" min="1" placeholder="Barchasi"></div>
@@ -372,18 +373,57 @@ const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
 async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
-function showView(view){
- const allowed=["overview","players","limits","pending","history","economy"];
- if(!allowed.includes(view))view="overview";
- document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
- document.querySelectorAll(".nav-btn").forEach(b=>{const active=b.dataset.view===view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
- if(view==="players")searchUsers();
- if(view==="economy"){loadEconomy(true);loadSystemEconomy(true);}
-}
-$("cabinetNav").addEventListener("click",e=>{
- const b=e.target.closest("[data-view]");
- if(b)showView(b.dataset.view);
+// EGA_NAVIGATION_START
+const CABINET_VIEWS=Object.freeze({
+ overview:{panels:["metrics","overview-summary"]},
+ players:{panels:["players-panel"]},
+ limits:{panels:["limits-panel"]},
+ pending:{panels:["pending-panel"]},
+ history:{panels:["history-panel"]},
+ economy:{panels:["economy-panel"]}
 });
+function createCabinetNavigation(nav,panels,handlers){
+ const buttons=Array.from(nav.querySelectorAll("[data-view]"));
+ const panelList=Array.from(panels);
+ const byId=new Map(panelList.map(p=>[p.id,p]));
+ const keys=Object.keys(CABINET_VIEWS);
+ const valid=keys.every(key=>{
+  const config=CABINET_VIEWS[key];
+  return buttons.filter(b=>b.dataset.view===key).length===1&&config.panels.every(id=>byId.has(id)&&byId.get(id).dataset.panel===key);
+ })&&buttons.length===keys.length&&new Set(panelList.map(p=>p.id)).size===panelList.length&&panelList.length===keys.reduce((n,key)=>n+CABINET_VIEWS[key].panels.length,0);
+ if(!valid)return null;
+ let current=null;
+ function show(view){
+  if(typeof view!=="string"||!Object.hasOwn(CABINET_VIEWS,view))return false;
+  if(current===view)return true;
+  panelList.forEach(p=>{
+   const active=p.dataset.panel===view;
+   p.classList.toggle("active",active);
+   p.hidden=!active;
+  });
+  buttons.forEach(b=>{
+   const active=b.dataset.view===view;
+   b.classList.toggle("active",active);
+   if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
+  });
+  current=view;
+  if(typeof handlers[view]==="function")handlers[view]();
+  return true;
+ }
+ buttons.forEach(b=>b.setAttribute("aria-controls",CABINET_VIEWS[b.dataset.view].panels.join(" ")));
+ nav.addEventListener("click",event=>{
+  const button=event.target.closest("[data-view]");
+  if(button&&buttons.includes(button))show(button.dataset.view);
+ });
+ return {show,getCurrent:()=>current};
+}
+// EGA_NAVIGATION_END
+const cabinetNavigation=createCabinetNavigation($("cabinetNav"),document.querySelectorAll("[data-panel]"),{
+ players:()=>searchUsers(),
+ economy:()=>{loadEconomy(true);loadSystemEconomy(true);}
+});
+function showView(view){return cabinetNavigation?cabinetNavigation.show(view):false;}
+if(cabinetNavigation)showView("overview");
 function render(data){
  const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
  if(!$("metrics").children.length){
