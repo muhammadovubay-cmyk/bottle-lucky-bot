@@ -1459,6 +1459,11 @@ def owner_user_action(admin: int, target: int, action: str, reason: str,
         raise ValueError("Noma'lum boshqaruv amali")
     try:
         _db.execute("BEGIN IMMEDIATE")
+        # Vakolatni aynan amal bajariladigan tranzaksiya ichida tekshiramiz:
+        # EGA huquqi bekor qilingan bo'lsa, avvalgi HTTP sessiya tekshiruvi
+        # asosida moderatsiya yoki balans o'zgarishi bajarilmasin.
+        if role_of(admin) != "owner":
+            raise PermissionError("O'yinchi boshqaruvi faqat EGA uchun")
         row = _db.execute("SELECT hearts,xp FROM users WHERE id=?", (target,)).fetchone()
         if row is None:
             raise ValueError("O'yinchi topilmadi")
