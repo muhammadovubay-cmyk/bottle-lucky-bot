@@ -30,7 +30,7 @@ assert.equal(metrics({users:2,active_24h:3}).share,null);
 assert.equal(metrics({users:2,active_24h:3}).values[1],null);
 for(const bad of [-1,1.5,"4",NaN,Infinity,Number.MAX_SAFE_INTEGER+1])assert.equal(metrics({users:bad,active_24h:0}).share,null);
 assert.equal(metrics({users:5,active_24h:5}).share,100);
-assert.ok(script.includes("initOverview();\n const started=Date.now()"));
+assert.ok(script.includes("try{\n  initOverview();\n  const d=await api(\"data\")"));
 console.log("EGA overview tests passed");
 
 const quickSource=script.slice(script.indexOf("function bindOverviewQuickActions"),script.indexOf('bindOverviewQuickActions($'));
@@ -47,3 +47,13 @@ assert.equal(selected.length,2);
 for(const view of ["players","pending","history","limits"])assert.ok(html.includes('data-quick-view="'+view+'"'));
 assert.ok(html.includes('$("quickPending").hidden=pending.length===0'));
 console.log("EGA quick actions tests passed");
+
+const gateSource=script.split("// EGA_REQUEST_GATE_START")[1].split("// EGA_REQUEST_GATE_END")[0];
+const makeGate=vm.runInNewContext(gateSource+";createOverviewGate");
+const gate=makeGate(),first=gate.begin();
+assert.ok(gate.current(first));assert.equal(gate.begin(),null);
+gate.finish(first);const second=gate.begin();assert.ok(gate.current(second));assert.equal(gate.current(first),false);
+gate.finish(first);assert.equal(gate.begin(),null);
+gate.invalidate();assert.equal(gate.current(second),false);assert.equal(gate.begin(),null);
+assert.ok(script.includes("endOwnerSession();message(\"Sessiya tugagan."));
+console.log("EGA session gate tests passed");
