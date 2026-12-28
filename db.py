@@ -1294,6 +1294,31 @@ def admin_moderation_action(admin: int, target: int, action: str,
         _db.rollback()
         raise
 
+
+def admin_kick_action(admin: int, target: int) -> None:
+    """Kick vakolati, himoyalangan nishon va auditni bitta tranzaksiyada tekshiradi."""
+    for value, label in ((admin, "Admin"), (target, "Foydalanuvchi")):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{label} ID noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        actor_role = role_of(admin)
+        if actor_role not in ("owner", "admin", "chief"):
+            raise PermissionError("Kick qilish huquqi yo'q")
+        target_role = role_of(target)
+        if target_role == "owner":
+            raise PermissionError("EGA hisobini o'yindan chiqarib bo'lmaydi")
+        if target_role in ("admin", "chief") and actor_role != "owner":
+            raise PermissionError("Xodim hisobini faqat EGA o'yindan chiqarishi mumkin")
+        exists = _db.execute("SELECT 1 FROM users WHERE id=?", (target,)).fetchone()
+        if exists is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+        _insert_admin_log(admin, "kick", target, "")
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
 def is_banned(uid: int):
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         return False, ""
