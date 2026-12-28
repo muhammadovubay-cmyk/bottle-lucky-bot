@@ -986,3 +986,31 @@ class AdminAuthorizedAuditTests(unittest.TestCase):
         self.assertEqual(db._db.execute(
             "SELECT COUNT(*) FROM admin_log WHERE admin=? AND action='announce'",(self.ADMIN,)
         ).fetchone()[0],0)
+
+
+class OwnerApiDataErrorBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    OWNER = 991182
+
+    async def asyncSetUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        self.auth=patch.object(main,"owner_session_uid",return_value=self.OWNER)
+        self.auth.start()
+        self.addCleanup(self.auth.stop)
+
+    async def asyncTearDown(self):
+        db.OWNER_IDS.discard(self.OWNER)
+
+    async def test_overview_database_failure_returns_generic_json_error(self):
+        with patch.object(db,"stats",side_effect=RuntimeError("private database detail")):
+            response=await main.owner_api_data(FakeRequest({}))
+        self.assertEqual(response.status,500)
+        payload=json.loads(response.text)
+        self.assertEqual(payload["error"],"Kabinet ma'lumotlari vaqtincha yuklanmadi")
+        self.assertNotIn("private database detail",response.text)
+
+    async def test_revoked_owner_role_returns_forbidden_json(self):
+        with patch.object(db,"staff_award_report",side_effect=PermissionError("internal role detail")):
+            response=await main.owner_api_data(FakeRequest({}))
+        self.assertEqual(response.status,403)
+        self.assertEqual(json.loads(response.text)["error"],"Ruxsat yo'q")
+        self.assertNotIn("internal role detail",response.text)
