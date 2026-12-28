@@ -1659,10 +1659,18 @@ async def owner_api_data(request):
     uid = owner_session_uid(request)
     if uid is None:
         return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
-    return web.json_response(
-        {"stats": db.stats(), "report": db.staff_award_report(uid)},
-        headers={"Cache-Control": "no-store"},
-    )
+    try:
+        payload = {"stats": db.stats(), "report": db.staff_award_report(uid)}
+        return web.json_response(payload, headers={"Cache-Control": "no-store"})
+    except PermissionError:
+        return web.json_response({"error": "Ruxsat yo'q"}, status=403, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA kabineti umumiy ma'lumotlarini yuklash xatosi")
+        return web.json_response(
+            {"error": "Kabinet ma'lumotlari vaqtincha yuklanmadi"},
+            status=500,
+            headers={"Cache-Control": "no-store"},
+        )
 
 
 async def owner_api_economy(request):
