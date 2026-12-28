@@ -683,6 +683,59 @@ class OwnerSessionHttpBoundaryTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(main.web.HTTPForbidden):
                 await main.owner_login(Request())
 
+
+    async def test_logout_revokes_active_session_and_clears_cookie(self):
+        raw = "owner-session-logout-test"
+        session_hash = __import__("hashlib").sha256(raw.encode()).hexdigest()
+        db.create_owner_session(session_hash, self.OWNER, int(time.time()) + 3600)
+
+        class Request:
+            cookies = {"owner_session": raw}
+
+        with patch.object(main, "owner_origin_ok", return_value=True):
+            response = await main.owner_api_logout(Request())
+
+        self.assertEqual(response.status, 200)
+        self.assertIsNone(db.owner_session_owner(session_hash))
+        self.assertIn("owner_session", response.cookies)
+        self.assertEqual(response.cookies["owner_session"]["max-age"], "0")
+
+    def test_login_token_is_one_time_and_expired_tokens_are_rejected(self):
+        valid_hash = "a" * 64
+        expired_hash = "b" * 64
+        db._db.execute(
+            "DELETE FROM owner_login_tokens WHERE token_hash IN (?,?)",
+            (valid_hash, expired_hash),
+        )
+        db._db.commit()
+        try:
+            now = int(time.time())
+            db.create_owner_login_token(valid_hash, self.OWNER, now + 120)
+            db.create_owner_login_token(expired_hash, self.OWNER, now - 1)
+
+            self.assertEqual(db.consume_owner_login_token(valid_hash), self.OWNER)
+            self.assertIsNone(db.consume_owner_login_token(valid_hash))
+            self.assertIsNone(db.consume_owner_login_token(expired_hash))
+        finally:
+            db._db.execute(
+                "DELETE FROM owner_login_tokens WHERE token_hash IN (?,?)",
+                (valid_hash, expired_hash),
+            )
+            db._db.commit()
+
+    def test_expired_session_is_rejected_and_removed(self):
+        session_hash = "c" * 64
+        db._db.execute("DELETE FROM owner_sessions WHERE session_hash=?", (session_hash,))
+        db._db.commit()
+        db.create_owner_session(session_hash, self.OWNER, int(time.time()) - 1)
+
+        self.assertIsNone(db.owner_session_owner(session_hash))
+        self.assertIsNone(
+            db._db.execute(
+                "SELECT 1 FROM owner_sessions WHERE session_hash=?", (session_hash,)
+            ).fetchone()
+        )
+
 class OwnerUserActionAuthorizationTests(unittest.TestCase):
     OWNER = 991199
     PLAYER = 991198
