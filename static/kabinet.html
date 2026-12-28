@@ -672,9 +672,10 @@ async function openUser(id){
   const controls=el("div","card");controls.style.marginTop="14px";
   controls.append(el("h2","","🛡️ EGA boshqaruv amallari"));
   const reasonField=el("div","field");reasonField.style.marginTop="10px";
-  reasonField.append(el("label","","Amal sababi (majburiy)"));
+  const reasonLabel=el("label","","Amal sababi (majburiy)");reasonLabel.htmlFor="actionReason";
+  reasonField.append(reasonLabel);
   const reason=el("input");reason.id="actionReason";reason.maxLength=100;reason.placeholder="Masalan: qoidabuzarlik yoki mukofot tuzatishi";reasonField.append(reason);controls.append(reasonField);
-  const field=(label,id,value)=>{const w=el("div","field"),l=el("label","",label),i=el("input");i.id=id;i.type="number";i.min="0";i.max="100000000";i.value=value;w.append(l,i);return w};
+  const field=(label,id,value)=>{const w=el("div","field"),l=el("label","",label),i=el("input");l.htmlFor=id;i.id=id;i.type="number";i.min="0";i.max="100000000";i.value=value;w.append(l,i);return w};
   const fields=el("div","limits");fields.style.marginTop="10px";
   fields.append(field("Mute muddati (daq.)","muteMinutes",60),field("Yangi yurak balansi","heartValue",u.hearts),field("Yangi XP balansi","xpValue",u.xp));controls.append(fields);
   const actions=el("div","row-actions");actions.style.marginTop="12px";
