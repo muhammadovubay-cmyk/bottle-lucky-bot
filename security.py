@@ -88,7 +88,7 @@ async def read_json_object(request):
         if str(exc) == "JSON so'rovi hajmi juda katta":
             raise
         raise ValueError("JSON formati noto'g'ri") from exc
-    except (UnicodeError, TypeError, AttributeError) as exc:
+    except (UnicodeError, TypeError, AttributeError, RecursionError) as exc:
         raise ValueError("JSON formati noto'g'ri") from exc
     if not isinstance(data, dict):
         raise ValueError("So'rov formati noto'g'ri")
