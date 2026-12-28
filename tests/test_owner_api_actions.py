@@ -767,3 +767,38 @@ class OwnerTargetRoleAuthorizationTests(unittest.TestCase):
         finally:
             db.OWNER_IDS.discard(self.TARGET)
 
+class OwnerDeleteAuthorizationTests(unittest.TestCase):
+    OWNER = 991195
+    PLAYER = 991194
+
+    def setUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (self.OWNER, self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?)", (self.OWNER, self.PLAYER))
+        db._db.commit()
+        db.touch_user(self.OWNER, "Delete Guard Owner", "")
+        db.touch_user(self.PLAYER, "Delete Guard Player", "")
+
+    def tearDown(self):
+        db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (self.OWNER, self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?)", (self.OWNER, self.PLAYER))
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+
+    def test_user_delete_rechecks_owner_role_inside_transaction(self):
+        def revoked_role(actor_id):
+            self.assertEqual(actor_id, self.OWNER)
+            self.assertTrue(db._db.in_transaction)
+            return None
+
+        with patch.object(db, "role_of", side_effect=revoked_role):
+            with self.assertRaises(PermissionError):
+                db.admin_delete_user(self.OWNER, self.PLAYER)
+
+        self.assertTrue(db.user_exists(self.PLAYER))
+        audit = db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=? AND action='delete_user'",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()
+        self.assertIsNone(audit)
+
