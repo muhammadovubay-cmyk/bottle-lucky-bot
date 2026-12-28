@@ -3,6 +3,31 @@ import json
 from urllib.parse import urlsplit
 
 MAX_JSON_BODY_BYTES = 16 * 1024
+MAX_JSON_NESTING = 64
+
+
+def _validate_json_nesting(raw_text):
+    """Reject excessive container nesting before invoking the JSON decoder."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for char in raw_text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > MAX_JSON_NESTING:
+                raise ValueError("JSON ichma-ichligi juda katta")
+        elif char in "]}":
+            depth -= 1
 
 
 def _reject_duplicate_json_keys(pairs):
@@ -79,8 +104,10 @@ async def read_json_object(request):
         raw = await request.read()
         if len(raw) > MAX_JSON_BODY_BYTES:
             raise ValueError("JSON so'rovi hajmi juda katta")
+        raw_text = raw.decode("utf-8")
+        _validate_json_nesting(raw_text)
         data = json.loads(
-            raw.decode("utf-8"),
+            raw_text,
             object_pairs_hook=_reject_duplicate_json_keys,
             parse_constant=_reject_json_constant,
         )
