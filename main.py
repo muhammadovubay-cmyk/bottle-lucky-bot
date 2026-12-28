@@ -793,19 +793,33 @@ async def handle_admin(ws, uid: int, data: dict):
         room = next((r for r in rooms if r.num == tid), None)
         if room is None:
             return await out(err="Stol topilmadi")
+        try:
+            db.admin_authorized_log(uid, a, tid, allowed_roles=("admin", "chief"))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Stol yopish auditi bajarilmadi (actor=%s, table=%s)", uid, tid)
+            return await out(err="Stolni yopish vaqtincha bajarilmadi")
         for u in list(room.order):
             await kick_online(u, "Stol admin tomonidan yopildi")
-        db.log_action(uid, a, tid)
         return await out(ok=True)
     if a == "announce":
         text = str(data.get("text", "")).strip()[:300]
         if not text:
             return await out(err="Matn bo'sh")
+        try:
+            db.admin_authorized_log(uid, a, None, text, allowed_roles=("admin", "chief"))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("E'lon auditi bajarilmadi (actor=%s)", uid)
+            return await out(err="E'lon yuborish vaqtincha bajarilmadi")
         n = 0
+        sender = db.load_user(uid)
+        sender_name = sender["name"] if sender else "Admin"
         for r in rooms:
             n += len(r.order)
-            await r.broadcast({"t": "announce", "text": text, "from": db.load_user(uid)["name"]})
-        db.log_action(uid, a, None, text)
+            await r.broadcast({"t": "announce", "text": text, "from": sender_name})
         return await out(ok=True, sent=n)
     if a == "tgbroadcast":
         text = str(data.get("text", "")).strip()[:1000]
@@ -813,7 +827,13 @@ async def handle_admin(ws, uid: int, data: dict):
             return await out(err="Matn bo'sh")
         if BOT is None:
             return await out(err="Bot ulanmagan")
-        db.log_action(uid, a, None, text)
+        try:
+            db.admin_authorized_log(uid, a, None, text, allowed_roles=("owner",))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Telegram e'lon auditi bajarilmadi (actor=%s)", uid)
+            return await out(err="Telegram e'lonini boshlash vaqtincha bajarilmadi")
         asyncio.create_task(run_tg_broadcast(ws, rid, text))
         return await out(ok=True, started=len(db.all_user_ids()))
     if a == "give_all":
