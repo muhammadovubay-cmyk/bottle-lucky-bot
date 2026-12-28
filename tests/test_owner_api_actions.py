@@ -19,8 +19,8 @@ class FakeRequest:
     def __init__(self, payload=None):
         self.payload = payload or {}
 
-    async def json(self):
-        return self.payload
+    async def read(self):
+        return json.dumps(self.payload).encode("utf-8")
 
 
 class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
