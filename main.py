@@ -1926,7 +1926,7 @@ async def main():
     if old_missions:
         log.info("Eski missiya yozuvlaridan %d tasi tozalandi", old_missions)
 
-    app = web.Application()
+    app = web.Application(client_max_size=security.MAX_JSON_BODY_BYTES)
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/health", health)
     app.router.add_get("/kabinet/login", owner_login)
