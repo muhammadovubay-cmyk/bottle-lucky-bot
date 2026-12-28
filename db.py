@@ -1464,6 +1464,8 @@ def owner_user_action(admin: int, target: int, action: str, reason: str,
         # asosida moderatsiya yoki balans o'zgarishi bajarilmasin.
         if role_of(admin) != "owner":
             raise PermissionError("O'yinchi boshqaruvi faqat EGA uchun")
+        if target in OWNER_IDS or role_of(target) in ("owner", "chief", "admin"):
+            raise PermissionError("EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi")
         row = _db.execute("SELECT hearts,xp FROM users WHERE id=?", (target,)).fetchone()
         if row is None:
             raise ValueError("O'yinchi topilmadi")
