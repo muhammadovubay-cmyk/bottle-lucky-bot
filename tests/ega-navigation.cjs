@@ -91,7 +91,7 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
  const fields={ecoUid:{value:""},ecoSource:{value:""},ecoFrom:{value:"2026-12-20"},ecoTo:{value:"2026-12-10"}};
  const notices=[],requests=[];
  const load=new Function("economyRead","$","message","api","renderEconomy",
-  "let economyOffset=0;const ECONOMY_LIMIT=30;\\n"+loadSource+"\\nreturn loadEconomy;"
+  "let economyOffset=0;const ECONOMY_LIMIT=30;\n"+loadSource+"\nreturn loadEconomy;"
  )({begin:()=>1,current:()=>true},id=>fields[id],(text,error)=>notices.push([text,error]),
   async url=>{requests.push(url);return {items:[],total:0}},()=>{});
  await load(true);
