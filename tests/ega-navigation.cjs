@@ -125,3 +125,19 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
  assert.equal(notices.length,1);assert.equal(state.active,false);
  console.log("Concurrent session expiration tests passed");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+
+(async()=>{
+ const line=script.split("\n").find(x=>x.startsWith("async function api("));assert.ok(line);
+ let active=false,calls=0;
+ const apiFn=new Function("overviewGate","endOwnerSession","message","fetch",line+";return api")({active:()=>active},()=>{},()=>{},async()=>{calls++;return {status:200,ok:true,json:async()=>({ok:true})}});
+ await assert.rejects(apiFn("limits",{method:"POST"}),/Sessiya tugagan/);
+ assert.equal(calls,0,"Inactive session must not send API requests");
+ active=true;let resolveFetch;
+ const pending=new Promise(resolve=>{resolveFetch=resolve});
+ const apiPending=new Function("overviewGate","endOwnerSession","message","fetch",line+";return api")({active:()=>active},()=>{},()=>{},()=>pending);
+ const request=apiPending("limits",{method:"POST"});active=false;
+ resolveFetch({status:200,ok:true,json:async()=>({ok:true})});
+ await assert.rejects(request,/Sessiya tugagan/);
+ console.log("Inactive session API guard tests passed");
+})().catch(e=>{console.error(e);process.exitCode=1});
