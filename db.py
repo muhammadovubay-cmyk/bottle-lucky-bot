@@ -29,6 +29,8 @@ SETTING_DEFAULTS = {
     "maintenance_msg": "Texnik ishlar olib borilmoqda. Tez orada qaytamiz!",
     "staff_daily_hearts": 100,
     "staff_daily_xp": 100,
+    "clan_create_cost": 1000,
+    "tournament_entry_fee": 500,
 }
 
 _db = sqlite3.connect(DB_PATH, check_same_thread=False)
