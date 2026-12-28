@@ -294,6 +294,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  .economy-filters{grid-template-columns:minmax(0,1fr)}
 }
 .nav-panel[hidden]{display:none!important}
+.quick-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:9px;margin:12px 0}.quick-actions .btn{text-align:left;min-height:44px}.quick-count{display:inline-block;margin-left:4px;padding:2px 7px;border-radius:12px;background:#4a3b20;color:#f2cc7d;font-size:12px}.quick-count[hidden]{display:none}.quick-actions .btn:focus-visible{outline:2px solid #d7b477;outline-offset:3px}
 </style>
 </head>
 <body>
@@ -313,7 +314,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 </nav>
 <section class="grid nav-panel active" data-panel="overview" id="metrics"></section>
 <section class="section card nav-panel" data-panel="players" id="players-panel">
- <div class="section-head"><h2>👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
+ <div class="section-head"><h2 tabindex="-1">👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
  <div class="limits" style="grid-template-columns:1fr auto">
   <div class="field"><label for="userQuery">O'yinchi qidirish</label><input id="userQuery" type="search" enterkeyhint="search" autocomplete="off" maxlength="40" placeholder="Ism yoki Telegram ID"></div>
   <button class="btn gold" id="searchUsers">Qidirish</button>
@@ -322,7 +323,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  <div id="userDetail" style="margin-top:12px"></div>
 </section>
 <section class="section card nav-panel" data-panel="limits" id="limits-panel">
- <div class="section-head"><h2>⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
+ <div class="section-head"><h2 tabindex="-1">⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
  <div class="limits">
   <div class="field"><label for="heartLimit">❤️ Yurak limiti / xodim</label><input id="heartLimit" type="number" min="0" max="100000" value="100"></div>
   <div class="field"><label for="xpLimit">⭐ XP limiti / xodim</label><input id="xpLimit" type="number" min="0" max="100000" value="100"></div>
@@ -330,16 +331,26 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  </div>
  <div class="hint" style="margin-top:10px">Limitdan oshgan mukofotlar EGA tasdig'isiz o'yinchiga berilmaydi.</div>
 </section>
+<section class="section card nav-panel active" data-panel="overview" id="overview-quick">
+ <div class="section-head"><h2>⚡ Tezkor boshqaruv</h2><span class="hint">Mavjud kabinet bo'limlariga o'tish</span></div>
+ <div class="quick-actions">
+  <button class="btn" type="button" data-quick-view="players">👥 O'yinchilar</button>
+  <button class="btn" type="button" data-quick-view="pending">⏳ Tasdiqlar <span id="quickPending" class="quick-count" hidden></span></button>
+  <button class="btn" type="button" data-quick-view="history">📜 Faoliyat jurnali</button>
+  <button class="btn" type="button" data-quick-view="limits">⚙️ Limitlar</button>
+ </div>
+ <p class="hint">Bu tugmalar bo'limlarni ochadi; hech qanday amal avtomatik bajarilmaydi.</p>
+</section>
 <section class="section card nav-panel active" data-panel="overview" id="overview-summary">
  <div class="section-head"><h2>📊 Xodimlar hisoboti</h2><span class="hint">Bugungi jami mukofotlar</span></div>
  <div id="staffSummary" class="rows"></div>
 </section>
 <section class="section card nav-panel" data-panel="pending" id="pending-panel">
- <div class="section-head"><h2>⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
+ <div class="section-head"><h2 tabindex="-1">⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
  <div id="pending" class="rows"></div>
 </section>
 <section class="section card nav-panel" data-panel="history" id="history-panel">
- <div class="section-head"><h2>📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
+ <div class="section-head"><h2 tabindex="-1">📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
  <div id="history" class="rows"></div>
 </section>
 <section class="section card nav-panel" data-panel="economy" id="economy-panel">
@@ -375,7 +386,7 @@ function message(text,error=false){$("notice").textContent=text;$("notice").clas
 async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
 // EGA_NAVIGATION_START
 const CABINET_VIEWS=Object.freeze({
- overview:{panels:["metrics","overview-summary"]},
+ overview:{panels:["metrics","overview-quick","overview-summary"]},
  players:{panels:["players-panel"]},
  limits:{panels:["limits-panel"]},
  pending:{panels:["pending-panel"]},
@@ -424,6 +435,18 @@ const cabinetNavigation=createCabinetNavigation($("cabinetNav"),document.querySe
 });
 function showView(view){return cabinetNavigation?cabinetNavigation.show(view):false;}
 if(cabinetNavigation)showView("overview");
+function bindOverviewQuickActions(root,navigate){
+ const allowed=new Set(["players","pending","history","limits"]);
+ if(!root)return;
+ root.addEventListener("click",event=>{
+  const button=event.target.closest("[data-quick-view]");
+  if(!button||!root.contains(button))return;
+  const view=button.dataset.quickView;
+  if(allowed.has(view)&&navigate(view))document.getElementById(view+"-panel")?.querySelector("h2")?.focus();
+ });
+}
+bindOverviewQuickActions($("overview-quick"),showView);
+
 // EGA_OVERVIEW_START
 function overviewMetrics(stats={}){
  const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
@@ -463,7 +486,7 @@ function render(data){
  $("staffSummary").textContent="";
  if(!(rp.staff||[]).length)$("staffSummary").append(el("div","empty","Hozircha xodimlar mukofot bermagan."));
  (rp.staff||[]).forEach(s=>{const n=el("div","staffline");n.append(el("strong","",s.staff_name||("ID "+s.staff_id)),el("span","hint","❤️ "+number(s.hearts_today)+"/"+number(lim.hearts)+" · ⭐ "+number(s.xp_today)+"/"+number(lim.xp)+" · ⏳ "+number(s.pending)));$("staffSummary").append(n)});
- const pending=(rp.items||[]).filter(x=>x.status==="pending");$("pending").textContent="";
+ const pending=(rp.items||[]).filter(x=>x.status==="pending");$("quickPending").textContent=String(pending.length);$("quickPending").hidden=pending.length===0;$("pending").textContent="";
  if(!pending.length)$("pending").append(el("div","empty","Tasdiq kutayotgan so'rov yo'q."));
  pending.forEach(x=>$("pending").append(makeRow(x,true)));
  $("history").textContent="";
