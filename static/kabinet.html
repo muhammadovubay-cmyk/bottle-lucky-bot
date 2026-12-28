@@ -550,6 +550,7 @@ async function loadEconomy(reset=false){
  const from=$("ecoFrom").value,to=$("ecoTo").value;
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
  if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
+ if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}
  try{const data=await api("economy?"+params.toString());if(economyRead.current(ticket))renderEconomy(data)}
  catch(e){if(economyRead.current(ticket))message(e.message,true)}
 }
