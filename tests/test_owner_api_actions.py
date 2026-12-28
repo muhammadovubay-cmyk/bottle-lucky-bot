@@ -512,5 +512,5 @@ class OwnerSessionHttpBoundaryTests(unittest.IsolatedAsyncioTestCase):
 
         Request.query = {"token": "already-used"}
         with patch.object(db, "consume_owner_login_token", return_value=None):
-            with self.assertRaises(web.HTTPForbidden):
+            with self.assertRaises(main.web.HTTPForbidden):
                 await main.owner_login(Request())
