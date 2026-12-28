@@ -424,8 +424,17 @@ const cabinetNavigation=createCabinetNavigation($("cabinetNav"),document.querySe
 });
 function showView(view){return cabinetNavigation?cabinetNavigation.show(view):false;}
 if(cabinetNavigation)showView("overview");
-function render(data){
- const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
+// EGA_OVERVIEW_START
+function overviewMetrics(stats={}){
+ const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+ const users=count(stats.users),active=count(stats.active_24h);
+ const valid=users!==null&&active!==null&&active<=users;
+ return {values:[users,valid?active:null,count(stats.hearts),count(stats.admins)],
+  valid,share:valid&&users>0?100*active/users:null,
+  label:valid&&users===0?"O'yinchilar hali yo'q":valid?"24 soatlik faollik":"Ma'lumot mavjud emas"};
+}
+// EGA_OVERVIEW_END
+function initOverview(){
  if(!$("metrics").children.length){
   const monitor=el("section","card monitor");monitor.id="monitor";monitor.setAttribute("role","status");monitor.setAttribute("aria-live","polite");monitor.append(el("span","monitor-dot"),el("strong","","Ma’lumotlar tekshirilmoqda"),el("span","monitor-detail",""));$("metrics").append(monitor);
   const hero=el("div","executive-hero"),copy=el("div","executive-copy"),orbit=el("div","executive-orbit");
@@ -438,15 +447,18 @@ function render(data){
   const values=el("div","analytics-values");values.append(el("span","","Faol: —"),el("span","","Jami: —"));left.append(track,values);
   right.append(el("div","analytics-score","—"),el("div","analytics-label","24 soatlik faollik"));a.append(left,right);$("metrics").append(a);
  }
- [st.users,st.active_24h,st.hearts,st.admins].forEach((v,i)=>{$("overviewValue"+i).textContent=v==null?"—":number(v)});
- const valid=Number.isFinite(st.users)&&Number.isFinite(st.active_24h)&&st.users>=0&&st.active_24h>=0&&st.active_24h<=st.users;
- const share=valid&&st.users>0?100*st.active_24h/st.users:0;
+}
+function render(data){
+ initOverview();
+ const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
+ const m=overviewMetrics(st);
+ m.values.forEach((v,i)=>{$("overviewValue"+i).textContent=v===null?"—":number(v)});
  const analytics=$("metrics").querySelector(".analytics");
- analytics.querySelector(".analytics-fill").style.setProperty("--share",share+"%");
- analytics.querySelector(".analytics-values").children[0].textContent="Faol: "+(valid?number(st.active_24h):"—");
- analytics.querySelector(".analytics-values").children[1].textContent="Jami: "+(valid?number(st.users):"—");
- analytics.querySelector(".analytics-score").textContent=valid&&st.users>0?new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:1}).format(share)+"%":"—";
- analytics.querySelector(".analytics-label").textContent=valid&&st.users===0?"O'yinchilar hali yo'q":valid?"24 soatlik faollik":"Ma'lumot mavjud emas";
+ analytics.querySelector(".analytics-fill").style.setProperty("--share",(m.share??0)+"%");
+ analytics.querySelector(".analytics-values").children[0].textContent="Faol: "+(m.valid?number(m.values[1]):"—");
+ analytics.querySelector(".analytics-values").children[1].textContent="Jami: "+(m.valid?number(m.values[0]):"—");
+ analytics.querySelector(".analytics-score").textContent=m.share===null?"—":new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:1}).format(m.share)+"%";
+ analytics.querySelector(".analytics-label").textContent=m.label;
  if(document.activeElement!==$("heartLimit"))$("heartLimit").value=lim.hearts;if(document.activeElement!==$("xpLimit"))$("xpLimit").value=lim.xp;
  $("staffSummary").textContent="";
  if(!(rp.staff||[]).length)$("staffSummary").append(el("div","empty","Hozircha xodimlar mukofot bermagan."));
@@ -678,6 +690,7 @@ let overviewLoading=false,lastOverviewSuccess=null;
 async function load(){
  if(overviewLoading)return;
  overviewLoading=true;
+ initOverview();
  const started=Date.now();
  try{
   const d=await api("data");render(d);lastOverviewSuccess=new Date();
