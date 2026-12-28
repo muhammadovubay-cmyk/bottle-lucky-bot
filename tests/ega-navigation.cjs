@@ -84,6 +84,22 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
  const p6=reads.loadSystemEconomy();session.active=false;pendingReads[6].reject(Error("ended"));await p6;
  assert.equal(errors.length,1);assert.equal(shown.length,3);
  console.log("EGA latest economy request tests passed");
+
+(async()=>{
+ const loadSource=script.slice(script.indexOf("async function loadEconomy("),script.indexOf("let systemEconomyOffset"));
+ assert.ok(loadSource.includes(`if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}`),"Economy filters must reject inverted dates");
+ const fields={ecoUid:{value:""},ecoSource:{value:""},ecoFrom:{value:"2026-12-20"},ecoTo:{value:"2026-12-10"}};
+ const notices=[],requests=[];
+ const load=new Function("economyRead","$","message","api","renderEconomy",
+  "let economyOffset=0;const ECONOMY_LIMIT=30;\\n"+loadSource+"\\nreturn loadEconomy;"
+ )({begin:()=>1,current:()=>true},id=>fields[id],(text,error)=>notices.push([text,error]),
+  async url=>{requests.push(url);return {items:[],total:0}},()=>{});
+ await load(true);
+ assert.deepEqual(requests,[],"Invalid date range must not reach the API");
+ assert.deepEqual(notices,[["Sana oralig'i noto'g'ri.",true]]);
+ console.log("EGA economy date-range validation tests passed");
+})().catch(e=>{console.error(e);process.exitCode=1});
+
 })().catch(e=>{console.error(e);process.exitCode=1});
 
 
