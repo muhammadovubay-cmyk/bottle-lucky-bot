@@ -1,5 +1,6 @@
 """Small request-origin validation helpers used at browser boundaries."""
 import json
+from aiohttp.web_exceptions import HTTPRequestEntityTooLarge
 from urllib.parse import urlsplit
 
 MAX_JSON_BODY_BYTES = 16 * 1024
@@ -111,6 +112,8 @@ async def read_json_object(request):
             object_pairs_hook=_reject_duplicate_json_keys,
             parse_constant=_reject_json_constant,
         )
+    except HTTPRequestEntityTooLarge as exc:
+        raise ValueError("JSON so'rovi hajmi juda katta") from exc
     except ValueError as exc:
         if str(exc) == "JSON so'rovi hajmi juda katta":
             raise
