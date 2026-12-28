@@ -105,6 +105,64 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 401)
         self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
 
+    async def test_invalid_typed_values_are_rejected_without_mutation(self):
+        old_limits = (
+            db.get_setting("staff_daily_hearts"),
+            db.get_setting("staff_daily_xp"),
+        )
+        player_before = db.user_detail(self.PLAYER)
+        audit_before = db._db.execute(
+            "SELECT COUNT(*) FROM admin_log WHERE admin=? AND target=?",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()[0]
+
+        invalid_limits = (
+            {"hearts": True, "xp": old_limits[1]},
+            {"hearts": old_limits[0], "xp": "12"},
+            {"hearts": -1, "xp": old_limits[1]},
+            {"hearts": old_limits[0], "xp": 100001},
+        )
+        for payload in invalid_limits:
+            with self.subTest(endpoint="limits", payload=payload):
+                response = await main.owner_api_limits(FakeRequest(payload))
+                self.assertEqual(response.status, 400)
+
+        invalid_actions = (
+            {"target_id": True, "action": "ban", "reason": "Test sabab"},
+            {"target_id": self.PLAYER, "action": [], "reason": "Test sabab"},
+            {"target_id": self.PLAYER, "action": "set_hearts", "value": True, "reason": "Test sabab"},
+            {"target_id": self.PLAYER, "action": "mute", "minutes": True, "reason": "Test sabab"},
+            {"target_id": self.PLAYER, "action": "ban", "reason": "  "},
+        )
+        for payload in invalid_actions:
+            with self.subTest(endpoint="user_action", payload=payload):
+                response = await main.owner_api_user_action(FakeRequest(payload))
+                self.assertEqual(response.status, 400)
+
+        invalid_reviews = (
+            {"award_id": True, "decision": "approve"},
+            {"award_id": 1, "decision": ["approve"]},
+        )
+        for payload in invalid_reviews:
+            with self.subTest(endpoint="review", payload=payload):
+                response = await main.owner_api_review(FakeRequest(payload))
+                self.assertEqual(response.status, 400)
+
+        self.assertEqual(
+            (db.get_setting("staff_daily_hearts"), db.get_setting("staff_daily_xp")),
+            old_limits,
+        )
+        player_after = db.user_detail(self.PLAYER)
+        self.assertEqual(player_after["hearts"], player_before["hearts"])
+        self.assertEqual(player_after["xp"], player_before["xp"])
+        self.assertEqual(player_after["banned"], player_before["banned"])
+        self.assertEqual(player_after["muted_until"], player_before["muted_until"])
+        audit_after = db._db.execute(
+            "SELECT COUNT(*) FROM admin_log WHERE admin=? AND target=?",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()[0]
+        self.assertEqual(audit_after, audit_before)
+
     async def test_untrusted_origin_blocks_limits_review_and_logout(self):
         old_hearts = db.get_setting("staff_daily_hearts")
         old_xp = db.get_setting("staff_daily_xp")
