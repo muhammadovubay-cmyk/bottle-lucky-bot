@@ -205,7 +205,7 @@ def info(uid: int, now=None) -> dict:
 
 
 def settle_due(now=None) -> list:
-    """Muddati tugagan ochiq turnirlarni yopadi. Qaytaradi: [{tid, cancelled, prizes:[{uid, rank, prize}], refunded:[uid]}]."""
+    """Muddati tugagan ochiq turnirlarni yopadi. Qaytaradi: [{tid, cancelled, prizes:[{uid, rank, prize}], refunded:[{uid, fee}]}]."""
     now = int(now if now is not None else time.time())
     out = []
     ids = [r["id"] for r in _c.execute("SELECT id FROM tournaments WHERE state = 'open' AND end_ts <= ?", (now,))]
@@ -233,7 +233,7 @@ def settle_due(now=None) -> list:
                         db.record_economy(e["uid"], "tournament_refund", hearts_delta=e["fee"],
                                           reference_type="tournament", reference_id=str(tid),
                                           note="Turnir bekor qilindi; kirish to'lovi qaytarildi")
-                        refunded.append(e["uid"])
+                        refunded.append({"uid": e["uid"], "fee": e["fee"]})
                 _c.execute("UPDATE tournaments SET state = 'cancelled' WHERE id = ?", (tid,))
                 _c.commit()
                 out.append({"tid": tid, "cancelled": True, "prizes": [], "refunded": refunded})
