@@ -2,6 +2,7 @@
 import unittest
 
 import security
+from aiohttp.web_exceptions import HTTPRequestEntityTooLarge
 
 
 class FakeRequest:
@@ -61,6 +62,22 @@ class OwnerJsonRequestTests(unittest.IsolatedAsyncioTestCase):
         request = FakeRequest(raw=b" " * (security.MAX_JSON_BODY_BYTES + 1))
         with self.assertRaisesRegex(ValueError, "hajmi"):
             await security.read_json_object(request)
+
+    async def test_rejects_streamed_body_over_aiohttp_limit(self):
+        error = HTTPRequestEntityTooLarge(
+            max_size=security.MAX_JSON_BODY_BYTES,
+            actual_size=security.MAX_JSON_BODY_BYTES + 1,
+        )
+        request = FakeRequest(error=error)
+        with self.assertRaisesRegex(ValueError, "hajmi"):
+            await security.read_json_object(request)
+
+    async def test_nesting_scan_ignores_brackets_inside_escaped_strings(self):
+        request = FakeRequest(raw=b'{"text":"[{{\\\"quoted\\\"}}]", "value": 1}')
+        self.assertEqual(
+            await security.read_json_object(request),
+            {"text": "[{{\"quoted\"}}]", "value": 1},
+        )
 
     async def test_rejects_excessively_nested_json(self):
         raw = b'{"value":' + (b"[" * 2000) + b"0" + (b"]" * 2000) + b"}"
