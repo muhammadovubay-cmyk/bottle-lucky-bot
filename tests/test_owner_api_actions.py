@@ -446,3 +446,71 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OwnerSessionHttpBoundaryTests(unittest.TestCase):
+    OWNER = 991104
+
+    def setUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        db._db.execute("DELETE FROM owner_sessions WHERE owner_id=?", (self.OWNER,))
+        db._db.commit()
+
+    def tearDown(self):
+        db._db.execute("DELETE FROM owner_sessions WHERE owner_id=?", (self.OWNER,))
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+
+    def test_owner_session_uid_requires_cookie_and_active_owner_session(self):
+        self.assertIsNone(main.owner_session_uid(type("Request", (), {"cookies": {}})()))
+        raw = "owner-session-http-test"
+        session_hash = __import__("hashlib").sha256(raw.encode()).hexdigest()
+        db.create_owner_session(session_hash, self.OWNER, int(time.time()) + 3600)
+        request = type("Request", (), {"cookies": {"owner_session": raw}})()
+        self.assertEqual(main.owner_session_uid(request), self.OWNER)
+
+        db.OWNER_IDS.discard(self.OWNER)
+        try:
+            self.assertIsNone(main.owner_session_uid(request))
+            self.assertIsNone(db.owner_session_owner(session_hash))
+        finally:
+            db.OWNER_IDS.add(self.OWNER)
+
+    async def test_login_sets_hardened_session_cookie_and_no_store_headers(self):
+        class Request:
+            query = {"token": "one-time-login-token"}
+
+        created = {}
+        def capture(session_hash, owner_id, expires_at):
+            created.update(session_hash=session_hash, owner_id=owner_id, expires_at=expires_at)
+
+        with patch.object(db, "consume_owner_login_token", return_value=self.OWNER), \
+             patch.object(db, "create_owner_session", side_effect=capture):
+            response = await main.owner_login(Request())
+
+        cookie = response.cookies["owner_session"]
+        raw_session = cookie.value
+        self.assertTrue(raw_session)
+        self.assertNotEqual(raw_session, Request.query["token"])
+        self.assertEqual(created["session_hash"], __import__("hashlib").sha256(raw_session.encode()).hexdigest())
+        self.assertEqual(created["owner_id"], self.OWNER)
+        self.assertGreater(created["expires_at"], int(time.time()))
+        self.assertEqual(cookie["path"], "/")
+        self.assertEqual(cookie["max-age"], str(main.OWNER_SESSION_TTL))
+        self.assertTrue(cookie["secure"])
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+
+    async def test_login_rejects_missing_or_consumed_token(self):
+        class Request:
+            query = {"token": ""}
+
+        with self.assertRaises(web.HTTPForbidden):
+            await main.owner_login(Request())
+
+        Request.query = {"token": "already-used"}
+        with patch.object(db, "consume_owner_login_token", return_value=None):
+            with self.assertRaises(web.HTTPForbidden):
+                await main.owner_login(Request())
