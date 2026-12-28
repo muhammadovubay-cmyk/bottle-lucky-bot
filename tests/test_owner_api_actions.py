@@ -105,6 +105,43 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 401)
         self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
 
+    async def test_untrusted_origin_blocks_limits_review_and_logout(self):
+        old_hearts = db.get_setting("staff_daily_hearts")
+        old_xp = db.get_setting("staff_daily_xp")
+        cur = db._db.execute(
+            """INSERT INTO staff_awards(ts,staff_id,target_id,kind,amount,reason,status)
+               VALUES(?,?,?,?,?,?, 'pending')""",
+            (int(time.time()), self.STAFF, self.PLAYER, "hearts", 7, "Origin test"),
+        )
+        award_id = cur.lastrowid
+        db._db.commit()
+        try:
+            with patch.object(main, "owner_origin_ok", return_value=False):
+                limits = await main.owner_api_limits(FakeRequest({
+                    "hearts": old_hearts + 1, "xp": old_xp + 1
+                }))
+                review = await main.owner_api_review(FakeRequest({
+                    "award_id": award_id, "decision": "approve"
+                }))
+
+                class LogoutRequest(FakeRequest):
+                    cookies = {"owner_session": "origin-test-session"}
+
+                logout = await main.owner_api_logout(LogoutRequest())
+
+            self.assertEqual(limits.status, 403)
+            self.assertEqual(review.status, 403)
+            self.assertEqual(logout.status, 403)
+            self.assertEqual(db.get_setting("staff_daily_hearts"), old_hearts)
+            self.assertEqual(db.get_setting("staff_daily_xp"), old_xp)
+            row = db._db.execute(
+                "SELECT status FROM staff_awards WHERE id=?", (award_id,)
+            ).fetchone()
+            self.assertEqual(row["status"], "pending")
+        finally:
+            db._db.execute("DELETE FROM staff_awards WHERE id=?", (award_id,))
+            db._db.commit()
+
     async def test_untrusted_origin_is_rejected_without_mutation(self):
         with patch.object(main, "owner_origin_ok", return_value=False):
             response = await self.call_action({
