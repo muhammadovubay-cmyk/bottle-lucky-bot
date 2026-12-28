@@ -1334,13 +1334,14 @@ def admin_delete_user(admin: int, uid: int) -> None:
     for value, label in ((admin, "EGA ID"), (uid, "Foydalanuvchi ID")):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"{label} noto'g'ri")
-    if role_of(admin) != "owner":
-        raise PermissionError("Foydalanuvchini faqat EGA o'chira oladi")
-    if uid in OWNER_IDS:
-        raise PermissionError("EGA hisobini o'chirib bo'lmaydi")
-
     try:
         _db.execute("BEGIN IMMEDIATE")
+        # Vakolat va himoyalangan nishonni o'chirish tranzaksiyasi ichida
+        # tekshiramiz; sessiya tekshiruvi bilan DELETE orasida poyga bo'lmasin.
+        if role_of(admin) != "owner":
+            raise PermissionError("Foydalanuvchini faqat EGA o'chira oladi")
+        if uid in OWNER_IDS:
+            raise PermissionError("EGA hisobini o'chirib bo'lmaydi")
         exists = _db.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone()
         if exists is None:
             raise ValueError("Foydalanuvchi topilmadi")
