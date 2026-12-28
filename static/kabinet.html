@@ -229,7 +229,8 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 }
 /* ILX floating glass navigation */
 @media(max-width:760px){
- main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+ main{grid-template-columns:minmax(0,1fr);padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+ .nav-panel{grid-column:1/-1}
  .nav{
   position:fixed;top:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));
   left:50%;right:auto;transform:translateX(-50%);
