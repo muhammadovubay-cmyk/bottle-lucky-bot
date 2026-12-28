@@ -611,8 +611,8 @@ async def handle_admin(ws, uid: int, data: dict):
         trole = db.role_of(tid)
         if trole == "owner":
             return await out(err="Egaga bu amalni qilib bo'lmaydi")
-        if trole == "admin" and role != "owner":
-            return await out(err="Adminga faqat ega bu amalni qila oladi")
+        if trole in ("admin", "chief") and role != "owner":
+            return await out(err="Xodim hisobiga faqat ega bu amalni qila oladi")
 
     async def detail():
         d = db.user_detail(tid)
