@@ -1,7 +1,7 @@
 """Klanlar: yaratish, qo'shilish, chiqish, a'zolarni chiqarish va klanlar reytingi.
 
 Qoidalar va xavfsizlik:
-- klan yaratish CREATE_COST yurak (yo'qoladi), bir o'yinchi faqat bitta klanda bo'lishi mumkin;
+- klan yaratish sozlanadigan yurak miqdori (yo'qoladi), bir o'yinchi faqat bitta klanda bo'lishi mumkin;
 - klanda ko'pi bilan MAX_MEMBERS a'zo; klan ochiq (hamma qo'shila oladi);
 - chiqqan yoki chiqarilgan o'yinchi LEAVE_COOLDOWN soat boshqa klanga qo'shila olmaydi ("sakrab yurish"ga qarshi);
 - faqat lider a'zolarni chiqara oladi; lider chiqsa, lavozim eng eski a'zoga o'tadi, a'zo qolmasa klan o'chadi;
@@ -15,7 +15,6 @@ import time
 
 import db
 
-CREATE_COST = 100
 MAX_MEMBERS = 20
 LEAVE_COOLDOWN = 24 * 3600
 ICONS = ("🏰", "⚔️", "🐉", "🦁", "🔥", "⭐", "🍀", "🦅")
@@ -107,19 +106,20 @@ def create(uid: int, name, icon: str = "🏰", now=None):
         if _c.execute("SELECT 1 FROM clans WHERE name_key = ?", (clean.casefold(),)).fetchone():
             _c.rollback()
             return None, "Bu nom band"
+        cost = int(db.get_setting("clan_create_cost"))
         cur = _c.execute(
-            "UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?", (CREATE_COST, uid, CREATE_COST)
+            "UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?", (cost, uid, cost)
         )
         if cur.rowcount != 1:
             _c.rollback()
-            return None, "Yurak yetarli emas (%d kerak)" % CREATE_COST
+            return None, "Yurak yetarli emas (%d kerak)" % cost
         cur = _c.execute(
             "INSERT INTO clans(name, name_key, icon, leader, created) VALUES(?, ?, ?, ?, ?)",
             (clean, clean.casefold(), icon, uid, now),
         )
         clan_id = cur.lastrowid
         _c.execute("INSERT INTO clan_members(uid, clan_id, role, joined) VALUES(?, ?, 'leader', ?)", (uid, clan_id, now))
-        db.record_economy(uid, "clan_create", hearts_delta=-CREATE_COST,
+        db.record_economy(uid, "clan_create", hearts_delta=-cost,
                           reference_type="clan", reference_id=str(clan_id), note="Klan yaratish to'lovi")
         _c.commit()
         return clan_id, None
@@ -242,7 +242,7 @@ def info(uid: int, now=None) -> dict:
     """Mening klanim (a'zolar bilan), kutish vaqti va yaratish narxi (ekran uchun)."""
     now = _now(now)
     out = {"clan": None, "cooldown": _cooldown_left(uid, now) if _valid_id(uid) else 0,
-           "create_cost": CREATE_COST, "max_members": MAX_MEMBERS, "icons": list(ICONS)}
+           "create_cost": int(db.get_setting("clan_create_cost")), "max_members": MAX_MEMBERS, "icons": list(ICONS)}
     if not _valid_id(uid):
         return out
     m = _c.execute(

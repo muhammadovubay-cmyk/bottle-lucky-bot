@@ -91,18 +91,19 @@ def join(uid: int, now=None):
         if _c.execute("SELECT 1 FROM tournament_entries WHERE tid = ? AND uid = ?", (t["id"], uid)).fetchone():
             _c.rollback()
             return None, "Siz allaqachon qatnashyapsiz"
+        fee = int(db.get_setting("tournament_entry_fee"))
         cur = _c.execute(
-            "UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?", (ENTRY_FEE, uid, ENTRY_FEE)
+            "UPDATE users SET hearts = hearts - ? WHERE id = ? AND hearts >= ?", (fee, uid, fee)
         )
         if cur.rowcount != 1:
             _c.rollback()
-            return None, "Yurak yetarli emas (%d kerak)" % ENTRY_FEE
+            return None, "Yurak yetarli emas (%d kerak)" % fee
         _c.execute(
-            "INSERT INTO tournament_entries(tid, uid, ts, fee) VALUES(?, ?, ?, ?)", (t["id"], uid, now, ENTRY_FEE)
+            "INSERT INTO tournament_entries(tid, uid, ts, fee) VALUES(?, ?, ?, ?)", (t["id"], uid, now, fee)
         )
-        db.record_economy(uid, "tournament_entry", hearts_delta=-ENTRY_FEE,
+        db.record_economy(uid, "tournament_entry", hearts_delta=-fee,
                           reference_type="tournament", reference_id=str(t["id"]), note="Turnirga kirish to'lovi")
-        _c.execute("UPDATE tournaments SET pool = pool + ? WHERE id = ?", (ENTRY_FEE, t["id"]))
+        _c.execute("UPDATE tournaments SET pool = pool + ? WHERE id = ?", (fee, t["id"]))
         _c.commit()
         return True, None
     except Exception:
@@ -194,7 +195,7 @@ def info(uid: int, now=None) -> dict:
 
     return {
         "id": t["id"], "start": t["start_ts"], "end": t["end_ts"], "left": max(0, t["end_ts"] - now),
-        "fee": ENTRY_FEE, "pool": t["pool"], "prize_pool": t["pool"] - t["pool"] * FEE_PERCENT // 100,
+        "fee": int(db.get_setting("tournament_entry_fee")), "pool": t["pool"], "prize_pool": t["pool"] - t["pool"] * FEE_PERCENT // 100,
         "players": n, "min_players": MIN_PLAYERS,
         "joined": mine is not None, "can_join": mine is None and now < t["end_ts"] - JOIN_CLOSE_BEFORE,
         "my_score": mine["score"] if mine else 0, "my_rank": rank,
@@ -204,7 +205,7 @@ def info(uid: int, now=None) -> dict:
 
 
 def settle_due(now=None) -> list:
-    """Muddati tugagan ochiq turnirlarni yopadi. Qaytaradi: [{tid, cancelled, prizes:[{uid, rank, prize}], refunded:[uid]}]."""
+    """Muddati tugagan ochiq turnirlarni yopadi. Qaytaradi: [{tid, cancelled, prizes:[{uid, rank, prize}], refunded:[{uid, fee}]}]."""
     now = int(now if now is not None else time.time())
     out = []
     ids = [r["id"] for r in _c.execute("SELECT id FROM tournaments WHERE state = 'open' AND end_ts <= ?", (now,))]
@@ -232,7 +233,7 @@ def settle_due(now=None) -> list:
                         db.record_economy(e["uid"], "tournament_refund", hearts_delta=e["fee"],
                                           reference_type="tournament", reference_id=str(tid),
                                           note="Turnir bekor qilindi; kirish to'lovi qaytarildi")
-                        refunded.append(e["uid"])
+                        refunded.append({"uid": e["uid"], "fee": e["fee"]})
                 _c.execute("UPDATE tournaments SET state = 'cancelled' WHERE id = ?", (tid,))
                 _c.commit()
                 out.append({"tid": tid, "cancelled": True, "prizes": [], "refunded": refunded})
