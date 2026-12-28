@@ -382,7 +382,7 @@ const $=id=>document.getElementById(id);
 const number=n=>new Intl.NumberFormat("uz-UZ").format(Number(n||0));
 const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
-function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
+function message(text,error=false){const node=$("notice");if(!node)return;node.textContent=text;node.className="notice"+(error?" err":"")}
 function endOwnerSession(){overviewGate.invalidate();if(refreshTimer!==null){clearInterval(refreshTimer);refreshTimer=null;}}
 async function api(path,options={}){if(!overviewGate.active())throw new Error("Sessiya tugagan");const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(!overviewGate.active())throw new Error("Sessiya tugagan");if(r.status===401){if(overviewGate.active()){endOwnerSession();message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true)}throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
 // EGA_NAVIGATION_START
@@ -510,6 +510,7 @@ const economySourceNames={
 };
 function signed(n){n=Number(n||0);return (n>0?"+":"")+number(n)}
 function exportEconomy(){
+ if(!overviewGate.active())return;
  const params=new URLSearchParams();
  const uid=$("ecoUid").value.trim(),source=$("ecoSource").value.trim();
  if(uid){if(!/^\d+$/.test(uid)||Number(uid)<=0){message("Telegram ID musbat butun son bo'lishi kerak.",true);return}params.set("uid",uid)}
@@ -588,6 +589,7 @@ async function loadSystemEconomy(reset=false){
  catch(e){if(systemEconomyRead.current(ticket))message(e.message,true)}
 }
 function exportSystemEconomy(){
+ if(!overviewGate.active())return;
  const params=new URLSearchParams(),source=$("ecoSystemSource").value.trim(),from=$("ecoFrom").value,to=$("ecoTo").value;
  if(source)params.set("source",source);
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
