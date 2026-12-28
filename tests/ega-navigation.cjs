@@ -18,3 +18,17 @@ const missing=setup();missing.panels.pop();assert.equal(create(missing.nav,missi
 const duplicate=setup();duplicate.buttons[1].dataset.view="overview";assert.equal(create(duplicate.nav,duplicate.panels,{}),null);
 assert.equal(t.buttons[0].attrs["aria-controls"],"metrics overview-summary");
 console.log("EGA navigation tests passed");
+
+const metricsSource=script.split("// EGA_OVERVIEW_START")[1].split("// EGA_OVERVIEW_END")[0];
+const metrics=vm.runInNewContext(metricsSource+";overviewMetrics");
+assert.deepEqual(Array.from(metrics().values),[null,null,null,null]);
+assert.equal(metrics().share,null);
+assert.equal(metrics({users:0,active_24h:0,hearts:0,admins:0}).label,"O'yinchilar hali yo'q");
+assert.equal(metrics({users:10,active_24h:4}).share,40);
+assert.equal(metrics({users:3,active_24h:1}).share,100/3);
+assert.equal(metrics({users:2,active_24h:3}).share,null);
+assert.equal(metrics({users:2,active_24h:3}).values[1],null);
+for(const bad of [-1,1.5,"4",NaN,Infinity,Number.MAX_SAFE_INTEGER+1])assert.equal(metrics({users:bad,active_24h:0}).share,null);
+assert.equal(metrics({users:5,active_24h:5}).share,100);
+assert.ok(script.includes("initOverview();\n const started=Date.now()"));
+console.log("EGA overview tests passed");
