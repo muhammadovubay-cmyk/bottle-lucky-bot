@@ -320,6 +320,10 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  <div id="userResults" class="rows" style="margin-top:12px"><div class="empty">Qidiruv uchun ism yoki ID kiriting.</div></div>
  <div id="userDetail" style="margin-top:12px"></div>
 </section>
+<section class="section card nav-panel active" data-panel="overview">
+ <div class="section-head"><h2>💰 Klan va turnir narxlari</h2><span class="hint">Faqat EGA · yuraklarda</span></div>
+ <div id="ownerPrices" class="rows"></div>
+</section>
 <section class="section card nav-panel" data-panel="limits">
  <div class="section-head"><h2>⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
  <div class="limits">
@@ -372,6 +376,19 @@ const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
 async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
+async function loadOwnerPrices(){
+ const box=$("ownerPrices");
+ try{
+  const data=await api("prices");box.replaceChildren();
+  for(const [key,label] of [["clan_create_cost","🏰 Klan ochish"],["tournament_entry_fee","🏆 Turnirga kirish"]]){
+   const row=el("div","field"), input=el("input"), button=el("button","btn gold","Saqlash");
+   input.type="number";input.min="1";input.max="100000";input.step="1";input.value=data[key];
+   button.onclick=async()=>{const value=Number(input.value);if(!Number.isInteger(value)||value<1||value>100000){message("Narx 1–100000 bo'lishi kerak",true);return}button.disabled=true;try{const updated=await api("prices",{method:"POST",body:JSON.stringify({key,value})});input.value=updated[key];message("Narx saqlandi")}catch(e){message(e.message,true)}finally{button.disabled=false}};
+   row.append(el("label","",label),input,button);box.append(row);
+  }
+ }catch(e){message(e.message,true)}
+}
+loadOwnerPrices();
 function showView(view){
  const allowed=["overview","players","limits","pending","history","economy"];
  if(!allowed.includes(view))view="overview";
