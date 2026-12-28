@@ -802,3 +802,52 @@ class OwnerDeleteAuthorizationTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNone(audit)
 
+class ModerationTargetRoleTests(unittest.TestCase):
+    OWNER = 991193
+    ADMIN = 991192
+    CHIEF = 991191
+    PLAYER = 991190
+
+    def setUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        ids = (self.OWNER, self.ADMIN, self.CHIEF, self.PLAYER)
+        for uid in ids:
+            db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (uid, uid))
+        db._db.execute("DELETE FROM admins WHERE id IN (?,?,?)", (self.ADMIN, self.CHIEF, self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?,?)", ids)
+        db._db.commit()
+        db.touch_user(self.OWNER, "Moderation Owner", "")
+        db.touch_user(self.ADMIN, "Moderation Admin", "")
+        db.touch_user(self.CHIEF, "Moderation Chief", "")
+        db.touch_user(self.PLAYER, "Moderation Player", "")
+        now = int(time.time())
+        db._db.executemany(
+            "INSERT INTO admins(id,added_by,added_at,role) VALUES(?,?,?,?)",
+            ((self.ADMIN, self.OWNER, now, "admin"),
+             (self.CHIEF, self.OWNER, now, "chief")),
+        )
+        db._db.commit()
+
+    def tearDown(self):
+        ids = (self.OWNER, self.ADMIN, self.CHIEF, self.PLAYER)
+        for uid in ids:
+            db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (uid, uid))
+        db._db.execute("DELETE FROM admins WHERE id IN (?,?,?)", (self.ADMIN, self.CHIEF, self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?,?)", ids)
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+
+    def test_staff_cannot_moderate_other_staff_accounts(self):
+        for actor, target in ((self.ADMIN, self.CHIEF), (self.CHIEF, self.ADMIN)):
+            with self.subTest(actor=actor, target=target):
+                with self.assertRaises(PermissionError):
+                    db.admin_moderation_action(actor, target, "ban", "Role boundary")
+                self.assertEqual(db.is_banned(target), (False, ""))
+
+    def test_owner_can_moderate_staff_but_nobody_can_moderate_owner(self):
+        db.admin_moderation_action(self.OWNER, self.ADMIN, "ban", "Owner review")
+        self.assertEqual(db.is_banned(self.ADMIN), (True, "Owner review"))
+        with self.assertRaises(PermissionError):
+            db.admin_moderation_action(self.ADMIN, self.OWNER, "ban", "Protected owner")
+        self.assertEqual(db.is_banned(self.OWNER), (False, ""))
+
