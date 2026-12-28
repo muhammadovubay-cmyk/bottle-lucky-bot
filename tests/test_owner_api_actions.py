@@ -1114,9 +1114,9 @@ class TelegramBroadcastAuditTests(unittest.IsolatedAsyncioTestCase):
         bot = type("FakeBot", (), {"send_message": AsyncMock(side_effect=send_message)})()
         ws = type("FakeWebSocket", (), {"send_str": AsyncMock()})()
 
-        with patch.object(main, "BOT", bot), \\
-             patch.object(main.db, "all_user_ids", return_value=[1, 2, 3]), \\
-             patch.object(main.db, "log_action") as audit, \\
+        with patch.object(main, "BOT", bot), \
+             patch.object(main.db, "all_user_ids", return_value=[1, 2, 3]), \
+             patch.object(main.db, "log_action") as audit, \
              patch.object(main.asyncio, "sleep", new=AsyncMock()):
             await main.run_tg_broadcast(ws, 77, "Audit test", actor_id)
 
@@ -1141,7 +1141,7 @@ class TelegramBroadcastAuditTests(unittest.IsolatedAsyncioTestCase):
         actor_id = 991187
         ws = type("FakeWebSocket", (), {"send_str": AsyncMock()})()
 
-        with patch.object(main.db, "all_user_ids", side_effect=RuntimeError("DB unavailable")), \\
+        with patch.object(main.db, "all_user_ids", side_effect=RuntimeError("DB unavailable")), \
              patch.object(main.db, "log_action") as audit:
             await main.run_tg_broadcast(ws, 78, "Audit failure test", actor_id)
 
