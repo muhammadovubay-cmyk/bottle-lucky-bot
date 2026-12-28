@@ -108,3 +108,20 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
   console.log("Owner search session tests passed");
  })().catch(e=>{console.error(e);process.exitCode=1});
 }
+
+
+(async()=>{
+ const line=script.split("\n").find(x=>x.startsWith("async function api("));
+ assert.ok(line,"API source missing");
+ const state={active:true},requests=[],notices=[];
+ const gate={active:()=>state.active};
+ const stop=()=>{state.active=false};
+ const fetchMock=()=>new Promise(resolve=>requests.push(resolve));
+ const apiFn=new Function("overviewGate","endOwnerSession","message","fetch",line+";return api")(gate,stop,(...x)=>notices.push(x),fetchMock);
+ const response=(status,data={})=>({status,ok:status===200,json:async()=>data});
+ const a=apiFn("data"),b=apiFn("users");
+ requests[0](response(401));await assert.rejects(a,/Sessiya tugagan/);
+ requests[1](response(401));await assert.rejects(b,/Sessiya tugagan/);
+ assert.equal(notices.length,1);assert.equal(state.active,false);
+ console.log("Concurrent session expiration tests passed");
+})().catch(e=>{console.error(e);process.exitCode=1});
