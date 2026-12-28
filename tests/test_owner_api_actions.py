@@ -682,3 +682,41 @@ class OwnerSessionHttpBoundaryTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(db, "consume_owner_login_token", return_value=None):
             with self.assertRaises(main.web.HTTPForbidden):
                 await main.owner_login(Request())
+
+class OwnerUserActionAuthorizationTests(unittest.TestCase):
+    OWNER = 991199
+    PLAYER = 991198
+
+    def setUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (self.OWNER, self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?)", (self.OWNER, self.PLAYER))
+        db._db.commit()
+        db.touch_user(self.OWNER, "Authorization Owner", "")
+        db.touch_user(self.PLAYER, "Authorization Player", "")
+
+    def tearDown(self):
+        db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (self.OWNER, self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?)", (self.OWNER, self.PLAYER))
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+
+    def test_revoked_owner_cannot_execute_user_action(self):
+        def revoked_role(actor_id):
+            self.assertEqual(actor_id, self.OWNER)
+            self.assertTrue(db._db.in_transaction)
+            return None
+
+        with patch.object(db, "role_of", side_effect=revoked_role):
+            with self.assertRaises(PermissionError):
+                db.owner_user_action(
+                    self.OWNER, self.PLAYER, "ban", "Vakolat bekor qilindi"
+                )
+
+        self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
+        audit = db._db.execute(
+            "SELECT 1 FROM admin_log WHERE admin=? AND target=?",
+            (self.OWNER, self.PLAYER),
+        ).fetchone()
+        self.assertIsNone(audit)
+
