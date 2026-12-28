@@ -559,19 +559,40 @@ async def on_tour_settled(res: dict):
             await refresh_online(u)
 
 
-async def run_tg_broadcast(ws, rid, text: str):
-    sent = failed = 0
-    for tid in db.all_user_ids():
-        try:
-            await BOT.send_message(tid, text)
-            sent += 1
-        except Exception:
-            failed += 1
-        await asyncio.sleep(0.05)  # Telegram limiti (~30 xabar/soniya) dan oshmaslik uchun
+async def run_tg_broadcast(ws, rid, text: str, actor_id: int = None):
+    sent = failed = total = 0
+    status = "completed"
     try:
-        await ws.send_str(json.dumps({"t": "adm", "rid": rid, "a": "tgbroadcast", "done": True, "sent": sent, "failed": failed}))
+        for tid in db.all_user_ids():
+            total += 1
+            try:
+                await BOT.send_message(tid, text)
+                sent += 1
+            except Exception:
+                failed += 1
+            await asyncio.sleep(0.05)  # Telegram limiti (~30 xabar/soniya) dan oshmaslik uchun
+    except asyncio.CancelledError:
+        status = "interrupted"
+        raise
     except Exception:
-        pass
+        status = "failed"
+        log.exception("Telegram ommaviy e'loni kutilmagan xato bilan to'xtadi (actor=%s)", actor_id)
+    finally:
+        if actor_id is not None:
+            try:
+                db.log_action(
+                    actor_id, "tgbroadcast_result", None,
+                    "status={}; sent={}; failed={}; total={}".format(status, sent, failed, total),
+                )
+            except Exception:
+                log.exception("Telegram e'loni natijasini auditga yozib bo'lmadi (actor=%s)", actor_id)
+        try:
+            await ws.send_str(json.dumps({
+                "t": "adm", "rid": rid, "a": "tgbroadcast", "done": True,
+                "status": status, "sent": sent, "failed": failed, "total": total,
+            }))
+        except Exception:
+            pass
 
 
 async def handle_admin(ws, uid: int, data: dict):
@@ -834,7 +855,7 @@ async def handle_admin(ws, uid: int, data: dict):
         except Exception:
             log.exception("Telegram e'lon auditi bajarilmadi (actor=%s)", uid)
             return await out(err="Telegram e'lonini boshlash vaqtincha bajarilmadi")
-        asyncio.create_task(run_tg_broadcast(ws, rid, text))
+        asyncio.create_task(run_tg_broadcast(ws, rid, text, uid))
         return await out(ok=True, started=len(db.all_user_ids()))
     if a == "give_all":
         try:
