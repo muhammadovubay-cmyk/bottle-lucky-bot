@@ -622,14 +622,16 @@ function renderUsers(rows){
   n.append(left,b);box.append(n);
  });
 }
+function ownerSessionReadActive(){return overviewGate.active();}
 let ownerUserSeq=0;
 async function searchUsers(offset=0){
+ if(!ownerSessionReadActive())return;
  if(!Number.isInteger(offset)||offset<0)offset=0;
  const q=$("userQuery").value.trim(),box=$("userResults"),seq=++ownerUserSeq;
  box.replaceChildren(el("div","empty","O'yinchilar yuklanmoqda…"));
  try{
   const d=await api("users?q="+encodeURIComponent(q)+"&offset="+offset);
-  if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;
+  if(!ownerSessionReadActive()||seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;
   renderUsers(d.users||[]);
   const total=Number(d.total)||0,limit=Number(d.limit)||25,at=Number(d.offset)||0;
   const bar=el("div","actions"),prev=el("button","btn","← Oldingi"),next=el("button","btn","Keyingi →");
@@ -637,16 +639,17 @@ async function searchUsers(offset=0){
   prev.onclick=()=>searchUsers(Math.max(0,at-limit));next.onclick=()=>searchUsers(at+limit);
   bar.append(prev,el("span","hint",total? (at+1)+"–"+Math.min(at+limit,total)+" / "+total:"0 / 0"),next);box.append(bar);
   message((q?"Qidiruv yakunlandi":"Barcha o'yinchilar")+" · "+total+" ta");
- }catch(e){if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
+ }catch(e){if(!ownerSessionReadActive()||seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
 }
 let ownerProfileSeq=0,ownerSelectedUserId=null;
 async function openUser(id){
+ if(!ownerSessionReadActive())return;
  const seq=++ownerProfileSeq;
  ownerSelectedUserId=null;
  const detail=$('userDetail');detail.replaceChildren(el('div','empty','Profil yuklanmoqda…'));
  try{
   const d=await api("user?id="+encodeURIComponent(id));
-  if(seq!==ownerProfileSeq)return;
+  if(!ownerSessionReadActive()||seq!==ownerProfileSeq)return;
   const u=d.user,box=$('userDetail');
   if(!u||String(u.id)!==String(id))throw new Error('Profil ID mos kelmadi.');
   box.textContent="";
@@ -685,7 +688,7 @@ async function openUser(id){
   card.append(controls);
   ownerSelectedUserId=String(id);
   box.append(card);card.scrollIntoView({behavior:"smooth",block:"nearest"});
- }catch(e){if(seq!==ownerProfileSeq)return;detail.replaceChildren(el('div','empty','Profilni yuklab bo‘lmadi.'));message(e.message,true)}
+ }catch(e){if(!ownerSessionReadActive()||seq!==ownerProfileSeq)return;detail.replaceChildren(el('div','empty','Profilni yuklab bo‘lmadi.'));message(e.message,true)}
 }
 async function runUserAction(id,action){
  if(ownerSelectedUserId!==String(id)){message('Avval amaldagi profilni qayta oching.',true);return}
