@@ -11,7 +11,7 @@ const detail = {textContent:'', replaceChildren(...nodes){this.textContent=''; r
 const el = (tag, cls, text) => ({tag, cls, text, style:{}, append(){}, scrollIntoView(){}});
 const fields = {actionReason:{value:'test reason'}};
 const api = (url, options) => new Promise((resolve,reject)=>pending.push({url,options,resolve,reject}));
-const fn = new Function('overviewGate','api',','date','message','confirm','load',source+';return {openUser,runUserAction,getSelected:()=>ownerSelectedUserId}');
+const fn = new Function('overviewGate','api','$','el','number','date','message','confirm','load',source+';return {openUser,runUserAction,getSelected:()=>ownerSelectedUserId}');
 const t = fn(overviewGate,api,id=>id==='userDetail'?detail:fields[id],el,String,String,(...x)=>messages.push(x),()=>true,async()=>{});
 const row=id=>({user:{id,name:'Test '+id,hearts:0,xp:0,level:1,rank:1,spins:0,picked:0,created:0,last_seen:0,banned:false,muted_left:0,wheel_left:0}});
 (async()=>{
