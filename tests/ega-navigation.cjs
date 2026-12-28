@@ -8,15 +8,15 @@ const source=script.split("// EGA_NAVIGATION_START")[1].split("// EGA_NAVIGATION
 const create=vm.runInNewContext(source+";createCabinetNavigation");
 function node(view,id){const attrs={};const classes=new Set();return {id,dataset:view?{view,panel:view}:{},hidden:false,attrs,classes,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)},setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]};}
 const keys=["overview","players","limits","pending","history","economy"];
-const ids={overview:["metrics","overview-summary"],players:["players-panel"],limits:["limits-panel"],pending:["pending-panel"],history:["history-panel"],economy:["economy-panel"]};
+const ids={overview:["metrics","overview-quick","overview-summary"],players:["players-panel"],limits:["limits-panel"],pending:["pending-panel"],history:["history-panel"],economy:["economy-panel"]};
 function setup(){const buttons=keys.map(k=>{const n=node();n.dataset.view=k;return n});const panels=keys.flatMap(k=>ids[k].map(id=>{const n=node(k,id);delete n.dataset.view;return n}));const nav={querySelectorAll:()=>buttons,addEventListener:(e,fn)=>nav.click=fn};let calls=[];const c=create(nav,panels,{players:()=>calls.push("players"),economy:()=>calls.push("economy")});return {buttons,panels,nav,c,calls};}
-const t=setup();assert.ok(t.c);assert.equal(t.c.show("overview"),true);assert.equal(t.c.getCurrent(),"overview");assert.equal(t.panels.filter(p=>!p.hidden).length,2);assert.equal(t.buttons.filter(b=>b.attrs["aria-current"]==="page").length,1);
+const t=setup();assert.ok(t.c);assert.equal(t.c.show("overview"),true);assert.equal(t.c.getCurrent(),"overview");assert.equal(t.panels.filter(p=>!p.hidden).length,3);assert.equal(t.buttons.filter(b=>b.attrs["aria-current"]==="page").length,1);
 for(const k of keys){assert.equal(t.c.show(k),true);assert.equal(t.c.getCurrent(),k);assert.ok(t.panels.filter(p=>!p.hidden).every(p=>p.dataset.panel===k));assert.equal(t.buttons.filter(b=>b.attrs["aria-current"]==="page").length,1);}
 const before=t.calls.length;t.c.show("economy");assert.equal(t.calls.length,before);assert.equal(t.c.show("toString"),false);assert.equal(t.c.show("__proto__"),false);assert.equal(t.c.show(null),false);assert.equal(t.c.getCurrent(),"economy");
 const player=t.buttons[1];t.nav.click({target:{closest:()=>player}});assert.equal(t.c.getCurrent(),"players");assert.equal(t.calls.at(-1),"players");
 const missing=setup();missing.panels.pop();assert.equal(create(missing.nav,missing.panels,{}),null);
 const duplicate=setup();duplicate.buttons[1].dataset.view="overview";assert.equal(create(duplicate.nav,duplicate.panels,{}),null);
-assert.equal(t.buttons[0].attrs["aria-controls"],"metrics overview-summary");
+assert.equal(t.buttons[0].attrs["aria-controls"],"metrics overview-quick overview-summary");
 console.log("EGA navigation tests passed");
 
 const metricsSource=script.split("// EGA_OVERVIEW_START")[1].split("// EGA_OVERVIEW_END")[0];
@@ -32,3 +32,18 @@ for(const bad of [-1,1.5,"4",NaN,Infinity,Number.MAX_SAFE_INTEGER+1])assert.equa
 assert.equal(metrics({users:5,active_24h:5}).share,100);
 assert.ok(script.includes("initOverview();\n const started=Date.now()"));
 console.log("EGA overview tests passed");
+
+const quickSource=script.slice(script.indexOf("function bindOverviewQuickActions"),script.indexOf('bindOverviewQuickActions($'));
+const bindQuick=vm.runInNewContext(quickSource+";bindOverviewQuickActions");
+const root={addEventListener:(name,fn)=>root.click=fn,contains:b=>b.inside!==false};
+let selected=[];const context={document:{getElementById:id=>({querySelector:()=>({focus:()=>selected.push("focus:"+id)})})}};
+const bound=vm.runInNewContext(quickSource+";bindOverviewQuickActions",context);
+bound(root,v=>{selected.push(v);return true});
+root.click({target:{closest:()=>({dataset:{quickView:"pending"}})}});
+assert.equal(selected[0],"pending");assert.equal(selected[1],"focus:pending-panel");
+root.click({target:{closest:()=>({dataset:{quickView:"__proto__"}})}});
+root.click({target:{closest:()=>({inside:false,dataset:{quickView:"players"}})}});
+assert.equal(selected.length,2);
+for(const view of ["players","pending","history","limits"])assert.ok(html.includes('data-quick-view="'+view+'"'));
+assert.ok(html.includes('$("quickPending").hidden=pending.length===0'));
+console.log("EGA quick actions tests passed");
