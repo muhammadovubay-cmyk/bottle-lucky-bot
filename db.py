@@ -1472,6 +1472,30 @@ def log_action(admin: int, action: str, target=None, detail: str = "") -> None:
         raise
 
 
+
+def admin_authorized_log(admin: int, action: str, target=None, detail: str = "",
+                         allowed_roles=("owner", "admin", "chief")) -> None:
+    """Admin tashqi amali boshlanishidan oldin rolni tranzaksiyada tekshiradi va auditlaydi."""
+    if isinstance(admin, bool) or not isinstance(admin, int) or admin <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+    if not isinstance(action, str) or not action or len(action) > 40:
+        raise ValueError("Amal turi noto'g'ri")
+    if target is not None and (isinstance(target, bool) or not isinstance(target, int) or target < 0):
+        raise ValueError("Amal nishoni noto'g'ri")
+    if not isinstance(detail, str):
+        raise ValueError("Audit tafsiloti matn bo'lishi kerak")
+    if not isinstance(allowed_roles, (tuple, list, set)) or not allowed_roles:
+        raise ValueError("Ruxsat etilgan rollar noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(admin) not in allowed_roles:
+            raise PermissionError("Bu amal uchun vakolat yo'q")
+        _insert_admin_log(admin, action, target, detail[:500])
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
 def owner_user_action(admin: int, target: int, action: str, reason: str,
                       value=None, minutes=None) -> None:
     """EGA amalini va audit yozuvini bitta SQLite tranzaksiyasida bajaradi."""
