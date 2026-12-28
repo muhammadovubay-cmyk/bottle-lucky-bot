@@ -1648,7 +1648,9 @@ async def owner_api_user_action(request):
             }},
             headers={"Cache-Control": "no-store"},
         )
-    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
         return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
     except Exception:
         log.exception("EGA kabinetida o'yinchi boshqaruvi xatosi")
@@ -1846,7 +1848,9 @@ async def owner_api_limits(request):
             {"ok": True, "limits": limits},
             headers={"Cache-Control": "no-store"},
         )
-    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
         return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
     except Exception:
         log.exception("EGA kabinetida limit sozlash xatosi")
@@ -1874,7 +1878,9 @@ async def owner_api_review(request):
             except Exception:
                 log.exception("Xodim mukofoti tasdiqlandi, ammo online yangilash bajarilmadi (uid=%s)", result["target_id"])
         return web.json_response({"ok": True, "result": result}, headers={"Cache-Control": "no-store"})
-    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
         return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
     except Exception:
         log.exception("EGA kabinetida mukofot so'rovini ko'rib chiqish xatosi")
