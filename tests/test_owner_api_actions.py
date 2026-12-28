@@ -720,3 +720,50 @@ class OwnerUserActionAuthorizationTests(unittest.TestCase):
         ).fetchone()
         self.assertIsNone(audit)
 
+class OwnerTargetRoleAuthorizationTests(unittest.TestCase):
+    OWNER = 991197
+    TARGET = 991196
+
+    def setUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (self.OWNER, self.TARGET))
+        db._db.execute("DELETE FROM admins WHERE id=?", (self.TARGET,))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?)", (self.OWNER, self.TARGET))
+        db._db.commit()
+        db.touch_user(self.OWNER, "Target Role Owner", "")
+        db.touch_user(self.TARGET, "Protected Staff", "")
+
+    def tearDown(self):
+        db._db.execute("DELETE FROM admin_log WHERE admin=? OR target=?", (self.OWNER, self.TARGET))
+        db._db.execute("DELETE FROM admins WHERE id=?", (self.TARGET,))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?)", (self.OWNER, self.TARGET))
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+        db.OWNER_IDS.discard(self.TARGET)
+
+    def test_owner_action_rechecks_protected_target_roles_in_transaction(self):
+        for target_role in ("admin", "chief"):
+            with self.subTest(target_role=target_role):
+                def role_lookup(uid):
+                    self.assertTrue(db._db.in_transaction)
+                    return "owner" if uid == self.OWNER else target_role
+
+                with patch.object(db, "role_of", side_effect=role_lookup):
+                    with self.assertRaises(PermissionError):
+                        db.owner_user_action(
+                            self.OWNER, self.TARGET, "ban", "Himoyalangan hisob"
+                        )
+                self.assertEqual(db.is_banned(self.TARGET), (False, ""))
+
+    def test_owner_id_target_is_protected(self):
+        db.OWNER_IDS.add(self.TARGET)
+        try:
+            with patch.object(db, "role_of", return_value="owner"):
+                with self.assertRaises(PermissionError):
+                    db.owner_user_action(
+                        self.OWNER, self.TARGET, "ban", "EGA hisobi"
+                    )
+            self.assertEqual(db.is_banned(self.TARGET), (False, ""))
+        finally:
+            db.OWNER_IDS.discard(self.TARGET)
+
