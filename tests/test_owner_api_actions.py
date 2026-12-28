@@ -923,3 +923,66 @@ class AdminKickAuthorizationTests(unittest.TestCase):
             db._db.execute("SELECT COUNT(*) FROM admin_log WHERE action='kick' AND target=?",
                            (self.OWNER,)).fetchone()[0],0
         )
+
+
+class AdminAuthorizedAuditTests(unittest.TestCase):
+    OWNER = 991185
+    ADMIN = 991184
+    CHIEF = 991183
+
+    def setUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        ids=(self.OWNER,self.ADMIN,self.CHIEF)
+        db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?,?)", ids)
+        db._db.execute("DELETE FROM admins WHERE id IN (?,?)", (self.ADMIN,self.CHIEF))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", ids)
+        db._db.commit()
+        for uid,name in ((self.OWNER,"Audit Owner"),(self.ADMIN,"Audit Admin"),(self.CHIEF,"Audit Chief")):
+            db.touch_user(uid,name,"")
+        now=int(time.time())
+        db._db.executemany(
+            "INSERT INTO admins(id,added_by,added_at,role) VALUES(?,?,?,?)",
+            ((self.ADMIN,self.OWNER,now,"admin"),(self.CHIEF,self.OWNER,now,"chief")),
+        )
+        db._db.commit()
+
+    def tearDown(self):
+        ids=(self.OWNER,self.ADMIN,self.CHIEF)
+        db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?,?)", ids)
+        db._db.execute("DELETE FROM admins WHERE id IN (?,?)", (self.ADMIN,self.CHIEF))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?)", ids)
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+
+    def test_authorized_action_checks_actor_role_inside_transaction(self):
+        def revoked(uid):
+            self.assertTrue(db._db.in_transaction)
+            return None
+        with patch.object(db,"role_of",side_effect=revoked):
+            with self.assertRaises(PermissionError):
+                db.admin_authorized_log(self.ADMIN,"announce",detail="Test",allowed_roles=("admin","chief"))
+        self.assertEqual(db._db.execute(
+            "SELECT COUNT(*) FROM admin_log WHERE admin=? AND action='announce'",(self.ADMIN,)
+        ).fetchone()[0],0)
+
+    def test_admin_and_chief_can_audit_staff_actions(self):
+        db.admin_authorized_log(self.ADMIN,"announce",detail="Admin e'loni",allowed_roles=("admin","chief"))
+        db.admin_authorized_log(self.CHIEF,"closetable",target=12,allowed_roles=("admin","chief"))
+        self.assertEqual(db._db.execute(
+            "SELECT COUNT(*) FROM admin_log WHERE action IN ('announce','closetable')"
+        ).fetchone()[0],2)
+
+    def test_owner_only_action_rejects_staff(self):
+        with self.assertRaises(PermissionError):
+            db.admin_authorized_log(self.ADMIN,"tgbroadcast",detail="test",allowed_roles=("owner",))
+        self.assertEqual(db._db.execute(
+            "SELECT COUNT(*) FROM admin_log WHERE admin=? AND action='tgbroadcast'",(self.ADMIN,)
+        ).fetchone()[0],0)
+
+    def test_audit_failure_does_not_commit_authorized_action(self):
+        with patch.object(db,"_insert_admin_log",side_effect=RuntimeError("audit unavailable")):
+            with self.assertRaises(RuntimeError):
+                db.admin_authorized_log(self.ADMIN,"announce",detail="Test",allowed_roles=("admin","chief"))
+        self.assertEqual(db._db.execute(
+            "SELECT COUNT(*) FROM admin_log WHERE admin=? AND action='announce'",(self.ADMIN,)
+        ).fetchone()[0],0)
