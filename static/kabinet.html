@@ -540,6 +540,7 @@ function renderEconomy(data){
  $("ecoNext").disabled=economyOffset+items.length>=economyTotal;
 }
 async function loadEconomy(reset=false){
+ const ticket=economyRead.begin();
  if(reset)economyOffset=0;
  const params=new URLSearchParams({limit:String(ECONOMY_LIMIT),offset:String(economyOffset)});
  const uid=$("ecoUid").value.trim(),source=$("ecoSource").value.trim();
@@ -548,8 +549,8 @@ async function loadEconomy(reset=false){
  const from=$("ecoFrom").value,to=$("ecoTo").value;
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
  if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
- try{const data=await api("economy?"+params.toString());renderEconomy(data)}
- catch(e){message(e.message,true)}
+ try{const data=await api("economy?"+params.toString());if(economyRead.current(ticket))renderEconomy(data)}
+ catch(e){if(economyRead.current(ticket))message(e.message,true)}
 }
 let systemEconomyOffset=0,systemEconomyTotal=0;
 const SYSTEM_ECONOMY_LIMIT=30;
@@ -575,6 +576,7 @@ function renderSystemEconomy(data){
  $("ecoSystemNext").disabled=systemEconomyOffset+items.length>=systemEconomyTotal;
 }
 async function loadSystemEconomy(reset=false){
+ const ticket=systemEconomyRead.begin();
  if(reset)systemEconomyOffset=0;
  const params=new URLSearchParams({limit:String(SYSTEM_ECONOMY_LIMIT),offset:String(systemEconomyOffset)});
  const source=$("ecoSystemSource").value.trim(),from=$("ecoFrom").value,to=$("ecoTo").value;
@@ -582,8 +584,8 @@ async function loadSystemEconomy(reset=false){
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
  if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
  if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}
- try{const data=await api("economy/system?"+params.toString());renderSystemEconomy(data)}
- catch(e){message(e.message,true)}
+ try{const data=await api("economy/system?"+params.toString());if(systemEconomyRead.current(ticket))renderSystemEconomy(data)}
+ catch(e){if(systemEconomyRead.current(ticket))message(e.message,true)}
 }
 function exportSystemEconomy(){
  const params=new URLSearchParams(),source=$("ecoSystemSource").value.trim(),from=$("ecoFrom").value,to=$("ecoTo").value;
@@ -711,9 +713,14 @@ async function runUserAction(id,action){
  }catch(e){message(e.message,true)}
 }
 // EGA_REQUEST_GATE_START
+function createLatestRead(isActive){
+ let sequence=0;
+ return {begin(){return ++sequence;},current(ticket){return isActive()&&ticket===sequence;}};
+}
 function createOverviewGate(){
  let active=true,busy=false,version=0;
  return {
+  active(){return active;},
   begin(){if(!active||busy)return null;busy=true;return ++version;},
   current(ticket){return active&&ticket===version;},
   finish(ticket){if(ticket===version)busy=false;},
@@ -722,6 +729,8 @@ function createOverviewGate(){
 }
 // EGA_REQUEST_GATE_END
 const overviewGate=createOverviewGate();
+const economyRead=createLatestRead(()=>overviewGate.active());
+const systemEconomyRead=createLatestRead(()=>overviewGate.active());
 let lastOverviewSuccess=null,refreshTimer=null;
 async function load(){
  const ticket=overviewGate.begin();
