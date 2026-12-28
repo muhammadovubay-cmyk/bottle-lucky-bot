@@ -383,7 +383,8 @@ const number=n=>new Intl.NumberFormat("uz-UZ").format(Number(n||0));
 const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
-async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
+function endOwnerSession(){overviewGate.invalidate();if(refreshTimer!==null){clearInterval(refreshTimer);refreshTimer=null;}}
+async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){endOwnerSession();message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
 // EGA_NAVIGATION_START
 const CABINET_VIEWS=Object.freeze({
  overview:{panels:["metrics","overview-quick","overview-summary"]},
@@ -709,20 +710,35 @@ async function runUserAction(id,action){
   await load();
  }catch(e){message(e.message,true)}
 }
-let overviewLoading=false,lastOverviewSuccess=null;
+// EGA_REQUEST_GATE_START
+function createOverviewGate(){
+ let active=true,busy=false,version=0;
+ return {
+  begin(){if(!active||busy)return null;busy=true;return ++version;},
+  current(ticket){return active&&ticket===version;},
+  finish(ticket){if(ticket===version)busy=false;},
+  invalidate(){active=false;busy=false;version++;}
+ };
+}
+// EGA_REQUEST_GATE_END
+const overviewGate=createOverviewGate();
+let lastOverviewSuccess=null,refreshTimer=null;
 async function load(){
- if(overviewLoading)return;
- overviewLoading=true;
+ const ticket=overviewGate.begin();
+ if(ticket===null)return;
  initOverview();
  const started=Date.now();
  try{
-  const d=await api("data");render(d);lastOverviewSuccess=new Date();
+  const d=await api("data");
+  if(!overviewGate.current(ticket))return;
+  render(d);lastOverviewSuccess=new Date();
   monitorState("ok","Oxirgi so‘rov muvaffaqiyatli",lastOverviewSuccess.toLocaleTimeString("uz-UZ")+" · "+(Date.now()-started)+" ms");
  }catch(e){
+  if(!overviewGate.current(ticket))return;
   const detail=lastOverviewSuccess?"Oxirgi muvaffaqiyat: "+lastOverviewSuccess.toLocaleTimeString("uz-UZ"):"Hali ma’lumot olinmadi";
   monitorState("error","Ma’lumot yangilanmadi",detail);
   message(e.message,true);
- }finally{overviewLoading=false;}
+ }finally{overviewGate.finish(ticket);}
 }
 async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
 $("searchUsers").onclick=()=>searchUsers();
@@ -736,7 +752,7 @@ $("userQuery").addEventListener("input",()=>{if(!$("userQuery").value.trim()){se
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
 function showLoggedOut(){
- clearInterval(refreshTimer);
+ endOwnerSession();
  const root=document.querySelector("main");
  root.replaceChildren();
  const card=el("section","card");
@@ -751,7 +767,7 @@ $("logout").onclick=async()=>{
  try{await api("logout",{method:"POST",body:"{}"});showLoggedOut()}
  catch(e){button.disabled=false;message(e.message,true)}
 };
-load();const refreshTimer=setInterval(load,15000);
+refreshTimer=setInterval(load,15000);load();
 </script>
 </body>
 </html>
