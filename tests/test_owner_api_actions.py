@@ -72,6 +72,31 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
     async def call_action(self, payload):
         return await main.owner_api_user_action(FakeRequest(payload))
 
+    async def test_all_owner_api_endpoints_reject_missing_session(self):
+        request = FakeRequest({})
+        endpoints = (
+            main.owner_api_users,
+            main.owner_api_user,
+            main.owner_api_user_action,
+            main.owner_api_data,
+            main.owner_api_economy,
+            main.owner_api_economy_system,
+            main.owner_api_economy_system_export,
+            main.owner_api_economy_export,
+            main.owner_api_limits,
+            main.owner_api_review,
+        )
+        with patch.object(main, "owner_session_uid", return_value=None):
+            for endpoint in endpoints:
+                with self.subTest(endpoint=endpoint.__name__):
+                    response = await endpoint(request)
+                    self.assertEqual(response.status, 401)
+
+            # Logout intentionally returns a generic success for an absent
+            # session, avoiding disclosure of whether a session existed.
+            response = await main.owner_api_logout(request)
+            self.assertEqual(response.status, 200)
+
     async def test_unauthenticated_request_does_not_change_player(self):
         with patch.object(main, "owner_session_uid", return_value=None):
             response = await main.owner_api_user_action(FakeRequest({
