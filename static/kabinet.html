@@ -726,9 +726,9 @@ let lastOverviewSuccess=null,refreshTimer=null;
 async function load(){
  const ticket=overviewGate.begin();
  if(ticket===null)return;
- initOverview();
  const started=Date.now();
  try{
+  initOverview();
   const d=await api("data");
   if(!overviewGate.current(ticket))return;
   render(d);lastOverviewSuccess=new Date();
