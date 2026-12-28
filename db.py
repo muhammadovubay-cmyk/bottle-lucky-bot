@@ -1267,8 +1267,14 @@ def admin_moderation_action(admin: int, target: int, action: str,
         raise ValueError("Mute muddati noto'g'ri")
     try:
         _db.execute("BEGIN IMMEDIATE")
-        if role_of(admin) not in ("owner", "admin", "chief"):
+        actor_role = role_of(admin)
+        if actor_role not in ("owner", "admin", "chief"):
             raise PermissionError("Moderatsiya huquqi yo'q")
+        target_role = role_of(target)
+        if target_role == "owner":
+            raise PermissionError("EGA hisobiga moderatsiya qilib bo'lmaydi")
+        if target_role in ("admin", "chief") and actor_role != "owner":
+            raise PermissionError("Xodim hisobiga faqat EGA moderatsiya qila oladi")
         exists = _db.execute("SELECT 1 FROM users WHERE id=?", (target,)).fetchone()
         if exists is None:
             raise ValueError("Foydalanuvchi topilmadi")
