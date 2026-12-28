@@ -548,7 +548,7 @@ async def notify_user(uid: int, msg: dict):
 async def on_tour_settled(res: dict):
     """Turnir yakunlandi: onlayn g'oliblarga sovrin, bekor bo'lsa qatnashchilarga qaytarilgan to'lov haqida xabar."""
     notes = [(p["uid"], {"t": "tour_prize", "rank": p["rank"], "prize": p["prize"]}) for p in res["prizes"]]
-    notes += [(u, {"t": "tour_refund", "fee": tournaments.ENTRY_FEE}) for u in res["refunded"]]
+    notes += [(e["uid"], {"t": "tour_refund", "fee": e["fee"]}) for e in res["refunded"]]
     for u, msg in notes:
         r, e = find_online(u)
         if e:
