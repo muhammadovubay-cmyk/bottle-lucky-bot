@@ -851,3 +851,75 @@ class ModerationTargetRoleTests(unittest.TestCase):
             db.admin_moderation_action(self.ADMIN, self.OWNER, "ban", "Protected owner")
         self.assertEqual(db.is_banned(self.OWNER), (False, ""))
 
+
+
+class AdminKickAuthorizationTests(unittest.TestCase):
+    OWNER = 991189
+    ADMIN = 991188
+    CHIEF = 991187
+    PLAYER = 991186
+
+    def setUp(self):
+        db.OWNER_IDS.add(self.OWNER)
+        ids=(self.OWNER,self.ADMIN,self.CHIEF,self.PLAYER)
+        db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?,?,?) OR target IN (?,?,?,?)", ids+ids)
+        db._db.execute("DELETE FROM admins WHERE id IN (?,?,?)", (self.ADMIN,self.CHIEF,self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?,?)", ids)
+        db._db.commit()
+        for uid,name in ((self.OWNER,"Kick Owner"),(self.ADMIN,"Kick Admin"),(self.CHIEF,"Kick Chief"),(self.PLAYER,"Kick Player")):
+            db.touch_user(uid,name,"")
+        now=int(time.time())
+        db._db.executemany(
+            "INSERT INTO admins(id,added_by,added_at,role) VALUES(?,?,?,?)",
+            ((self.ADMIN,self.OWNER,now,"admin"),(self.CHIEF,self.OWNER,now,"chief")),
+        )
+        db._db.commit()
+
+    def tearDown(self):
+        ids=(self.OWNER,self.ADMIN,self.CHIEF,self.PLAYER)
+        db._db.execute("DELETE FROM admin_log WHERE admin IN (?,?,?,?) OR target IN (?,?,?,?)", ids+ids)
+        db._db.execute("DELETE FROM admins WHERE id IN (?,?,?)", (self.ADMIN,self.CHIEF,self.PLAYER))
+        db._db.execute("DELETE FROM users WHERE id IN (?,?,?,?)", ids)
+        db._db.commit()
+        db.OWNER_IDS.discard(self.OWNER)
+
+    def test_admin_cannot_kick_staff_when_target_role_is_rechecked(self):
+        def role_lookup(uid):
+            self.assertTrue(db._db.in_transaction)
+            return "admin" if uid == self.ADMIN else ("chief" if uid == self.CHIEF else None)
+        with patch.object(db,"role_of",side_effect=role_lookup):
+            with self.assertRaises(PermissionError):
+                db.admin_kick_action(self.ADMIN,self.CHIEF)
+        self.assertEqual(
+            db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin=? AND target=? AND action='kick'",
+                           (self.ADMIN,self.CHIEF)).fetchone()[0],0
+        )
+
+    def test_revoked_admin_cannot_kick_and_no_audit_is_written(self):
+        def revoked_role(uid):
+            self.assertTrue(db._db.in_transaction)
+            return None
+        with patch.object(db,"role_of",side_effect=revoked_role):
+            with self.assertRaises(PermissionError):
+                db.admin_kick_action(self.ADMIN,self.PLAYER)
+        self.assertEqual(
+            db._db.execute("SELECT COUNT(*) FROM admin_log WHERE admin=? AND target=? AND action='kick'",
+                           (self.ADMIN,self.PLAYER)).fetchone()[0],0
+        )
+
+    def test_owner_can_kick_staff_and_audit_is_written_once(self):
+        db.admin_kick_action(self.OWNER,self.ADMIN)
+        rows=db._db.execute(
+            "SELECT action,target FROM admin_log WHERE admin=? AND target=? AND action='kick'",
+            (self.OWNER,self.ADMIN),
+        ).fetchall()
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["target"],self.ADMIN)
+
+    def test_staff_cannot_kick_owner(self):
+        with self.assertRaises(PermissionError):
+            db.admin_kick_action(self.ADMIN,self.OWNER)
+        self.assertEqual(
+            db._db.execute("SELECT COUNT(*) FROM admin_log WHERE action='kick' AND target=?",
+                           (self.OWNER,)).fetchone()[0],0
+        )
