@@ -44,6 +44,14 @@ rid=db.admin_request_submit(2,4,'remove','valid reason')
 db.admin_request_review(1,rid,'approve')
 assert db.role_of(4) is None
 assert len(db.admin_requests_list(1))==3
+# A full history page must never hide an older unresolved approval.
+old_pending=db.admin_request_submit(2,6,'add','valid reason')
+for target in range(1000,1101):
+    item=db.admin_request_submit(2,target,'add','valid reason')
+    db.admin_request_review(1,item,'reject')
+items=db.admin_requests_list(1)
+assert len(items)==101
+assert items[0]['id']==old_pending and items[0]['status']=='pending'
 denied(lambda:db.admin_requests_list(2))
 """
         env=dict(os.environ,DB_PATH=":memory:",OWNER_ID="1")
