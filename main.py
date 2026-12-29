@@ -67,6 +67,28 @@ _AVATAR_CACHE = {}
 _AVATAR_CACHE_TTL = 300
 
 
+async def notify_owner_admin_request(request_id, requester, target, action, reason):
+    """Best effort: a failed Telegram delivery never reverses the saved request."""
+    if BOT is None:
+        log.warning("Admin request %s saved but Telegram bot is unavailable", request_id)
+        return
+    text = (
+        "🛡️ Adminlik so'rovi #" + str(request_id) + "\\n"
+        + ("Amal: Admin qo'shish" if action == "add" else "Amal: Adminni chetlatish")
+        + "\\nSo'rovchi ID: " + str(requester)
+        + "\\nNomzod ID: " + str(target)
+        + "\\nSabab: " + reason
+        + "\\nQaror: EGA kabineti → Tasdiqlar"
+    )
+    results = await asyncio.gather(
+        *(BOT.send_message(owner_id, text) for owner_id in db.OWNER_IDS),
+        return_exceptions=True,
+    )
+    for owner_id, result in zip(db.OWNER_IDS, results):
+        if isinstance(result, Exception):
+            log.warning("Admin request %s Telegram delivery failed for owner %s: %s", request_id, owner_id, type(result).__name__)
+
+
 async def refresh_telegram_profile(uid: int) -> bool:
     """Telegram Bot API'dan hozirgi ism/avatarni oladi; initData'ga qayta ishonmaydi."""
     now = time.monotonic()
@@ -879,6 +901,7 @@ async def handle_admin(ws, uid: int, data: dict):
             target = data.get("id")
             reason = data.get("reason")
             request_id = db.admin_request_submit(uid, target, "add" if a == "admin_add" else "remove", reason)
+            asyncio.create_task(notify_owner_admin_request(request_id, uid, target, "add" if a == "admin_add" else "remove", reason))
             return await out(ok=True, pending=True, request_id=request_id)
         except (ValueError, TypeError, PermissionError) as e:
             return await out(err=str(e))
