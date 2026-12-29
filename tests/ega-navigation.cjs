@@ -174,6 +174,7 @@ const reads=build(apiRead,id=>fields[id],m=>errors.push(m),d=>shown.push(["econo
 assert.match(html,/@media\(max-width:380px\)\{\s*\.nav-btn\{flex-basis:62px;font-size:9px\}/,"Very small-screen navigation labels must remain readable");
 assert.match(html,/@media\(max-width:760px\)\{\s*main\{grid-template-columns:minmax\(0,1fr\);padding-bottom:calc\(112px/,"Tablet-width mobile layout must use one content column");
 assert.match(html,/\.nav-panel\{grid-column:1\/-1\}/,"Floating navigation panels must span the available mobile width");
+assert.match(html,/\.limits\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\.limits \.btn/,"Mobile limits columns must not expand to fit intrinsic input widths");
  assert.match(script,/const field=\(label,id,value\)=>\{[^}]*l\.htmlFor=id;/,"Generated numeric input labels must be associated with their inputs");
  console.log("EGA dynamic form accessibility checks passed");
 }
