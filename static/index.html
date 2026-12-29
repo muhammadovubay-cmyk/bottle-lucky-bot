@@ -1987,41 +1987,39 @@ function admReports(body) {
 
 // --- 🛡️ Adminlar (ID bo'yicha)
 function admAdmins(body) {
-  const box = ah("div"); body.appendChild(box);
-  const load = () => aSend("admins", null, m => {
-    if (!admOpen() || admTab !== "admins") return;
-    box.textContent = "";
-    (m.admins || []).forEach(a => {
-      const r = userRow({ id: a.id, name: a.name || "Noma'lum", role: a.role }, "ID " + a.id);
-      r.onclick = null;
-      if (
-  (myRole === "owner" && (a.role === "admin" || a.role === "chief"))
-) {
-        const x = ah("button", "abtn red", "Olib tashlash");
-        confirmBtn(x, () => aSend("admin_del", { id: a.id }, r2 => r2.err ? admFlash(r2.err, true) : (admFlash("Admin olib tashlandi ✔"), load())));
-        r.appendChild(x);
+  const box=ah("div"); body.appendChild(box);
+  const chief=myRole==="chief", owner=myRole==="owner";
+  const send=(action,id,reason)=>aSend(action,{id,reason},res=>{
+    if(res.err)return admFlash(res.err,true);
+    admFlash(res.pending?"So'rov EGA tasdig'iga yuborildi ✔":action==="admin_add"?"Admin qo'shildi ✔":"Admin olib tashlandi ✔");
+    if(!res.pending)load();
+  });
+  const load=()=>aSend("admins",null,m=>{
+    if(!admOpen()||admTab!=="admins")return;
+    box.textContent="";
+    if(m.err){box.appendChild(emptyMsg(m.err));return}
+    (m.admins||[]).forEach(a=>{
+      const r=userRow({id:a.id,name:a.name||"Noma'lum",role:a.role},"ID "+a.id);r.onclick=null;
+      if((owner&&(a.role==="admin"||a.role==="chief"))||(chief&&a.role==="admin")){
+        const x=ah("button","abtn red",chief?"EGAga chetlatish so'rovi":"Olib tashlash");
+        x.onclick=()=>{
+          if(chief){const reason=prompt("Chetlatish sababini yozing (5–200 belgi):");if(reason===null)return;send("admin_del",a.id,reason)}
+          else confirmBtn(x,()=>send("admin_del",a.id));
+        };r.appendChild(x);
       }
-       if (myRole === "owner" && a.role === "admin") {
-        const promote = ah("button", "abtn green", "👑 CHIEF qilish");
-        confirmBtn(promote, () => aSend("admin_chief", { id: a.id }, r2 => {
-          if (r2.err) return admFlash(r2.err, true);
-          admFlash("Bosh admin tayinlandi ✔");
-          load();
-        }));
-        r.appendChild(promote);
-      } 
+      if(owner&&a.role==="admin"){
+        const p=ah("button","abtn green","👑 CHIEF qilish");
+        confirmBtn(p,()=>aSend("admin_chief",{id:a.id},res=>{if(res.err)return admFlash(res.err,true);admFlash("Bosh admin tayinlandi ✔");load()}));r.appendChild(p);
+      }
       box.appendChild(r);
     });
   });
   load();
-  if (myRole !== "owner") { body.appendChild(ah("div", "mnote", "Adminlarni faqat EGA boshqarishi mumkin.")); return; }
-  const c = ah("div", "acard"), r = ah("div", "arow"), i = ah("input", "ain"), b = ah("button", "abtn green", "➕ Admin qo'shish");
-  c.appendChild(ah("h4", null, "Telegram ID raqami bo'yicha admin qo'shish"));
-  i.type = "number"; i.placeholder = "Masalan: 123456789"; r.append(i, b); c.append(r, ah("div", "mnote", "ID ni bilish uchun odam botga /id deb yozsin."));
-  b.onclick = () => {
-    const id = parseInt(i.value, 10); if (!id) return;
-    aSend("admin_add", { id }, m => { if (m.err) return admFlash(m.err, true); admFlash("Admin qo'shildi ✔"); i.value = ""; load(); });
-  };
+  if(!owner&&!chief){body.appendChild(ah("div","mnote","Adminlarni boshqarish faqat EGA va bosh admin uchun."));return}
+  const c=ah("div","acard"),r=ah("div","arow"),i=ah("input","ain"),b=ah("button","abtn green",chief?"EGAga qo'shish so'rovi":"➕ Admin qo'shish");
+  c.appendChild(ah("h4",null,chief?"Yangi admin uchun EGA tasdig'i":"Telegram ID raqami bo'yicha admin qo'shish"));
+  i.type="number";i.min="1";i.placeholder="Masalan: 123456789";r.append(i,b);c.append(r,ah("div","mnote",chief?"EGA tasdiqlamaguncha hisob o'zgarmaydi.":"ID ni bilish uchun odam botga /id deb yozsin."));
+  b.onclick=()=>{const id=Number(i.value);if(!Number.isSafeInteger(id)||id<=0)return admFlash("ID noto'g'ri",true);let reason;if(chief){reason=prompt("Qo'shish sababini yozing (5–200 belgi):");if(reason===null)return}send("admin_add",id,reason);if(!chief)i.value=""};
   body.appendChild(c);
 }
 
