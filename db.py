@@ -725,7 +725,7 @@ def add_admin(uid: int, by: int) -> bool:
     try:
         _db.execute("BEGIN IMMEDIATE")
         actor_role = role_of(by)
-        if actor_role not in ("owner", "chief"):
+        if actor_role != "owner":
             raise PermissionError("Sizda admin tayinlash huquqi yo'q")
 
         cur = _db.execute(
@@ -773,7 +773,7 @@ def set_chief_admin(uid: int, by: int) -> bool:
 
 
 def remove_admin(uid: int, by: int) -> bool:
-    """OWNER barcha adminlarni, CHIEF esa faqat oddiy adminni o'chiradi."""
+    """Faqat OWNER adminlarni o'chiradi."""
 
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Admin ID noto'g'ri")
@@ -788,9 +788,7 @@ def remove_admin(uid: int, by: int) -> bool:
         if actor_role == "owner":
             if target_role == "owner":
                 raise PermissionError("OWNER huquqini o'chirib bo'lmaydi")
-        elif actor_role == "chief":
-            if target_role != "admin":
-                raise PermissionError("CHIEF faqat oddiy adminni o'chira oladi")
+
         else:
             raise PermissionError("Sizda admin o'chirish huquqi yo'q")
 
