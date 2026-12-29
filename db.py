@@ -2047,7 +2047,11 @@ def admin_request_submit(actor, target, action, reason):
 def admin_requests_list(actor):
     if role_of(actor)!="owner":
         raise PermissionError("Faqat EGA so'rovlarni ko'radi")
-    return [dict(r) for r in _db.execute("SELECT r.*,u.name AS target_name,s.name AS requester_name FROM admin_requests r LEFT JOIN users u ON u.id=r.target LEFT JOIN users s ON s.id=r.requester ORDER BY r.id DESC LIMIT 100")]
+    # Never hide pending approvals behind a bounded history page.
+    base = "SELECT r.*,u.name AS target_name,s.name AS requester_name FROM admin_requests r LEFT JOIN users u ON u.id=r.target LEFT JOIN users s ON s.id=r.requester "
+    pending = _db.execute(base + "WHERE r.status='pending' ORDER BY r.id DESC").fetchall()
+    history = _db.execute(base + "WHERE r.status!='pending' ORDER BY r.id DESC LIMIT 100").fetchall()
+    return [dict(r) for r in (*pending, *history)]
 
 
 def admin_request_review(actor, request_id, decision):
