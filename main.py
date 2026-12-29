@@ -1647,8 +1647,8 @@ async def owner_api_user_action(request):
             raise ValueError("Har bir amal uchun 3–100 belgili sabab kiriting")
         if not db.user_exists(target):
             return web.json_response({"error": "O'yinchi topilmadi"}, status=404, headers={"Cache-Control": "no-store"})
-        if target in db.OWNER_IDS or db.role_of(target) in ("owner", "chief", "admin"):
-            return web.json_response({"error": "EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi"}, status=403, headers={"Cache-Control": "no-store"})
+        if target in db.OWNER_IDS or db.role_of(target) == "owner":
+            return web.json_response({"error": "EGA akkauntiga bu bo'limdan amal bajarilmaydi"}, status=403, headers={"Cache-Control": "no-store"})
         db.owner_user_action(
             owner_uid, target, action, reason,
             value=data.get("value"), minutes=data.get("minutes"),
