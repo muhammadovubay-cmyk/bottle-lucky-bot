@@ -2,6 +2,17 @@ import os, subprocess, sys, unittest
 from pathlib import Path
 
 class AdminRequestIntegration(unittest.TestCase):
+    def test_telegram_notification_wiring(self):
+        import ast
+        tree=ast.parse((Path(__file__).resolve().parents[1]/"main.py").read_text())
+        fn=next(n for n in tree.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="notify_owner_admin_request")
+        calls=[n for n in ast.walk(fn) if isinstance(n,ast.Call)]
+        self.assertTrue(any(isinstance(n.func,ast.Attribute) and n.func.attr=="send_message" for n in calls))
+        self.assertTrue(any(isinstance(n.func,ast.Attribute) and n.func.attr=="gather" for n in calls))
+        self.assertTrue(any(k.arg=="return_exceptions" and isinstance(k.value,ast.Constant) and k.value.value is True for n in calls for k in n.keywords))
+        source=(Path(__file__).resolve().parents[1]/"main.py").read_text()
+        self.assertLess(source.index("request_id = db.admin_request_submit"),source.index("asyncio.create_task(notify_owner_admin_request"))
+
     def test_transactional_approval(self):
         script = """
 import db
