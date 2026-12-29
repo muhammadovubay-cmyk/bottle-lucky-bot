@@ -1,0 +1,20 @@
+name: EGA Navigation
+on:
+  push:
+    branches: ["feat/ega-navigation-foundation"]
+  pull_request:
+    paths:
+      - "static/kabinet.html"
+      - "tests/ega-navigation.cjs"
+      - ".github/workflows/ega-navigation.yml"
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tests/ega-navigation.cjs

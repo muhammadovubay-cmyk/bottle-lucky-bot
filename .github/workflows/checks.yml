@@ -2,7 +2,7 @@ name: Python and frontend checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/ega-navigation-foundation"]
   pull_request:
     branches: [main]
 

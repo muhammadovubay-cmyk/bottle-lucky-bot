@@ -27,7 +27,7 @@ h1{font-size:22px;margin:0;letter-spacing:.2px}.sub{color:var(--muted);font-size
 .empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
 footer{margin-top:26px;text-align:center;color:#74869d;font-size:12px}
 .economy-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}.economy-filters .btn{min-height:43px}@media(max-width:760px){.economy-filters{grid-template-columns:1fr 1fr}.economy-filters .btn{width:100%}}
-@media(max-width:760px){main{padding:17px 12px 40px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start;flex-wrap:wrap}.actions{flex-wrap:wrap;margin-left:auto}.tag{display:none}.value{font-size:23px}.limits{grid-template-columns:1fr 1fr}.limits .btn{grid-column:1/-1}.economy-filters{grid-template-columns:1fr 1fr}.section-head{align-items:flex-start;flex-wrap:wrap}.section-head>.actions{width:100%;justify-content:flex-end}.row{display:block}.row>.status{display:inline-block;margin-top:9px}}
+@media(max-width:760px){main{padding:17px 12px 40px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.top{align-items:flex-start;flex-wrap:wrap}.actions{flex-wrap:wrap;margin-left:auto}.tag{display:none}.value{font-size:23px}.limits{grid-template-columns:repeat(2,minmax(0,1fr))}.limits .btn{grid-column:1/-1}.economy-filters{grid-template-columns:1fr 1fr}.section-head{align-items:flex-start;flex-wrap:wrap}.section-head>.actions{width:100%;justify-content:flex-end}.row{display:block}.row>.status{display:inline-block;margin-top:9px}}
 
 /* ILX premium command-center layer */
 :root{
@@ -229,7 +229,8 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 }
 /* ILX floating glass navigation */
 @media(max-width:760px){
- main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+ main{grid-template-columns:minmax(0,1fr);padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+ .nav-panel{grid-column:1/-1}
  .nav{
   position:fixed;top:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));
   left:50%;right:auto;transform:translateX(-50%);
@@ -262,7 +263,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  .nav-btn:focus-visible{outline:2px solid #f4cc73;outline-offset:-2px}
 }
 @media(max-width:380px){
- .nav-btn{flex-basis:58px;font-size:8px}
+ .nav-btn{flex-basis:62px;font-size:9px}
  .nav{width:calc(100% - 16px)}
 }
 /* ILX 05.3 adaptive economy cards */
@@ -293,6 +294,8 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 @media(max-width:359px){
  .economy-filters{grid-template-columns:minmax(0,1fr)}
 }
+.nav-panel[hidden]{display:none!important}
+.quick-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:9px;margin:12px 0}.quick-actions .btn{text-align:left;min-height:44px}.quick-count{display:inline-block;margin-left:4px;padding:2px 7px;border-radius:12px;background:#4a3b20;color:#f2cc7d;font-size:12px}.quick-count[hidden]{display:none}.quick-actions .btn:focus-visible{outline:2px solid #d7b477;outline-offset:3px}
 </style>
 </head>
 <body>
@@ -311,8 +314,8 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  <button class="nav-btn" data-view="economy"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20v-5h3v5zm6 0V9h4v11zm7 0V4h3v16z"/></svg></span><span>Iqtisodiyot</span></button>
 </nav>
 <section class="grid nav-panel active" data-panel="overview" id="metrics"></section>
-<section class="section card nav-panel" data-panel="players">
- <div class="section-head"><h2>👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
+<section class="section card nav-panel" data-panel="players" id="players-panel">
+ <div class="section-head"><h2 tabindex="-1">👥 O'yinchilarni boshqarish</h2><span class="hint">Ism yoki Telegram ID</span></div>
  <div class="limits" style="grid-template-columns:1fr auto">
   <div class="field"><label for="userQuery">O'yinchi qidirish</label><input id="userQuery" type="search" enterkeyhint="search" autocomplete="off" maxlength="40" placeholder="Ism yoki Telegram ID"></div>
   <button class="btn gold" id="searchUsers">Qidirish</button>
@@ -320,8 +323,8 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  <div id="userResults" class="rows" style="margin-top:12px"><div class="empty">Qidiruv uchun ism yoki ID kiriting.</div></div>
  <div id="userDetail" style="margin-top:12px"></div>
 </section>
-<section class="section card nav-panel" data-panel="limits">
- <div class="section-head"><h2>⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
+<section class="section card nav-panel" data-panel="limits" id="limits-panel">
+ <div class="section-head"><h2 tabindex="-1">⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
  <div class="limits">
   <div class="field"><label for="heartLimit">❤️ Yurak limiti / xodim</label><input id="heartLimit" type="number" min="0" max="100000" value="100"></div>
   <div class="field"><label for="xpLimit">⭐ XP limiti / xodim</label><input id="xpLimit" type="number" min="0" max="100000" value="100"></div>
@@ -329,19 +332,29 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  </div>
  <div class="hint" style="margin-top:10px">Limitdan oshgan mukofotlar EGA tasdig'isiz o'yinchiga berilmaydi.</div>
 </section>
-<section class="section card nav-panel active" data-panel="overview">
+<section class="section card nav-panel active" data-panel="overview" id="overview-quick">
+ <div class="section-head"><h2>⚡ Tezkor boshqaruv</h2><span class="hint">Mavjud kabinet bo'limlariga o'tish</span></div>
+ <div class="quick-actions">
+  <button class="btn" type="button" data-quick-view="players">👥 O'yinchilar</button>
+  <button class="btn" type="button" data-quick-view="pending">⏳ Tasdiqlar <span id="quickPending" class="quick-count" hidden></span></button>
+  <button class="btn" type="button" data-quick-view="history">📜 Faoliyat jurnali</button>
+  <button class="btn" type="button" data-quick-view="limits">⚙️ Limitlar</button>
+ </div>
+ <p class="hint">Bu tugmalar bo'limlarni ochadi; hech qanday amal avtomatik bajarilmaydi.</p>
+</section>
+<section class="section card nav-panel active" data-panel="overview" id="overview-summary">
  <div class="section-head"><h2>📊 Xodimlar hisoboti</h2><span class="hint">Bugungi jami mukofotlar</span></div>
  <div id="staffSummary" class="rows"></div>
 </section>
-<section class="section card nav-panel" data-panel="pending">
- <div class="section-head"><h2>⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
+<section class="section card nav-panel" data-panel="pending" id="pending-panel">
+ <div class="section-head"><h2 tabindex="-1">⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
  <div id="pending" class="rows"></div>
 </section>
-<section class="section card nav-panel" data-panel="history">
- <div class="section-head"><h2>📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
+<section class="section card nav-panel" data-panel="history" id="history-panel">
+ <div class="section-head"><h2 tabindex="-1">📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
  <div id="history" class="rows"></div>
 </section>
-<section class="section card nav-panel" data-panel="economy">
+<section class="section card nav-panel" data-panel="economy" id="economy-panel">
  <div class="section-head"><h2>💳 Yagona iqtisodiy tranzaksiyalar</h2><span class="hint">Yurak va XP · faqat EGA</span></div>
  <div class="economy-filters">
   <div class="field"><label for="ecoUid">O'yinchi Telegram ID</label><input id="ecoUid" type="number" inputmode="numeric" min="1" placeholder="Barchasi"></div>
@@ -370,22 +383,83 @@ const $=id=>document.getElementById(id);
 const number=n=>new Intl.NumberFormat("uz-UZ").format(Number(n||0));
 const date=ts=>ts?new Date(ts*1000).toLocaleString("uz-UZ",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
-function message(text,error=false){$("notice").textContent=text;$("notice").className="notice"+(error?" err":"")}
-async function api(path,options={}){const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(r.status===401){message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true);throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
-function showView(view){
- const allowed=["overview","players","limits","pending","history","economy"];
- if(!allowed.includes(view))view="overview";
- document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("active",p.dataset.panel===view));
- document.querySelectorAll(".nav-btn").forEach(b=>{const active=b.dataset.view===view;b.classList.toggle("active",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
- if(view==="players")searchUsers();
- if(view==="economy"){loadEconomy(true);loadSystemEconomy(true);}
-}
-$("cabinetNav").addEventListener("click",e=>{
- const b=e.target.closest("[data-view]");
- if(b)showView(b.dataset.view);
+function message(text,error=false){const node=$("notice");if(!node)return;node.textContent=text;node.className="notice"+(error?" err":"")}
+function endOwnerSession(){overviewGate.invalidate();if(refreshTimer!==null){clearInterval(refreshTimer);refreshTimer=null;}}
+async function api(path,options={}){if(!overviewGate.active())throw new Error("Sessiya tugagan");const r=await fetch("/kabinet/api/"+path,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});if(!overviewGate.active())throw new Error("Sessiya tugagan");if(r.status===401){if(overviewGate.active()){endOwnerSession();message("Sessiya tugagan. Botga qaytib /kabinet yuboring.",true)}throw new Error("Sessiya tugagan")}const j=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));if(!r.ok)throw new Error(j.error||"So'rov bajarilmadi");return j}
+// EGA_NAVIGATION_START
+const CABINET_VIEWS=Object.freeze({
+ overview:{panels:["metrics","overview-quick","overview-summary"]},
+ players:{panels:["players-panel"]},
+ limits:{panels:["limits-panel"]},
+ pending:{panels:["pending-panel"]},
+ history:{panels:["history-panel"]},
+ economy:{panels:["economy-panel"]}
 });
-function render(data){
- const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
+function createCabinetNavigation(nav,panels,handlers){
+ const buttons=Array.from(nav.querySelectorAll("[data-view]"));
+ const panelList=Array.from(panels);
+ const byId=new Map(panelList.map(p=>[p.id,p]));
+ const keys=Object.keys(CABINET_VIEWS);
+ const valid=keys.every(key=>{
+  const config=CABINET_VIEWS[key];
+  return buttons.filter(b=>b.dataset.view===key).length===1&&config.panels.every(id=>byId.has(id)&&byId.get(id).dataset.panel===key);
+ })&&buttons.length===keys.length&&new Set(panelList.map(p=>p.id)).size===panelList.length&&panelList.length===keys.reduce((n,key)=>n+CABINET_VIEWS[key].panels.length,0);
+ if(!valid)return null;
+ let current=null;
+ function show(view){
+  if(typeof view!=="string"||!Object.hasOwn(CABINET_VIEWS,view))return false;
+  if(current===view)return true;
+  panelList.forEach(p=>{
+   const active=p.dataset.panel===view;
+   p.classList.toggle("active",active);
+   p.hidden=!active;
+  });
+  buttons.forEach(b=>{
+   const active=b.dataset.view===view;
+   b.classList.toggle("active",active);
+   if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
+  });
+  current=view;
+  if(typeof handlers[view]==="function")handlers[view]();
+  return true;
+ }
+ buttons.forEach(b=>b.setAttribute("aria-controls",CABINET_VIEWS[b.dataset.view].panels.join(" ")));
+ nav.addEventListener("click",event=>{
+  const button=event.target.closest("[data-view]");
+  if(button&&buttons.includes(button))show(button.dataset.view);
+ });
+ return {show,getCurrent:()=>current};
+}
+// EGA_NAVIGATION_END
+const cabinetNavigation=createCabinetNavigation($("cabinetNav"),document.querySelectorAll("[data-panel]"),{
+ players:()=>searchUsers(),
+ economy:()=>{loadEconomy(true);loadSystemEconomy(true);}
+});
+function showView(view){return cabinetNavigation?cabinetNavigation.show(view):false;}
+if(cabinetNavigation)showView("overview");
+function bindOverviewQuickActions(root,navigate){
+ const allowed=new Set(["players","pending","history","limits"]);
+ if(!root)return;
+ root.addEventListener("click",event=>{
+  const button=event.target.closest("[data-quick-view]");
+  if(!button||!root.contains(button))return;
+  const view=button.dataset.quickView;
+  if(allowed.has(view)&&navigate(view))document.getElementById(view+"-panel")?.querySelector("h2")?.focus();
+ });
+}
+bindOverviewQuickActions($("overview-quick"),showView);
+
+// EGA_OVERVIEW_START
+function overviewMetrics(stats={}){
+ const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+ const users=count(stats.users),active=count(stats.active_24h);
+ const valid=users!==null&&active!==null&&active<=users;
+ return {values:[users,valid?active:null,count(stats.hearts),count(stats.admins)],
+  valid,share:valid&&users>0?100*active/users:null,
+  label:valid&&users===0?"O'yinchilar hali yo'q":valid?"24 soatlik faollik":"Ma'lumot mavjud emas"};
+}
+// EGA_OVERVIEW_END
+function initOverview(){
  if(!$("metrics").children.length){
   const monitor=el("section","card monitor");monitor.id="monitor";monitor.setAttribute("role","status");monitor.setAttribute("aria-live","polite");monitor.append(el("span","monitor-dot"),el("strong","","Ma’lumotlar tekshirilmoqda"),el("span","monitor-detail",""));$("metrics").append(monitor);
   const hero=el("div","executive-hero"),copy=el("div","executive-copy"),orbit=el("div","executive-orbit");
@@ -398,20 +472,23 @@ function render(data){
   const values=el("div","analytics-values");values.append(el("span","","Faol: —"),el("span","","Jami: —"));left.append(track,values);
   right.append(el("div","analytics-score","—"),el("div","analytics-label","24 soatlik faollik"));a.append(left,right);$("metrics").append(a);
  }
- [st.users,st.active_24h,st.hearts,st.admins].forEach((v,i)=>{$("overviewValue"+i).textContent=v==null?"—":number(v)});
- const valid=Number.isFinite(st.users)&&Number.isFinite(st.active_24h)&&st.users>=0&&st.active_24h>=0&&st.active_24h<=st.users;
- const share=valid&&st.users>0?100*st.active_24h/st.users:0;
+}
+function render(data){
+ initOverview();
+ const st=data.stats||{},rp=data.report||{},lim=rp.limits||{hearts:100,xp:100};
+ const m=overviewMetrics(st);
+ m.values.forEach((v,i)=>{$("overviewValue"+i).textContent=v===null?"—":number(v)});
  const analytics=$("metrics").querySelector(".analytics");
- analytics.querySelector(".analytics-fill").style.setProperty("--share",share+"%");
- analytics.querySelector(".analytics-values").children[0].textContent="Faol: "+(valid?number(st.active_24h):"—");
- analytics.querySelector(".analytics-values").children[1].textContent="Jami: "+(valid?number(st.users):"—");
- analytics.querySelector(".analytics-score").textContent=valid&&st.users>0?new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:1}).format(share)+"%":"—";
- analytics.querySelector(".analytics-label").textContent=valid&&st.users===0?"O'yinchilar hali yo'q":valid?"24 soatlik faollik":"Ma'lumot mavjud emas";
+ analytics.querySelector(".analytics-fill").style.setProperty("--share",(m.share??0)+"%");
+ analytics.querySelector(".analytics-values").children[0].textContent="Faol: "+(m.valid?number(m.values[1]):"—");
+ analytics.querySelector(".analytics-values").children[1].textContent="Jami: "+(m.valid?number(m.values[0]):"—");
+ analytics.querySelector(".analytics-score").textContent=m.share===null?"—":new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:1}).format(m.share)+"%";
+ analytics.querySelector(".analytics-label").textContent=m.label;
  if(document.activeElement!==$("heartLimit"))$("heartLimit").value=lim.hearts;if(document.activeElement!==$("xpLimit"))$("xpLimit").value=lim.xp;
  $("staffSummary").textContent="";
  if(!(rp.staff||[]).length)$("staffSummary").append(el("div","empty","Hozircha xodimlar mukofot bermagan."));
  (rp.staff||[]).forEach(s=>{const n=el("div","staffline");n.append(el("strong","",s.staff_name||("ID "+s.staff_id)),el("span","hint","❤️ "+number(s.hearts_today)+"/"+number(lim.hearts)+" · ⭐ "+number(s.xp_today)+"/"+number(lim.xp)+" · ⏳ "+number(s.pending)));$("staffSummary").append(n)});
- const pending=(rp.items||[]).filter(x=>x.status==="pending");$("pending").textContent="";
+ const pending=(rp.items||[]).filter(x=>x.status==="pending");$("quickPending").textContent=String(pending.length);$("quickPending").hidden=pending.length===0;$("pending").textContent="";
  if(!pending.length)$("pending").append(el("div","empty","Tasdiq kutayotgan so'rov yo'q."));
  pending.forEach(x=>$("pending").append(makeRow(x,true)));
  $("history").textContent="";
@@ -434,6 +511,7 @@ const economySourceNames={
 };
 function signed(n){n=Number(n||0);return (n>0?"+":"")+number(n)}
 function exportEconomy(){
+ if(!overviewGate.active())return;
  const params=new URLSearchParams();
  const uid=$("ecoUid").value.trim(),source=$("ecoSource").value.trim();
  if(uid){if(!/^\d+$/.test(uid)||Number(uid)<=0){message("Telegram ID musbat butun son bo'lishi kerak.",true);return}params.set("uid",uid)}
@@ -464,6 +542,7 @@ function renderEconomy(data){
  $("ecoNext").disabled=economyOffset+items.length>=economyTotal;
 }
 async function loadEconomy(reset=false){
+ const ticket=economyRead.begin();
  if(reset)economyOffset=0;
  const params=new URLSearchParams({limit:String(ECONOMY_LIMIT),offset:String(economyOffset)});
  const uid=$("ecoUid").value.trim(),source=$("ecoSource").value.trim();
@@ -472,8 +551,9 @@ async function loadEconomy(reset=false){
  const from=$("ecoFrom").value,to=$("ecoTo").value;
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
  if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
- try{const data=await api("economy?"+params.toString());renderEconomy(data)}
- catch(e){message(e.message,true)}
+ if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}
+ try{const data=await api("economy?"+params.toString());if(economyRead.current(ticket))renderEconomy(data)}
+ catch(e){if(economyRead.current(ticket))message(e.message,true)}
 }
 let systemEconomyOffset=0,systemEconomyTotal=0;
 const SYSTEM_ECONOMY_LIMIT=30;
@@ -499,6 +579,7 @@ function renderSystemEconomy(data){
  $("ecoSystemNext").disabled=systemEconomyOffset+items.length>=systemEconomyTotal;
 }
 async function loadSystemEconomy(reset=false){
+ const ticket=systemEconomyRead.begin();
  if(reset)systemEconomyOffset=0;
  const params=new URLSearchParams({limit:String(SYSTEM_ECONOMY_LIMIT),offset:String(systemEconomyOffset)});
  const source=$("ecoSystemSource").value.trim(),from=$("ecoFrom").value,to=$("ecoTo").value;
@@ -506,10 +587,11 @@ async function loadSystemEconomy(reset=false){
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
  if(to){const ts=Date.parse(to+"T23:59:59Z")/1000;if(!Number.isFinite(ts)){message("Tugash sanasi noto'g'ri.",true);return}params.set("to",String(ts))}
  if(from&&to&&from>to){message("Sana oralig'i noto'g'ri.",true);return}
- try{const data=await api("economy/system?"+params.toString());renderSystemEconomy(data)}
- catch(e){message(e.message,true)}
+ try{const data=await api("economy/system?"+params.toString());if(systemEconomyRead.current(ticket))renderSystemEconomy(data)}
+ catch(e){if(systemEconomyRead.current(ticket))message(e.message,true)}
 }
 function exportSystemEconomy(){
+ if(!overviewGate.active())return;
  const params=new URLSearchParams(),source=$("ecoSystemSource").value.trim(),from=$("ecoFrom").value,to=$("ecoTo").value;
  if(source)params.set("source",source);
  if(from){const ts=Date.parse(from+"T00:00:00Z")/1000;if(!Number.isFinite(ts)){message("Boshlanish sanasi noto'g'ri.",true);return}params.set("from",String(ts))}
@@ -544,14 +626,16 @@ function renderUsers(rows){
   n.append(left,b);box.append(n);
  });
 }
+function ownerSessionReadActive(){return overviewGate.active();}
 let ownerUserSeq=0;
 async function searchUsers(offset=0){
+ if(!ownerSessionReadActive())return;
  if(!Number.isInteger(offset)||offset<0)offset=0;
  const q=$("userQuery").value.trim(),box=$("userResults"),seq=++ownerUserSeq;
  box.replaceChildren(el("div","empty","O'yinchilar yuklanmoqda…"));
  try{
   const d=await api("users?q="+encodeURIComponent(q)+"&offset="+offset);
-  if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;
+  if(!ownerSessionReadActive()||seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;
   renderUsers(d.users||[]);
   const total=Number(d.total)||0,limit=Number(d.limit)||25,at=Number(d.offset)||0;
   const bar=el("div","actions"),prev=el("button","btn","← Oldingi"),next=el("button","btn","Keyingi →");
@@ -559,16 +643,17 @@ async function searchUsers(offset=0){
   prev.onclick=()=>searchUsers(Math.max(0,at-limit));next.onclick=()=>searchUsers(at+limit);
   bar.append(prev,el("span","hint",total? (at+1)+"–"+Math.min(at+limit,total)+" / "+total:"0 / 0"),next);box.append(bar);
   message((q?"Qidiruv yakunlandi":"Barcha o'yinchilar")+" · "+total+" ta");
- }catch(e){if(seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
+ }catch(e){if(!ownerSessionReadActive()||seq!==ownerUserSeq||$("userQuery").value.trim()!==q)return;box.replaceChildren(el("div","empty","Ro'yxatni yuklab bo'lmadi."));message(e.message,true)}
 }
 let ownerProfileSeq=0,ownerSelectedUserId=null;
 async function openUser(id){
+ if(!ownerSessionReadActive())return;
  const seq=++ownerProfileSeq;
  ownerSelectedUserId=null;
  const detail=$('userDetail');detail.replaceChildren(el('div','empty','Profil yuklanmoqda…'));
  try{
   const d=await api("user?id="+encodeURIComponent(id));
-  if(seq!==ownerProfileSeq)return;
+  if(!ownerSessionReadActive()||seq!==ownerProfileSeq)return;
   const u=d.user,box=$('userDetail');
   if(!u||String(u.id)!==String(id))throw new Error('Profil ID mos kelmadi.');
   box.textContent="";
@@ -589,9 +674,10 @@ async function openUser(id){
   const controls=el("div","card");controls.style.marginTop="14px";
   controls.append(el("h2","","🛡️ EGA boshqaruv amallari"));
   const reasonField=el("div","field");reasonField.style.marginTop="10px";
-  reasonField.append(el("label","","Amal sababi (majburiy)"));
+  const reasonLabel=el("label","","Amal sababi (majburiy)");reasonLabel.htmlFor="actionReason";
+  reasonField.append(reasonLabel);
   const reason=el("input");reason.id="actionReason";reason.maxLength=100;reason.placeholder="Masalan: qoidabuzarlik yoki mukofot tuzatishi";reasonField.append(reason);controls.append(reasonField);
-  const field=(label,id,value)=>{const w=el("div","field"),l=el("label","",label),i=el("input");i.id=id;i.type="number";i.min="0";i.max="100000000";i.value=value;w.append(l,i);return w};
+  const field=(label,id,value)=>{const w=el("div","field"),l=el("label","",label),i=el("input");l.htmlFor=id;i.id=id;i.type="number";i.min="0";i.max="100000000";i.value=value;w.append(l,i);return w};
   const fields=el("div","limits");fields.style.marginTop="10px";
   fields.append(field("Mute muddati (daq.)","muteMinutes",60),field("Yangi yurak balansi","heartValue",u.hearts),field("Yangi XP balansi","xpValue",u.xp));controls.append(fields);
   const actions=el("div","row-actions");actions.style.marginTop="12px";
@@ -607,7 +693,7 @@ async function openUser(id){
   card.append(controls);
   ownerSelectedUserId=String(id);
   box.append(card);card.scrollIntoView({behavior:"smooth",block:"nearest"});
- }catch(e){if(seq!==ownerProfileSeq)return;detail.replaceChildren(el('div','empty','Profilni yuklab bo‘lmadi.'));message(e.message,true)}
+ }catch(e){if(!ownerSessionReadActive()||seq!==ownerProfileSeq)return;detail.replaceChildren(el('div','empty','Profilni yuklab bo‘lmadi.'));message(e.message,true)}
 }
 async function runUserAction(id,action){
  if(ownerSelectedUserId!==String(id)){message('Avval amaldagi profilni qayta oching.',true);return}
@@ -634,19 +720,42 @@ async function runUserAction(id,action){
   await load();
  }catch(e){message(e.message,true)}
 }
-let overviewLoading=false,lastOverviewSuccess=null;
+// EGA_REQUEST_GATE_START
+function createLatestRead(isActive){
+ let sequence=0;
+ return {begin(){return ++sequence;},current(ticket){return isActive()&&ticket===sequence;}};
+}
+function createOverviewGate(){
+ let active=true,busy=false,version=0;
+ return {
+  active(){return active;},
+  begin(){if(!active||busy)return null;busy=true;return ++version;},
+  current(ticket){return active&&ticket===version;},
+  finish(ticket){if(ticket===version)busy=false;},
+  invalidate(){active=false;busy=false;version++;}
+ };
+}
+// EGA_REQUEST_GATE_END
+const overviewGate=createOverviewGate();
+const economyRead=createLatestRead(()=>overviewGate.active());
+const systemEconomyRead=createLatestRead(()=>overviewGate.active());
+let lastOverviewSuccess=null,refreshTimer=null;
 async function load(){
- if(overviewLoading)return;
- overviewLoading=true;
+ const ticket=overviewGate.begin();
+ if(ticket===null)return;
  const started=Date.now();
  try{
-  const d=await api("data");render(d);lastOverviewSuccess=new Date();
+  initOverview();
+  const d=await api("data");
+  if(!overviewGate.current(ticket))return;
+  render(d);lastOverviewSuccess=new Date();
   monitorState("ok","Oxirgi so‘rov muvaffaqiyatli",lastOverviewSuccess.toLocaleTimeString("uz-UZ")+" · "+(Date.now()-started)+" ms");
  }catch(e){
+  if(!overviewGate.current(ticket))return;
   const detail=lastOverviewSuccess?"Oxirgi muvaffaqiyat: "+lastOverviewSuccess.toLocaleTimeString("uz-UZ"):"Hali ma’lumot olinmadi";
   monitorState("error","Ma’lumot yangilanmadi",detail);
   message(e.message,true);
- }finally{overviewLoading=false;}
+ }finally{overviewGate.finish(ticket);}
 }
 async function review(id,decision){try{await api("review",{method:"POST",body:JSON.stringify({award_id:id,decision})});message(decision==="approve"?"Mukofot tasdiqlandi.":"So'rov rad etildi.");await load()}catch(e){message(e.message,true)}}
 $("searchUsers").onclick=()=>searchUsers();
@@ -660,7 +769,7 @@ $("userQuery").addEventListener("input",()=>{if(!$("userQuery").value.trim()){se
 $("refresh").onclick=load;
 $("saveLimits").onclick=async()=>{const hearts=Number($("heartLimit").value),xp=Number($("xpLimit").value);if(!Number.isInteger(hearts)||!Number.isInteger(xp)||hearts<0||xp<0||hearts>100000||xp>100000){message("Limitlar 0–100000 oralig'idagi butun son bo'lishi kerak.",true);return}try{await api("limits",{method:"POST",body:JSON.stringify({hearts,xp})});message("Xodimlar limitlari saqlandi.");await load()}catch(e){message(e.message,true)}};
 function showLoggedOut(){
- clearInterval(refreshTimer);
+ endOwnerSession();
  const root=document.querySelector("main");
  root.replaceChildren();
  const card=el("section","card");
@@ -673,9 +782,9 @@ function showLoggedOut(){
 $("logout").onclick=async()=>{
  const button=$("logout");button.disabled=true;
  try{await api("logout",{method:"POST",body:"{}"});showLoggedOut()}
- catch(e){button.disabled=false;message(e.message,true)}
+ catch(e){if(!overviewGate.active()){showLoggedOut();return}button.disabled=false;message(e.message,true)}
 };
-load();const refreshTimer=setInterval(load,15000);
+refreshTimer=setInterval(load,15000);load();
 </script>
 </body>
 </html>

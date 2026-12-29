@@ -559,19 +559,40 @@ async def on_tour_settled(res: dict):
             await refresh_online(u)
 
 
-async def run_tg_broadcast(ws, rid, text: str):
-    sent = failed = 0
-    for tid in db.all_user_ids():
-        try:
-            await BOT.send_message(tid, text)
-            sent += 1
-        except Exception:
-            failed += 1
-        await asyncio.sleep(0.05)  # Telegram limiti (~30 xabar/soniya) dan oshmaslik uchun
+async def run_tg_broadcast(ws, rid, text: str, actor_id: int = None):
+    sent = failed = total = 0
+    status = "completed"
     try:
-        await ws.send_str(json.dumps({"t": "adm", "rid": rid, "a": "tgbroadcast", "done": True, "sent": sent, "failed": failed}))
+        for tid in db.all_user_ids():
+            total += 1
+            try:
+                await BOT.send_message(tid, text)
+                sent += 1
+            except Exception:
+                failed += 1
+            await asyncio.sleep(0.05)  # Telegram limiti (~30 xabar/soniya) dan oshmaslik uchun
+    except asyncio.CancelledError:
+        status = "interrupted"
+        raise
     except Exception:
-        pass
+        status = "failed"
+        log.exception("Telegram ommaviy e'loni kutilmagan xato bilan to'xtadi (actor=%s)", actor_id)
+    finally:
+        if actor_id is not None:
+            try:
+                db.log_action(
+                    actor_id, "tgbroadcast_result", None,
+                    "status={}; sent={}; failed={}; total={}".format(status, sent, failed, total),
+                )
+            except Exception:
+                log.exception("Telegram e'loni natijasini auditga yozib bo'lmadi (actor=%s)", actor_id)
+        try:
+            await ws.send_str(json.dumps({
+                "t": "adm", "rid": rid, "a": "tgbroadcast", "done": True,
+                "status": status, "sent": sent, "failed": failed, "total": total,
+            }))
+        except Exception:
+            pass
 
 
 async def handle_admin(ws, uid: int, data: dict):
@@ -611,8 +632,8 @@ async def handle_admin(ws, uid: int, data: dict):
         trole = db.role_of(tid)
         if trole == "owner":
             return await out(err="Egaga bu amalni qilib bo'lmaydi")
-        if trole == "admin" and role != "owner":
-            return await out(err="Adminga faqat ega bu amalni qila oladi")
+        if trole in ("admin", "chief") and role != "owner":
+            return await out(err="Xodim hisobiga faqat ega bu amalni qila oladi")
 
     async def detail():
         d = db.user_detail(tid)
@@ -757,7 +778,13 @@ async def handle_admin(ws, uid: int, data: dict):
                 except Exception:
                     log.exception("Ban saqlandi, ammo online foydalanuvchini chiqarish bajarilmadi (uid=%s)", tid)
         elif a == "kick":
-            db.log_action(uid, a, tid)
+            try:
+                db.admin_kick_action(uid, tid)
+            except (ValueError, TypeError, OverflowError, PermissionError) as e:
+                return await out(err=str(e))
+            except Exception:
+                log.exception("Kick vakolati va auditini tekshirish bajarilmadi (actor=%s, target=%s)", uid, tid)
+                return await out(err="O'yinchini chiqarish vaqtincha bajarilmadi")
             await kick_online(tid, "Admin sizni o'yindan chiqardi")
         elif a == "delete_user":
             try:
@@ -787,19 +814,33 @@ async def handle_admin(ws, uid: int, data: dict):
         room = next((r for r in rooms if r.num == tid), None)
         if room is None:
             return await out(err="Stol topilmadi")
+        try:
+            db.admin_authorized_log(uid, a, tid, allowed_roles=("admin", "chief"))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Stol yopish auditi bajarilmadi (actor=%s, table=%s)", uid, tid)
+            return await out(err="Stolni yopish vaqtincha bajarilmadi")
         for u in list(room.order):
             await kick_online(u, "Stol admin tomonidan yopildi")
-        db.log_action(uid, a, tid)
         return await out(ok=True)
     if a == "announce":
         text = str(data.get("text", "")).strip()[:300]
         if not text:
             return await out(err="Matn bo'sh")
+        try:
+            db.admin_authorized_log(uid, a, None, text, allowed_roles=("admin", "chief"))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("E'lon auditi bajarilmadi (actor=%s)", uid)
+            return await out(err="E'lon yuborish vaqtincha bajarilmadi")
         n = 0
+        sender = db.load_user(uid)
+        sender_name = sender["name"] if sender else "Admin"
         for r in rooms:
             n += len(r.order)
-            await r.broadcast({"t": "announce", "text": text, "from": db.load_user(uid)["name"]})
-        db.log_action(uid, a, None, text)
+            await r.broadcast({"t": "announce", "text": text, "from": sender_name})
         return await out(ok=True, sent=n)
     if a == "tgbroadcast":
         text = str(data.get("text", "")).strip()[:1000]
@@ -807,8 +848,14 @@ async def handle_admin(ws, uid: int, data: dict):
             return await out(err="Matn bo'sh")
         if BOT is None:
             return await out(err="Bot ulanmagan")
-        db.log_action(uid, a, None, text)
-        asyncio.create_task(run_tg_broadcast(ws, rid, text))
+        try:
+            db.admin_authorized_log(uid, a, None, text, allowed_roles=("owner",))
+        except (ValueError, TypeError, OverflowError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Telegram e'lon auditi bajarilmadi (actor=%s)", uid)
+            return await out(err="Telegram e'lonini boshlash vaqtincha bajarilmadi")
+        asyncio.create_task(run_tg_broadcast(ws, rid, text, uid))
         return await out(ok=True, started=len(db.all_user_ids()))
     if a == "give_all":
         try:
@@ -1622,7 +1669,9 @@ async def owner_api_user_action(request):
             }},
             headers={"Cache-Control": "no-store"},
         )
-    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
         return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
     except Exception:
         log.exception("EGA kabinetida o'yinchi boshqaruvi xatosi")
@@ -1633,10 +1682,18 @@ async def owner_api_data(request):
     uid = owner_session_uid(request)
     if uid is None:
         return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
-    return web.json_response(
-        {"stats": db.stats(), "report": db.staff_award_report(uid)},
-        headers={"Cache-Control": "no-store"},
-    )
+    try:
+        payload = {"stats": db.stats(), "report": db.staff_award_report(uid)}
+        return web.json_response(payload, headers={"Cache-Control": "no-store"})
+    except PermissionError:
+        return web.json_response({"error": "Ruxsat yo'q"}, status=403, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA kabineti umumiy ma'lumotlarini yuklash xatosi")
+        return web.json_response(
+            {"error": "Kabinet ma'lumotlari vaqtincha yuklanmadi"},
+            status=500,
+            headers={"Cache-Control": "no-store"},
+        )
 
 
 async def owner_api_economy(request):
@@ -1812,7 +1869,9 @@ async def owner_api_limits(request):
             {"ok": True, "limits": limits},
             headers={"Cache-Control": "no-store"},
         )
-    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
         return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
     except Exception:
         log.exception("EGA kabinetida limit sozlash xatosi")
@@ -1840,7 +1899,9 @@ async def owner_api_review(request):
             except Exception:
                 log.exception("Xodim mukofoti tasdiqlandi, ammo online yangilash bajarilmadi (uid=%s)", result["target_id"])
         return web.json_response({"ok": True, "result": result}, headers={"Cache-Control": "no-store"})
-    except (ValueError, TypeError, OverflowError, PermissionError) as e:
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
         return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
     except Exception:
         log.exception("EGA kabinetida mukofot so'rovini ko'rib chiqish xatosi")
@@ -1926,7 +1987,7 @@ async def main():
     if old_missions:
         log.info("Eski missiya yozuvlaridan %d tasi tozalandi", old_missions)
 
-    app = web.Application()
+    app = web.Application(client_max_size=security.MAX_JSON_BODY_BYTES)
     app.router.add_get("/ws", ws_handler)
     app.router.add_get("/health", health)
     app.router.add_get("/kabinet/login", owner_login)

@@ -122,7 +122,7 @@ class StaffAwardTests(unittest.TestCase):
     def test_moderation_checks_role_inside_transaction(self):
         def role_check(uid):
             self.assertTrue(db._db.in_transaction)
-            return "owner"
+            return "owner" if uid == 900 else None
         with patch.object(db, "role_of", side_effect=role_check):
             db.admin_moderation_action(900, 401, "ban", "Sinov")
         self.assertEqual(db.is_banned(401), (True, "Sinov"))

@@ -1267,8 +1267,14 @@ def admin_moderation_action(admin: int, target: int, action: str,
         raise ValueError("Mute muddati noto'g'ri")
     try:
         _db.execute("BEGIN IMMEDIATE")
-        if role_of(admin) not in ("owner", "admin", "chief"):
+        actor_role = role_of(admin)
+        if actor_role not in ("owner", "admin", "chief"):
             raise PermissionError("Moderatsiya huquqi yo'q")
+        target_role = role_of(target)
+        if target_role == "owner":
+            raise PermissionError("EGA hisobiga moderatsiya qilib bo'lmaydi")
+        if target_role in ("admin", "chief") and actor_role != "owner":
+            raise PermissionError("Xodim hisobiga faqat EGA moderatsiya qila oladi")
         exists = _db.execute("SELECT 1 FROM users WHERE id=?", (target,)).fetchone()
         if exists is None:
             raise ValueError("Foydalanuvchi topilmadi")
@@ -1283,6 +1289,31 @@ def admin_moderation_action(admin: int, target: int, action: str,
             _db.execute("UPDATE users SET muted_until=? WHERE id=?", (until, target))
             detail = f"{minutes} daqiqa"
         _insert_admin_log(admin, action, target, detail)
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
+
+def admin_kick_action(admin: int, target: int) -> None:
+    """Kick vakolati, himoyalangan nishon va auditni bitta tranzaksiyada tekshiradi."""
+    for value, label in ((admin, "Admin"), (target, "Foydalanuvchi")):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{label} ID noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        actor_role = role_of(admin)
+        if actor_role not in ("owner", "admin", "chief"):
+            raise PermissionError("Kick qilish huquqi yo'q")
+        target_role = role_of(target)
+        if target_role == "owner":
+            raise PermissionError("EGA hisobini o'yindan chiqarib bo'lmaydi")
+        if target_role in ("admin", "chief") and actor_role != "owner":
+            raise PermissionError("Xodim hisobini faqat EGA o'yindan chiqarishi mumkin")
+        exists = _db.execute("SELECT 1 FROM users WHERE id=?", (target,)).fetchone()
+        if exists is None:
+            raise ValueError("Foydalanuvchi topilmadi")
+        _insert_admin_log(admin, "kick", target, "")
         _db.commit()
     except Exception:
         _db.rollback()
@@ -1334,13 +1365,14 @@ def admin_delete_user(admin: int, uid: int) -> None:
     for value, label in ((admin, "EGA ID"), (uid, "Foydalanuvchi ID")):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"{label} noto'g'ri")
-    if role_of(admin) != "owner":
-        raise PermissionError("Foydalanuvchini faqat EGA o'chira oladi")
-    if uid in OWNER_IDS:
-        raise PermissionError("EGA hisobini o'chirib bo'lmaydi")
-
     try:
         _db.execute("BEGIN IMMEDIATE")
+        # Vakolat va himoyalangan nishonni o'chirish tranzaksiyasi ichida
+        # tekshiramiz; sessiya tekshiruvi bilan DELETE orasida poyga bo'lmasin.
+        if role_of(admin) != "owner":
+            raise PermissionError("Foydalanuvchini faqat EGA o'chira oladi")
+        if uid in OWNER_IDS:
+            raise PermissionError("EGA hisobini o'chirib bo'lmaydi")
         exists = _db.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone()
         if exists is None:
             raise ValueError("Foydalanuvchi topilmadi")
@@ -1440,6 +1472,30 @@ def log_action(admin: int, action: str, target=None, detail: str = "") -> None:
         raise
 
 
+
+def admin_authorized_log(admin: int, action: str, target=None, detail: str = "",
+                         allowed_roles=("owner", "admin", "chief")) -> None:
+    """Admin tashqi amali boshlanishidan oldin rolni tranzaksiyada tekshiradi va auditlaydi."""
+    if isinstance(admin, bool) or not isinstance(admin, int) or admin <= 0:
+        raise ValueError("Admin ID noto'g'ri")
+    if not isinstance(action, str) or not action or len(action) > 40:
+        raise ValueError("Amal turi noto'g'ri")
+    if target is not None and (isinstance(target, bool) or not isinstance(target, int) or target < 0):
+        raise ValueError("Amal nishoni noto'g'ri")
+    if not isinstance(detail, str):
+        raise ValueError("Audit tafsiloti matn bo'lishi kerak")
+    if not isinstance(allowed_roles, (tuple, list, set)) or not allowed_roles:
+        raise ValueError("Ruxsat etilgan rollar noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(admin) not in allowed_roles:
+            raise PermissionError("Bu amal uchun vakolat yo'q")
+        _insert_admin_log(admin, action, target, detail[:500])
+        _db.commit()
+    except Exception:
+        _db.rollback()
+        raise
+
 def owner_user_action(admin: int, target: int, action: str, reason: str,
                       value=None, minutes=None) -> None:
     """EGA amalini va audit yozuvini bitta SQLite tranzaksiyasida bajaradi."""
@@ -1459,6 +1515,13 @@ def owner_user_action(admin: int, target: int, action: str, reason: str,
         raise ValueError("Noma'lum boshqaruv amali")
     try:
         _db.execute("BEGIN IMMEDIATE")
+        # Vakolatni aynan amal bajariladigan tranzaksiya ichida tekshiramiz:
+        # EGA huquqi bekor qilingan bo'lsa, avvalgi HTTP sessiya tekshiruvi
+        # asosida moderatsiya yoki balans o'zgarishi bajarilmasin.
+        if role_of(admin) != "owner":
+            raise PermissionError("O'yinchi boshqaruvi faqat EGA uchun")
+        if target in OWNER_IDS or role_of(target) in ("owner", "chief", "admin"):
+            raise PermissionError("EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi")
         row = _db.execute("SELECT hearts,xp FROM users WHERE id=?", (target,)).fetchone()
         if row is None:
             raise ValueError("O'yinchi topilmadi")
