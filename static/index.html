@@ -1995,8 +1995,7 @@ function admAdmins(body) {
       const r = userRow({ id: a.id, name: a.name || "Noma'lum", role: a.role }, "ID " + a.id);
       r.onclick = null;
       if (
-  (myRole === "owner" && (a.role === "admin" || a.role === "chief")) ||
-  (myRole === "chief" && a.role === "admin")
+  (myRole === "owner" && (a.role === "admin" || a.role === "chief"))
 ) {
         const x = ah("button", "abtn red", "Olib tashlash");
         confirmBtn(x, () => aSend("admin_del", { id: a.id }, r2 => r2.err ? admFlash(r2.err, true) : (admFlash("Admin olib tashlandi ✔"), load())));
@@ -2015,7 +2014,7 @@ function admAdmins(body) {
     });
   });
   load();
-  if (myRole !== "owner" && myRole !== "chief") { body.appendChild(ah("div", "mnote", "Adminlarni faqat ega va bosh admin boshqarishi mumkin.")); return; }
+  if (myRole !== "owner") { body.appendChild(ah("div", "mnote", "Adminlarni faqat EGA boshqarishi mumkin.")); return; }
   const c = ah("div", "acard"), r = ah("div", "arow"), i = ah("input", "ain"), b = ah("button", "abtn green", "➕ Admin qo'shish");
   c.appendChild(ah("h4", null, "Telegram ID raqami bo'yicha admin qo'shish"));
   i.type = "number"; i.placeholder = "Masalan: 123456789"; r.append(i, b); c.append(r, ah("div", "mnote", "ID ni bilish uchun odam botga /id deb yozsin."));
