@@ -614,7 +614,7 @@ async def handle_admin(ws, uid: int, data: dict):
     if a in ("hearts", "sethearts", "setxp") and not db.economy_action_allowed(role):
         return await out(err="Yurak va XP boshqaruvi faqat EGA uchun")
 
-    if a in ("admin_add", "admin_del") and role != "owner":
+    if a in ("admin_add", "admin_del") and role not in ("owner", "chief"):
         return await out(err="Sizda admin boshqarish huquqi yo'q")
 
     if a == "staff_award" and role not in ("admin", "chief"):
@@ -874,6 +874,17 @@ async def handle_admin(ws, uid: int, data: dict):
                 r.players[u]["hearts"], r.players[u]["xp"] = st["hearts"], st["xp"]
             await r.broadcast(r.state())
         return await out(ok=True, count=count)
+    if a in ("admin_add", "admin_del") and role == "chief":
+        try:
+            target = data.get("id")
+            reason = data.get("reason")
+            request_id = db.admin_request_submit(uid, target, "add" if a == "admin_add" else "remove", reason)
+            return await out(ok=True, pending=True, request_id=request_id)
+        except (ValueError, TypeError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Admin so'rovi saqlanmadi")
+            return await out(err="So'rov vaqtincha saqlanmadi")
     if a == "admins":
         return await out(admins=db.list_admins())
         
@@ -1878,6 +1889,27 @@ async def owner_api_limits(request):
         return web.json_response({"error": "Limitlarni saqlash vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
+async def owner_api_admin_requests(request):
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error":"unauthorized"},status=401,headers={"Cache-Control":"no-store"})
+    if not owner_origin_ok(request):
+        return web.json_response({"error":"origin"},status=403,headers={"Cache-Control":"no-store"})
+    try:
+        if request.method == "GET":
+            return web.json_response({"requests":db.admin_requests_list(uid)},headers={"Cache-Control":"no-store"})
+        data=await security.read_json_object(request)
+        result=db.admin_request_review(uid,data.get("request_id"),data.get("decision"))
+        return web.json_response({"ok":True,"result":result},headers={"Cache-Control":"no-store"})
+    except PermissionError as e:
+        return web.json_response({"error":str(e)},status=403,headers={"Cache-Control":"no-store"})
+    except (ValueError,TypeError,OverflowError) as e:
+        return web.json_response({"error":str(e)},status=400,headers={"Cache-Control":"no-store"})
+    except Exception:
+        log.exception("Admin so'rovini ko'rib chiqish xatosi")
+        return web.json_response({"error":"So'rov vaqtincha bajarilmadi"},status=500,headers={"Cache-Control":"no-store"})
+
+
 async def owner_api_review(request):
     uid = owner_session_uid(request)
     if uid is None:
@@ -2002,6 +2034,8 @@ async def main():
     app.router.add_post("/kabinet/api/user/action", owner_api_user_action)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
+    app.router.add_get("/kabinet/api/admin-requests", owner_api_admin_requests)
+    app.router.add_post("/kabinet/api/admin-requests", owner_api_admin_requests)
     app.router.add_post("/kabinet/api/logout", owner_api_logout)
     app.router.add_get("/api/avatar/{uid}", user_avatar)
     app.router.add_get("/api/yt/popular", yt_popular)
