@@ -82,6 +82,8 @@ _db.execute("""CREATE TABLE IF NOT EXISTS staff_awards(
     reviewed_by INTEGER,
     reviewed_at INTEGER
 )""")
+_db.execute("""CREATE TABLE IF NOT EXISTS admin_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,ts INTEGER NOT NULL,requester INTEGER NOT NULL,target INTEGER NOT NULL,action TEXT NOT NULL CHECK(action IN ('add','remove')),reason TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),reviewed_by INTEGER,reviewed_at INTEGER)""")
+_db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_request_pending ON admin_requests(target) WHERE status='pending'")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_day ON staff_awards(staff_id, ts, kind, status)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_status ON staff_awards(status, ts)")
 
@@ -2017,3 +2019,60 @@ def set_staff_limits(actor_id: int, hearts: int, xp: int) -> dict:
     _settings["staff_daily_hearts"] = hearts
     _settings["staff_daily_xp"] = xp
     return {"hearts": hearts, "xp": xp}
+
+def admin_request_submit(actor, target, action, reason):
+    if isinstance(target,bool) or not isinstance(target,int) or target<=0 or action not in ("add","remove"):
+        raise ValueError("So'rov noto'g'ri")
+    if not isinstance(reason,str) or not 5<=len(reason.strip())<=200:
+        raise ValueError("Sabab 5–200 belgi bo'lsin")
+    reason=reason.strip()
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor)!="chief":
+            raise PermissionError("Faqat bosh admin so'rov yuboradi")
+        role=role_of(target)
+        if target in OWNER_IDS or target==actor or (action=="add" and role is not None) or (action=="remove" and role!="admin"):
+            raise ValueError("Hisob holati bu amalga mos emas")
+        if _db.execute("SELECT 1 FROM admin_requests WHERE target=? AND status='pending'",(target,)).fetchone():
+            raise ValueError("Bu hisob bo'yicha so'rov kutilmoqda")
+        cur=_db.execute("INSERT INTO admin_requests(ts,requester,target,action,reason) VALUES(?,?,?,?,?)",(int(time.time()),actor,target,action,reason))
+        _insert_admin_log(actor,"admin_request_"+action,target,reason)
+        _db.commit()
+        return cur.lastrowid
+    except Exception:
+        _db.rollback()
+        raise
+
+
+def admin_requests_list(actor):
+    if role_of(actor)!="owner":
+        raise PermissionError("Faqat EGA so'rovlarni ko'radi")
+    return [dict(r) for r in _db.execute("SELECT r.*,u.name AS target_name,s.name AS requester_name FROM admin_requests r LEFT JOIN users u ON u.id=r.target LEFT JOIN users s ON s.id=r.requester ORDER BY r.id DESC LIMIT 100")]
+
+
+def admin_request_review(actor, request_id, decision):
+    if isinstance(request_id,bool) or not isinstance(request_id,int) or request_id<=0 or decision not in ("approve","reject"):
+        raise ValueError("Qaror noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor)!="owner":
+            raise PermissionError("Faqat EGA tasdiqlaydi")
+        row=_db.execute("SELECT * FROM admin_requests WHERE id=? AND status='pending'",(request_id,)).fetchone()
+        if row is None:
+            raise ValueError("So'rov topilmadi yoki ko'rib chiqilgan")
+        if decision=="approve":
+            target,action=row["target"],row["action"]
+            if target in OWNER_IDS or (action=="add" and role_of(target) is not None) or (action=="remove" and role_of(target)!="admin"):
+                raise ValueError("Hisob holati o'zgargan; so'rovni rad eting")
+            if action=="add":
+                _db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(?,?,?,'admin')",(target,actor,int(time.time())))
+            else:
+                _db.execute("DELETE FROM admins WHERE id=? AND role='admin'",(target,))
+        status="approved" if decision=="approve" else "rejected"
+        _db.execute("UPDATE admin_requests SET status=?,reviewed_by=?,reviewed_at=? WHERE id=?",(status,actor,int(time.time()),request_id))
+        _insert_admin_log(actor,"admin_request_"+status,row["target"],row["reason"])
+        _db.commit()
+        return {"status":status,"target":row["target"]}
+    except Exception:
+        _db.rollback()
+        raise
