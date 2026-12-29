@@ -349,6 +349,8 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 <section class="section card nav-panel" data-panel="pending" id="pending-panel">
  <div class="section-head"><h2 tabindex="-1">⏳ Tasdiq kutayotgan so'rovlar</h2><span class="hint">EGA qarori kerak</span></div>
  <div id="pending" class="rows"></div>
+ <div class="section-head"><h2>🛡️ Adminlik so'rovlari</h2><span class="hint">Bosh admin → EGA qarori</span></div>
+ <div id="adminRequests" class="rows"><div class="empty">So'rovlar yuklanmoqda…</div></div>
 </section>
 <section class="section card nav-panel" data-panel="history" id="history-panel">
  <div class="section-head"><h2 tabindex="-1">📜 Xodimlar faoliyati jurnali</h2><span class="hint">Oxirgi 100 ta yozuv</span></div>
@@ -740,6 +742,29 @@ const overviewGate=createOverviewGate();
 const economyRead=createLatestRead(()=>overviewGate.active());
 const systemEconomyRead=createLatestRead(()=>overviewGate.active());
 let lastOverviewSuccess=null,refreshTimer=null;
+let adminRequestSeq=0;
+async function loadAdminRequests(){
+ const seq=++adminRequestSeq,box=$("adminRequests");
+ try{
+  const data=await api("admin-requests");
+  if(seq!==adminRequestSeq)return;
+  box.textContent="";
+  if(!(data.requests||[]).length){box.append(el("div","empty","Adminlik so'rovlari yo'q."));return}
+  data.requests.forEach(x=>{
+   const row=el("div","row"),left=el("div","row-main");
+   left.append(el("div","row-title",(x.action==="add"?"Admin qo'shish":"Adminni chetlatish")+" · "+(x.target_name||"Noma'lum")+" · ID "+x.target));
+   left.append(el("div","row-sub","So'rovchi: "+(x.requester_name||"Noma'lum")+" · ID "+x.requester+" · Sabab: "+x.reason));
+   const status=x.status==="pending"?"KUTILMOQDA":x.status==="approved"?"TASDIQLANDI":"RAD ETILDI";
+   left.append(el("span","status"+(x.status==="pending"?" pending":x.status==="rejected"?" rejected":""),status));
+   if(x.status==="pending"){
+    const actions=el("div","row-actions"),yes=el("button","btn green","Tasdiqlash"),no=el("button","btn red","Rad etish");
+    const decide=async decision=>{yes.disabled=no.disabled=true;try{await api("admin-requests",{method:"POST",body:JSON.stringify({request_id:x.id,decision})});message(decision==="approve"?"Adminlik so'rovi tasdiqlandi.":"Adminlik so'rovi rad etildi.");await loadAdminRequests()}catch(e){message(e.message,true);yes.disabled=no.disabled=false}};
+    yes.onclick=()=>decide("approve");no.onclick=()=>decide("reject");actions.append(yes,no);left.append(actions);
+   }
+   row.append(left);box.append(row);
+  });
+ }catch(e){if(seq===adminRequestSeq){box.textContent="";box.append(el("div","empty","Adminlik so'rovlari yuklanmadi: "+e.message))}}
+}
 async function load(){
  const ticket=overviewGate.begin();
  if(ticket===null)return;
@@ -749,6 +774,7 @@ async function load(){
   const d=await api("data");
   if(!overviewGate.current(ticket))return;
   render(d);lastOverviewSuccess=new Date();
+  void loadAdminRequests();
   monitorState("ok","Oxirgi so‘rov muvaffaqiyatli",lastOverviewSuccess.toLocaleTimeString("uz-UZ")+" · "+(Date.now()-started)+" ms");
  }catch(e){
   if(!overviewGate.current(ticket))return;
