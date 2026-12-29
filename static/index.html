@@ -2002,10 +2002,9 @@ function admAdmins(body) {
       const r=userRow({id:a.id,name:a.name||"Noma'lum",role:a.role},"ID "+a.id);r.onclick=null;
       if((owner&&(a.role==="admin"||a.role==="chief"))||(chief&&a.role==="admin")){
         const x=ah("button","abtn red",chief?"EGAga chetlatish so'rovi":"Olib tashlash");
-        x.onclick=()=>{
-          if(chief){const reason=prompt("Chetlatish sababini yozing (5–200 belgi):");if(reason===null)return;send("admin_del",a.id,reason)}
-          else confirmBtn(x,()=>send("admin_del",a.id));
-        };r.appendChild(x);
+        if(chief)x.onclick=()=>{const reason=prompt("Chetlatish sababini yozing (5–200 belgi):");if(reason===null)return;send("admin_del",a.id,reason)};
+        else confirmBtn(x,()=>send("admin_del",a.id));
+        r.appendChild(x);
       }
       if(owner&&a.role==="admin"){
         const p=ah("button","abtn green","👑 CHIEF qilish");
