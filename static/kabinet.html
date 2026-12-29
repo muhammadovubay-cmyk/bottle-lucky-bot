@@ -689,7 +689,7 @@ async function openUser(id){
   actionButton("❤️ Yurakni saqlash","gold","set_hearts");
   actionButton("⭐ XPni saqlash","gold","set_xp");
   controls.append(actions);
-  controls.append(el("div","hint","Eslatma: EGA va xodimlar hisoblari himoyalangan. Yurak/XP qiymati aniq yangi balans sifatida belgilanadi."));
+  controls.append(el("div","hint","Eslatma: Boshqa EGA hisoblari himoyalangan. EGA xodimlar va oddiy o‘yinchilarni boshqarishi mumkin. Yurak/XP qiymati aniq yangi balans sifatida belgilanadi."));
   card.append(controls);
   ownerSelectedUserId=String(id);
   box.append(card);card.scrollIntoView({behavior:"smooth",block:"nearest"});
