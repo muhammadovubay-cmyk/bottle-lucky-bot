@@ -614,7 +614,7 @@ async def handle_admin(ws, uid: int, data: dict):
     if a in ("hearts", "sethearts", "setxp") and not db.economy_action_allowed(role):
         return await out(err="Yurak va XP boshqaruvi faqat EGA uchun")
 
-    if a in ("admin_add", "admin_del") and role not in ("owner", "chief"):
+    if a in ("admin_add", "admin_del") and role != "owner":
         return await out(err="Sizda admin boshqarish huquqi yo'q")
 
     if a == "staff_award" and role not in ("admin", "chief"):
