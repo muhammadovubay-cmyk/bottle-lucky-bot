@@ -2077,6 +2077,10 @@ def admin_request_review(actor, request_id, decision):
         if row is None:
             raise ValueError("So'rov topilmadi yoki ko'rib chiqilgan")
         if decision=="approve":
+            # A former chief cannot authorize staff changes through an old request.
+            # EGA can still explicitly reject and close it.
+            if role_of(row["requester"]) != "chief":
+                raise ValueError("So'rovchi endi bosh admin emas; so'rovni rad eting")
             target,action=row["target"],row["action"]
             if target in OWNER_IDS or (action=="add" and role_of(target) is not None) or (action=="remove" and role_of(target)!="admin"):
                 raise ValueError("Hisob holati o'zgargan; so'rovni rad eting")
