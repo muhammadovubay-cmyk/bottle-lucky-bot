@@ -168,3 +168,12 @@ Har AI o'z bo'limiga sana, task ID, commit/diff, test natijasi, risk va keyingi 
 - ILX-A2 integratsiyasi (09e7d4bd, 9f3d081e) Claude tomonidan hali review qilinmadi.
 - Keyingi egasi: ChatGPT/ILX (LIMIT tuzatishi). Claude navbatida: A2 integratsiya review.
 - ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
+
+
+## 2026-12-30 — ILX-A1 / CI — ChatGPT
+- Claude A1 finding fixed: pending requests for current chief are unbounded; closed history limited to 100. Commit aa53df4109ba53d3b804e48d11c10e65c77cc2de.
+- Regression: one old pending, 101 newer rejected requests, own isolation. Commit 5bcad9c1781f0c0ed84bd1ab539ee76679a72d37.
+- Previous CI for 9f3d081e: EGA Navigation and EGA target tests SUCCESS; Python/frontend checks FAILURE, 202 tests, 3 failures and 1 error.
+- Exact failing tests: test_chief_can_remove_only_ordinary_admin; test_staff_account_cannot_be_moderated; test_owner_action_rechecks_protected_target_roles_in_transaction (admin, chief). These concern changed authorization policy and must be reconciled with server-side invariants, not blindly removed.
+- Claude independent assignment: audit tests/test_owner_api_actions.py and current db.py/main.py role policy; propose exact updated tests preserving EGA-only protected controls, chief approval workflow, transaction recheck and denial of unauthorized actors. Do not modify db.py/main.py concurrently. Report file/line, proposed diff and risk.
+- ChatGPT next: verify latest CI and inspect policy/test mismatch. No production, merge or deploy. ILX_REJA unchanged: task open.
