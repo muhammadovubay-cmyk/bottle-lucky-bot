@@ -256,11 +256,11 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 403)
         self.assertEqual(db.is_banned(self.PLAYER), (False, ""))
 
-    async def test_staff_account_cannot_be_moderated(self):
-        response = await self.call_action({
-            "target_id": self.STAFF, "action": "ban", "reason": "Test sabab"
-        })
-        self.assertEqual(response.status, 403)
+    async def test_owner_can_moderate_staff_and_reverse_action(self):
+        response = await self.call_action({"target_id": self.STAFF, "action": "ban", "reason": "Test sabab"})
+        self.assertEqual(response.status, 200)
+        self.assertTrue(db.is_banned(self.STAFF)[0])
+        self.assertEqual((await self.call_action({"target_id": self.STAFF, "action": "unban", "reason": "Test yakuni"})).status, 200)
         self.assertEqual(db.is_banned(self.STAFF), (False, ""))
 
     async def test_invalid_mute_duration_does_not_mutate_player(self):
@@ -458,14 +458,18 @@ class OwnerApiActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(db.remove_admin(self.STAFF, self.OWNER))
         self.assertIsNone(db.role_of(self.STAFF))
 
-    async def test_chief_can_remove_only_ordinary_admin(self):
+    async def test_chief_removal_requires_owner_approval(self):
         self.assertTrue(db.set_chief_admin(self.STAFF, self.OWNER))
         self.assertTrue(db.add_admin(self.PLAYER, self.OWNER))
+        for target in (self.OWNER, self.STAFF, self.PLAYER):
+            with self.assertRaises(PermissionError):
+                db.remove_admin(target, self.STAFF)
+        self.assertEqual(db.role_of(self.PLAYER), "admin")
+        request_id = db.admin_request_submit(self.STAFF, self.PLAYER, "remove", "Test sabab")
         with self.assertRaises(PermissionError):
-            db.remove_admin(self.OWNER, self.STAFF)
-        with self.assertRaises(PermissionError):
-            db.remove_admin(self.STAFF, self.STAFF)
-        self.assertTrue(db.remove_admin(self.PLAYER, self.STAFF))
+            db.admin_request_review(self.STAFF, request_id, "approve")
+        self.assertEqual(db.role_of(self.PLAYER), "admin")
+        db.admin_request_review(self.OWNER, request_id, "approve")
         self.assertIsNone(db.role_of(self.PLAYER))
         self.assertEqual(db.role_of(self.STAFF), "chief")
 
@@ -794,19 +798,22 @@ class OwnerTargetRoleAuthorizationTests(unittest.TestCase):
         db.OWNER_IDS.discard(self.OWNER)
         db.OWNER_IDS.discard(self.TARGET)
 
-    def test_owner_action_rechecks_protected_target_roles_in_transaction(self):
-        for target_role in ("admin", "chief"):
+    def test_owner_action_rechecks_target_role_in_transaction(self):
+        for target_role in ("admin", "chief", "owner"):
             with self.subTest(target_role=target_role):
                 def role_lookup(uid):
                     self.assertTrue(db._db.in_transaction)
                     return "owner" if uid == self.OWNER else target_role
-
                 with patch.object(db, "role_of", side_effect=role_lookup):
-                    with self.assertRaises(PermissionError):
-                        db.owner_user_action(
-                            self.OWNER, self.TARGET, "ban", "Himoyalangan hisob"
-                        )
-                self.assertEqual(db.is_banned(self.TARGET), (False, ""))
+                    if target_role == "owner":
+                        with self.assertRaises(PermissionError):
+                            db.owner_user_action(self.OWNER, self.TARGET, "ban", "EGA hisobi")
+                    else:
+                        db.owner_user_action(self.OWNER, self.TARGET, "ban", "Xodim hisobi")
+                self.assertEqual(db.is_banned(self.TARGET)[0], target_role != "owner")
+                if target_role != "owner":
+                    db.owner_user_action(self.OWNER, self.TARGET, "unban", "Test yakuni")
+                    self.assertEqual(db.is_banned(self.TARGET), (False, ""))
 
     def test_owner_id_target_is_protected(self):
         db.OWNER_IDS.add(self.TARGET)
