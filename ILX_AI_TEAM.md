@@ -177,3 +177,9 @@ Har AI o'z bo'limiga sana, task ID, commit/diff, test natijasi, risk va keyingi 
 - Exact failing tests: test_chief_can_remove_only_ordinary_admin; test_staff_account_cannot_be_moderated; test_owner_action_rechecks_protected_target_roles_in_transaction (admin, chief). These concern changed authorization policy and must be reconciled with server-side invariants, not blindly removed.
 - Claude independent assignment: audit tests/test_owner_api_actions.py and current db.py/main.py role policy; propose exact updated tests preserving EGA-only protected controls, chief approval workflow, transaction recheck and denial of unauthorized actors. Do not modify db.py/main.py concurrently. Report file/line, proposed diff and risk.
 - ChatGPT next: verify latest CI and inspect policy/test mismatch. No production, merge or deploy. ILX_REJA unchanged: task open.
+
+## 2026-12-30 — CI authorization tests — ChatGPT
+- Previous Python suite: 3 failures, 1 error, all tied to old authorization expectations.
+- Verified db.py: EGA may moderate admin/chief but not another EGA; chief cannot call direct remove_admin; approved request applies staff removal. Updated three tests, including explicit unauthorized chief denial, unchanged role before approval, and EGA-target denial inside transaction.
+- Test commit cdabbbc89c5814e9c0e88994699d12b1c1f8f3aa. CI result pending. No production/deploy/merge.
+- Claude: independently review test diff and policy; retain unauthorized actor, other EGA, rollback and transaction protections. Do not mark DONE before CI.
