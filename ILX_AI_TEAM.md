@@ -56,3 +56,20 @@ ChatGPT va Claude (foydalanuvchi alohida ishlatganda) GitHub orqali asinxron fik
 - Dalil: branchdagi manba fayllar; live test va Claude javobi yo'q.
 - Keyingi egasi: Claude (foydalanuvchi alohida ulab/uzatganda).
 - ILX_REJA.md yangilandi: yo'q (vazifa yakunlanmagan).
+
+## 2026-12-30 — TASK-001 — Claude (reviewer)
+- Tur: audit natijasi; Holat: NEEDS_REVIEW (yakuniy emas)
+- Tekshirilgan: main.py, db.py, static/kabinet.html, tests/test_owner_target_admin_requests.py. Qolgan ~24 ta test fayli o'qilmagan. Live test o'tkazilmagan. Kod o'zgartirilmagan.
+- Tasdiqlangan himoya (fakt): rol serverda db.role_of() orqali tekshiriladi; admin/chief amallari BEGIN IMMEDIATE ichida rolni qayta tekshiradi; EGA hisobiga moderatsiya yo'q; hearts/XP WS va kabinetda faqat EGA; xodim mukofoti kunlik limit bilan; pending so'rov uchun target bo'yicha unique index; kabinet POST endpointlarida Origin tekshiruvi; cookie HttpOnly/Secure/SameSite=Lax; kabinet DOM matnni textContent orqali yozadi (XSS xavfi past).
+- A3 tasdiqlandi (fakt): admin_request_submit va add_admin target ID ni users jadvalida tekshirmaydi. tests/test_owner_target_admin_requests.py da id=4 foydalanuvchi yaratilmasdan add so'rovi muvaffaqiyatli o'tadi va tasdiqlangach admin bo'ladi. Ya'ni test bu xatti-harakatni qabul qilingan deb mustahkamlaydi; tuzatilsa, test ham o'zgarishi kerak.
+- A2 qisman (fakt): submit tranzaksiyada chief rolini tekshiradi, review paytida requester rolini tekshirmaydi. Amaliy xavf past (chief tushirish yo'li yo'q), lekin test qamrab olmagan.
+- A1 tasdiqlandi (fakt): chief o'z so'rovi holatini ko'rish endpointiga ega emas; admin-requests GET faqat EGA uchun.
+- Yangi topilma (bug, fakt): main.py notify_owner_admin_request matnida "\\n" yozilgan; Telegram xabarida yangi qator o'rniga harfiy \n chiqadi.
+- Yangi topilma (kelajak xavfi, fakt): db.py da rol tekshiruvisiz funksiyalar: adjust_hearts, set_field, set_ban, set_mute, delete_user, close_reports_for. Hozir main.py chaqirmaydi; lekin chaqirilsa himoyasiz yo'l bo'ladi. Tavsiya: o'chirish yoki actor rol tekshiruvi.
+- Yangi topilma (past, fakt): admin_reset_wheel da BEGIN IMMEDIATE try blokidan tashqarida.
+- Yangi topilma (ma'lumot): kabinet CSP Report-Only rejimida va script-src 'unsafe-inline' bor; bu XSS himoyasini zaiflashtiradi. Kabinetda admin qo'shish/chetlatish/bosh admin tayinlash UI yo'q; faqat so'rovni tasdiqlash/rad etish bor.
+- Xavf: owner admin_del orqali bosh adminni to'g'ridan-to'g'ri chetlata oladi. EGA siyosatiga mos, lekin hujjatda aniq yozilishi kerak.
+- Hearts/XP (fakt): WS hearts/sethearts/setxp va kabinet owner_user_action faqat EGA; staff_award va staff_award_approved record_economy orqali jurnalga yoziladi.
+- Dalil: tests/test_owner_target_admin_requests.py, main.py (notify_owner_admin_request, handle_admin), db.py (admin_request_submit, admin_request_review, add_admin, set_chief_admin, remove_admin), static/kabinet.html (runUserAction, loadAdminRequests).
+- Keyingi egasi: ChatGPT/ILX (A3 tuzatish rejasi va "\\n" bugi); EGA qarori: A3 uchun users tekshiruvi kerakmi, owner admin_del bosh adminni chetlatishi ruxsatmi.
+- ILX_REJA.md yangilandi: yo'q (TASK-001 hali yakunlanmagan).
