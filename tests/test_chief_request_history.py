@@ -31,6 +31,15 @@ assert [x['id'] for x in db.admin_requests_mine(3)]==[b]
 assert db.admin_requests_mine(3)[0]['status']=='pending'
 denied(lambda:db.admin_requests_mine(4))
 denied(lambda:db.admin_requests_mine(1))
+# An old pending request must survive a full page of newer history.
+old=db.admin_request_submit(2,1000,'add','old pending request')
+for target in range(1001,1102):
+    rid=db.admin_request_submit(2,target,'add','history request')
+    db.admin_request_review(1,rid,'reject')
+mine=db.admin_requests_mine(2)
+assert len(mine)==101
+assert mine[0]['id']==old and mine[0]['status']=='pending'
+assert all(x['id']!=b for x in mine)
 db._db.execute("DELETE FROM admins WHERE id=2")
 db._db.commit()
 denied(lambda:db.admin_requests_mine(2))
