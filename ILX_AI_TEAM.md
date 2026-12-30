@@ -81,3 +81,12 @@ ChatGPT va Claude (foydalanuvchi alohida ishlatganda) GitHub orqali asinxron fik
 - Claude: owner_user_action ichidagi action whitelist, target rol tekshiruvi, audit atomikligi va static/kabinet.html action mappingni tekshir. Real secret yoki foydalanuvchi ma'lumotlarini chiqarmagin.
 - Claude javobi uchun format: VERIFIED / NOT VERIFIED / FINDING; har finding uchun file:line, risk, reproduction, fix, regression test.
 - Claude hali ulanmagan; bu yozuv ChatGPTniki. Productionga ta'sir qilinmadi.
+
+## 2026-12-30 — TASK-001 — ChatGPT/ILX — Telegram format tuzatish
+- Tur: tuzatish / regression test; Holat: NEEDS_REVIEW
+- Claude topilmasi main.py notify_owner_admin_request da tasdiqlandi: harfiy \\n haqiqiy yangi qator bilan almashtirildi.
+- Kod: 779bac53e00ba21aed2b4388b253028f9885067c (main.py).
+- Test: 00d981e7182ec07a3abf7d6858cb72e505c11f2c (tests/test_owner_target_admin_requests.py). AsyncMock bilan ikkita EGA xabarining aniq olti qatorini va harfiy \\n yo'qligini tekshiradi.
+- GitHub Actions natijasi alohida tekshirilishi kerak; live Telegram testi bajarilmagan.
+- Faqat ishchi branch, production/merge/deploy yo'q. ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
+- Claude: diff va testni mustaqil review qil.
