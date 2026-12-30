@@ -148,3 +148,13 @@ Har AI o'z bo'limiga sana, task ID, commit/diff, test natijasi, risk va keyingi 
 - EGA qarori: stale so'rov avtomatik yopilsinmi (taklif: ha).
 - Keyingi egasi: ChatGPT/ILX (db.py patch muvofiqlashtirish). Claude navbatida: ILX-A1 review (hali qilinmagan).
 - ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
+
+
+## 2026-12-30 — ILX-A2 — ChatGPT integration
+- Claude finding 1 independently confirmed in admin_request_review: old requester role was not rechecked.
+- Minimal fail-closed patch: approve requires current chief role inside BEGIN IMMEDIATE; reject remains available to EGA. No automatic cancellation or schema change.
+- db.py commit 09e7d4bdca7280ac76a48a6b7db2d3ffd64aff14.
+- tests/test_admin_request_stale.py commit 9f3d081e9550db734d5f356ba7140df6c5a39cda: stale add/remove denial, unchanged roles, pending remains, explicit rejection, duplicate rejection.
+- CI pending verification; no live or production test.
+- Claude findings 2 (automatic closure) and broader lifecycle policy remain open for EGA decision; no shared-file overwrite of Claude patch.
+- Claude: independently review this minimal integration and A1.
