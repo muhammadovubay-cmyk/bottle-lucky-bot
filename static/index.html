@@ -1992,8 +1992,42 @@ function admAdmins(body) {
   const send=(action,id,reason)=>aSend(action,{id,reason},res=>{
     if(res.err)return admFlash(res.err,true);
     admFlash(res.pending?"So'rov EGA tasdig'iga yuborildi ✔":action==="admin_add"?"Admin qo'shildi ✔":"Admin olib tashlandi ✔");
+    if(res.pending&&chief)renderHistory();
     if(!res.pending)load();
   });
+  const history=ah("div","acard");
+  let renderHistory=()=>{};
+  if(chief){
+    renderHistory=()=>{
+      history.textContent="";
+      history.appendChild(ah("h4",null,"📋 Mening so'rovlarim"));
+      const refresh=ah("button","abtn","Yangilash"); history.appendChild(refresh);
+      const result=ah("div"); history.appendChild(result);
+      let seq=0;
+      const fetchHistory=()=>{
+        const current=++seq;
+        result.textContent="Yuklanmoqda…";
+        aSend("admin_requests_mine",null,m=>{
+          if(current!==seq||!admOpen()||admTab!=="admins")return;
+          result.textContent="";
+          if(m.err){result.appendChild(emptyMsg(m.err));return}
+          if(!m.items||!m.items.length){result.appendChild(emptyMsg("Hozircha so'rov yo'q."));return}
+          const labels={pending:"⏳ EGA tasdig'i kutilmoqda",approved:"✔ EGA tasdiqladi",rejected:"✕ EGA rad etdi"};
+          m.items.forEach(item=>{
+            const card=ah("div","acard");
+            card.append(ah("h4",null,"#"+item.id+" · "+(item.action==="add"?"Admin qo'shish":"Adminni chetlatish")+" · ID "+item.target),
+              ah("div","mnote",labels[item.status]||"Noma'lum holat"),
+              ah("div","mnote","Sabab: "+item.reason),
+              ah("div","mnote",fmtT(item.ts)+(item.reviewed_at?" · Qaror: "+fmtT(item.reviewed_at):"")));
+            result.appendChild(card);
+          });
+        });
+      };
+      refresh.onclick=fetchHistory; fetchHistory();
+    };
+    body.appendChild(history);
+    renderHistory();
+  }
   const load=()=>aSend("admins",null,m=>{
     if(!admOpen()||admTab!=="admins")return;
     box.textContent="";
