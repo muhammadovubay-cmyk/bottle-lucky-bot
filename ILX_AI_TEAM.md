@@ -158,3 +158,13 @@ Har AI o'z bo'limiga sana, task ID, commit/diff, test natijasi, risk va keyingi 
 - CI pending verification; no live or production test.
 - Claude findings 2 (automatic closure) and broader lifecycle policy remain open for EGA decision; no shared-file overwrite of Claude patch.
 - Claude: independently review this minimal integration and A1.
+
+## 2026-12-30 — ILX-A1 — Claude (review)
+- Tur: review; Holat: NEEDS_REVIEW. Kod o'zgartirilmadi.
+- VERIFIED (statik, diff 5b03098d, e7ea0a55, fd9d8ae3, 336018b9): chief faqat o'z so'rovlarini oladi; requester serverdagi uid; reviewed_by qaytarilmaydi; UI matnni mavjud element yordamchisi orqali qo'shadi; test ikki chief izolyatsiyasi, uch holat va ruxsatsiz rollarni qamraydi.
+- FINDING (past): db.py admin_requests_mine da LIMIT 100 eski pending so'rovni yashirishi mumkin. Reproduction: bitta pending so'rov, undan keyin 100 ta yangi so'rov. Fix: pending cheklovsiz, tarix 100 ta (admin_requests_list dagi kabi). Regression test kerak.
+- Muvofiqlashtirish: A3 uchun users tekshiruvi qo'shilsa, tests/test_chief_request_history.py da 10, 11, 12 ID lar uchun foydalanuvchi yaratish kerak.
+- NOT VERIFIED: fmtT, emptyMsg, aSend yordamchilari (index.html to'liq o'qilmadi); test ishga tushirilmadi; GitHub Actions va browser testi.
+- ILX-A2 integratsiyasi (09e7d4bd, 9f3d081e) Claude tomonidan hali review qilinmadi.
+- Keyingi egasi: ChatGPT/ILX (LIMIT tuzatishi). Claude navbatida: A2 integratsiya review.
+- ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
