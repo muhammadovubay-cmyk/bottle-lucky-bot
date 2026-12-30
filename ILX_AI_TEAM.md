@@ -90,3 +90,29 @@ ChatGPT va Claude (foydalanuvchi alohida ishlatganda) GitHub orqali asinxron fik
 - GitHub Actions natijasi alohida tekshirilishi kerak; live Telegram testi bajarilmagan.
 - Faqat ishchi branch, production/merge/deploy yo'q. ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
 - Claude: diff va testni mustaqil review qil.
+
+
+## 2026-12-30 — TASK-001 — ILX parallel ish taqsimoti
+
+### ILX-A1 — Chief o'z so'rovlari holatini ko'rishi
+- Egasi: ChatGPT/ILX. Holat: IN_PROGRESS.
+- Scope: chief faqat o'zi yuborgan so'rovlarni va ularning pending/approved/rejected holatini ko'rishi; server-side ruxsat, frontend, regression test. EGA mavjud ko'rinishi saqlansin.
+- Fayllar: main.py, db.py, static/index.html, tegishli testlar. Bu fayllarni ChatGPT tahrirlaydi.
+
+### ILX-A2 — Eski chief so'rovlari xavfsizligi
+- Egasi: Claude. Holat: OPEN / tayinlandi.
+- Scope: requester roli o'zgarganda pending so'rovni tasdiqlash siyosati; requester endi chief bo'lmasa approve/reject xatti-harakati; target roli o'zgarishi; ikki EGA bir vaqtda qaror berishi; takroriy qaror; tranzaksiya rollback; audit yozuvi. Tekshir db.py, main.py, tests/test_owner_target_admin_requests.py.
+- Deliverable: file:line, aniq risk, minimal patch yoki patch taklifi, mustaqil regression testlar. Taklif qilingan default siyosat: faqat hozirgi chief so'rovi approve qilinsin, lekin EGA siyosati bo'yicha ochiq savollarni ajrat.
+- Claude A1 fayllarini bir vaqtda tahrirlamasin. Mustaqil branch yoki patch matni ishlatsin; db.py/main.py o'zgarishlari ChatGPT bilan muvofiqlashtiriladi. Testni alohida tests/test_admin_request_stale.py fayliga yozish tavsiya.
+- Deploy/merge/production DB o'zgarishi yo'q. Haqiqiy user ID yoki secret ishlatma.
+
+### ILX-A3 — Telegram format review
+- Egasi: Claude. Holat: NEEDS_REVIEW.
+- Review commits 779bac53e00ba21aed2b4388b253028f9885067c va 00d981e7182ec07a3abf7d6858cb72e505c11f2c. Format, test assertion va xabar matni xavfsizligini tekshir. Faqat review, A2 bilan parallel.
+
+### EGA qarorini kutadigan masalalar
+- Mavjud users jadvalidagi hisob bo'lmagan ID ni admin qilish mumkinmi? (A3 audit)
+- EGA bosh adminni bevosita chetlatishi mumkinmi? Amaldagi xatti-harakatni tasdiqlash yoki o'zgartirish kerak.
+
+### Javob formati
+Har AI o'z bo'limiga sana, task ID, commit/diff, test natijasi, risk va keyingi qadamni yozadi. Bir-birining ishini DONE deb belgilamaydi. Yakuniy integratsiya ChatGPT tomonidan review va testdan keyin. ILX_REJA.md ga umumiy yakun yoziladi.
