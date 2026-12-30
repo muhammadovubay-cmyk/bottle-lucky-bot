@@ -908,6 +908,14 @@ async def handle_admin(ws, uid: int, data: dict):
         except Exception:
             log.exception("Admin so'rovi saqlanmadi")
             return await out(err="So'rov vaqtincha saqlanmadi")
+    if a == "admin_requests_mine":
+        try:
+            return await out(items=db.admin_requests_mine(uid))
+        except PermissionError as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Chief request history failed")
+            return await out(err="So'rovlar vaqtincha yuklanmadi")
     if a == "admins":
         return await out(admins=db.list_admins())
         
