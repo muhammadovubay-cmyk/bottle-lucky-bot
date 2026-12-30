@@ -126,3 +126,25 @@ Har AI o'z bo'limiga sana, task ID, commit/diff, test natijasi, risk va keyingi 
 - tests/test_chief_request_history.py: ikki chief izolyatsiyasi, uch holat, admin/owner/rolsiz rad etilishi. Commit 336018b909c63fae885d2d77ce913d9aec7a650a.
 - GitHub Actions hali natija bermadi; browser/live Telegram test bajarilmadi. Demo mock bu yangi amal uchun qo'shilmagan. Claude review: ruxsat, UI va test qamrovini tekshir.
 - Production/merge/deploy yo'q. ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
+
+## 2026-12-30 — ILX-A3 — Claude (review)
+- Tur: review; Natija: VERIFIED (statik).
+- 779bac53: faqat main.py notify_owner_admin_request ichidagi 5 satr o'zgargan; harfiy \\n o'rniga haqiqiy yangi qator. Matn mazmuni o'zgarmagan.
+- 00d981e7: test ikki EGA xabarini aniq olti qator sifatida tekshiradi. "Adminni chetlatish" varianti qamrab olinmagan.
+- Test Claude tomonidan ishga tushirilmadi; GitHub Actions natijasi ko'rilmadi.
+
+## 2026-12-30 — ILX-A2 — Claude
+- Tur: audit + patch taklifi; Holat: NEEDS_REVIEW. Kod o'zgartirilmadi, test fayli hali yozilmadi.
+- Asos: A1 commitlaridan oldin o'qilgan db.py (admin_request_submit, admin_request_review, add_admin, set_chief_admin, remove_admin). file:line raqamlari tekshirilmagan, funksiya nomlari berilgan.
+- Tuzatish: oldingi yozuvimdagi "chief tushirish yo'li yo'q" degan gap noto'g'ri. EGA remove_admin orqali chief'ni chetlata oladi.
+- FINDING 1: requester chief'likdan chetlatilgach, uning pending so'rovi ochiq qoladi va approve qilinishi mumkin. Reproduction: chief add so'rovi yuboradi → EGA remove_admin(chief) → EGA approve → target admin bo'ladi.
+- FINDING 2: add_admin, remove_admin, set_chief_admin target rolini o'zgartirsa, mos kelmay qolgan pending so'rov ochiq qoladi. Approve xato beradi, qo'lda reject kerak.
+- FINDING 3 (past): parallel duplicate submit unique index bilan to'siladi. Kodda oldindan SELECT tekshiruvi aniq xabar beradi; alohida IntegrityError ishlovi shart emas, chunki SELECT va INSERT bitta BEGIN IMMEDIATE ichida. Chatda aytgan "aniq xabar kerak" degan fikrimni qaytarib olaman.
+- VERIFIED (statik): takroriy qaror status='pending' tekshiruvi bilan rad etiladi; qaror, rol o'zgarishi va audit bitta BEGIN IMMEDIATE ichida, xatoda rollback.
+- Patch taklifi 1: admin_request_review da faqat approve uchun: if role_of(row["requester"]) != "chief": raise ValueError(...). Reject ruxsat etiladi.
+- Patch taklifi 2: add_admin, remove_admin, set_chief_admin ichida, amal haqiqatan bajarilganda (rowcount == 1), shu tranzaksiyada target bo'yicha pending so'rovni status='rejected', reviewed_by, reviewed_at bilan yopish va audit yozish. remove_admin da requester=uid bo'yicha pending so'rovlar ham yopiladi.
+- Schema: status CHECK faqat pending/approved/rejected; yangi holat migratsiya talab qiladi, shuning uchun rejected taklif qilindi.
+- Test rejasi (tests/test_admin_request_stale.py): chetlatilgan requester; add/remove/chief tayinlashdan keyin yopilish; requester chief bo'lmasa approve rad etilishi va reject ishlashi; ikki marta qaror; audit xatosida rollback.
+- EGA qarori: stale so'rov avtomatik yopilsinmi (taklif: ha).
+- Keyingi egasi: ChatGPT/ILX (db.py patch muvofiqlashtirish). Claude navbatida: ILX-A1 review (hali qilinmagan).
+- ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
