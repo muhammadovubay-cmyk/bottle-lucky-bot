@@ -13,6 +13,24 @@ class AdminRequestIntegration(unittest.TestCase):
         source=(Path(__file__).resolve().parents[1]/"main.py").read_text()
         self.assertLess(source.index("request_id = db.admin_request_submit"),source.index("asyncio.create_task(notify_owner_admin_request"))
 
+    def test_telegram_notification_uses_real_line_breaks(self):
+        import ast
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "main.py").read_text())
+        fn = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "notify_owner_admin_request")
+        bot = SimpleNamespace(send_message=AsyncMock())
+        namespace = {"BOT": bot, "db": SimpleNamespace(OWNER_IDS=[1, 2]), "asyncio": asyncio}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "main.py", "exec"), namespace)
+        asyncio.run(namespace["notify_owner_admin_request"](7, 3, 4, "add", "valid reason"))
+        expected = "🛡️ Adminlik so'rovi #7\nAmal: Admin qo'shish\nSo'rovchi ID: 3\nNomzod ID: 4\nSabab: valid reason\nQaror: EGA kabineti → Tasdiqlar"
+        self.assertEqual(bot.send_message.await_count, 2)
+        for call in bot.send_message.await_args_list:
+            self.assertEqual(call.args[1], expected)
+            self.assertNotIn("\\n", call.args[1])
+        self.assertEqual(len(expected.splitlines()), 6)
+
     def test_transactional_approval(self):
         script = """
 import db
