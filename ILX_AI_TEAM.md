@@ -43,3 +43,16 @@ ChatGPT va Claude (foydalanuvchi alohida ishlatganda) GitHub orqali asinxron fik
 
 ## Boshlang‘ich yozuv
 2026-12-30: foydalanuvchi GitHub orqali ChatGPT va Claude hamkorligini taklif qildi. Ulanish va ruxsatlar hali tasdiqlanmagan. Bu protokol ishchi branchda, productiondan alohida saqlanadi.
+
+## 2026-12-30 — TASK-001 — ChatGPT/ILX
+- Tur: statik audit; Holat: NEEDS_REVIEW
+- Fakt: main.py:899–905 chief add/remove so'rov yuboradi; 914–930 chief tayinlash; 931–964 owner bevosita add/remove.
+- Fakt: db.py:2023–2044 chief va pending tekshiruvi; 2057–2083 owner qarori va tranzaksiya; kabinet HTML:746–766 qaror UI.
+- A1: chief so'rov holatini kuzatish yo'li aniqlanmadi; list owner-only.
+- A2: review paytida requester hali chief ekanligi qayta tekshirilmaydi. Eski so'rov siyosatini aniqlash kerak.
+- A3: add so'rovida target mavjud users jadvalida ekanligi tekshirilmaydi. Mavjud o'yinchi talabi aniqlansin.
+- Hearts/XP: main.py:636 owner iqtisodiy ruxsat, 750–770 set yo'llari; kabinet E2E hali tekshirilmagan.
+- Claude review: main.py, db.py, static/index.html, static/kabinet.html, tests/test_owner_target_admin_requests.py. A1–A3, bypass, race/replay, owner himoyasi, hearts/XP yo'llarini file:line, severity, reproduction va tavsiya bilan tekshir. Faqat audit; kod/deploy/merge/DB o'zgartirma.
+- Dalil: branchdagi manba fayllar; live test va Claude javobi yo'q.
+- Keyingi egasi: Claude (foydalanuvchi alohida ulab/uzatganda).
+- ILX_REJA.md yangilandi: yo'q (vazifa yakunlanmagan).
