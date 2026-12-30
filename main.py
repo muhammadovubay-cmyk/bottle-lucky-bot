@@ -73,12 +73,12 @@ async def notify_owner_admin_request(request_id, requester, target, action, reas
         log.warning("Admin request %s saved but Telegram bot is unavailable", request_id)
         return
     text = (
-        "🛡️ Adminlik so'rovi #" + str(request_id) + "\\n"
+        "🛡️ Adminlik so'rovi #" + str(request_id) + "\n"
         + ("Amal: Admin qo'shish" if action == "add" else "Amal: Adminni chetlatish")
-        + "\\nSo'rovchi ID: " + str(requester)
-        + "\\nNomzod ID: " + str(target)
-        + "\\nSabab: " + reason
-        + "\\nQaror: EGA kabineti → Tasdiqlar"
+        + "\nSo'rovchi ID: " + str(requester)
+        + "\nNomzod ID: " + str(target)
+        + "\nSabab: " + reason
+        + "\nQaror: EGA kabineti → Tasdiqlar"
     )
     results = await asyncio.gather(
         *(BOT.send_message(owner_id, text) for owner_id in db.OWNER_IDS),
