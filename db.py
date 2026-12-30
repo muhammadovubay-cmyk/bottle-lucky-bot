@@ -2058,12 +2058,16 @@ def admin_requests_mine(actor):
     """Chief sees only their own requests, without reviewer or other staff data."""
     if role_of(actor) != "chief":
         raise PermissionError("Faqat bosh admin o'z so'rovlarini ko'radi")
-    rows = _db.execute(
-        "SELECT id, ts, target, action, reason, status, reviewed_at "
-        "FROM admin_requests WHERE requester=? ORDER BY id DESC LIMIT 100",
+    fields = "SELECT id, ts, target, action, reason, status, reviewed_at FROM admin_requests "
+    pending = _db.execute(
+        fields + "WHERE requester=? AND status='pending' ORDER BY id DESC",
         (actor,),
     ).fetchall()
-    return [dict(row) for row in rows]
+    history = _db.execute(
+        fields + "WHERE requester=? AND status!='pending' ORDER BY id DESC LIMIT 100",
+        (actor,),
+    ).fetchall()
+    return [dict(row) for row in (*pending, *history)]
 
 
 def admin_request_review(actor, request_id, decision):
