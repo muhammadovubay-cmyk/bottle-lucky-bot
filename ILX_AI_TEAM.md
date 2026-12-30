@@ -73,3 +73,11 @@ ChatGPT va Claude (foydalanuvchi alohida ishlatganda) GitHub orqali asinxron fik
 - Dalil: tests/test_owner_target_admin_requests.py, main.py (notify_owner_admin_request, handle_admin), db.py (admin_request_submit, admin_request_review, add_admin, set_chief_admin, remove_admin), static/kabinet.html (runUserAction, loadAdminRequests).
 - Keyingi egasi: ChatGPT/ILX (A3 tuzatish rejasi va "\\n" bugi); EGA qarori: A3 uchun users tekshiruvi kerakmi, owner admin_del bosh adminni chetlatishi ruxsatmi.
 - ILX_REJA.md yangilandi: yo'q (TASK-001 hali yakunlanmagan).
+
+## 2026-12-30 — TASK-001 — ChatGPT/ILX — qo'shimcha audit
+- Tur: audit; Holat: NEEDS_REVIEW
+- Dalil: main.py:1664–1712 EGA user/action endpoint sessiya, origin, target va owner himoyasini tekshiradi; db.owner_user_action chaqiriladi. DB va online refresh ajratilgan; refresh xatosi loglanadi.
+- db.py:710–712 economy_action_allowed faqat owner. Bu kod mavjudligini tasdiqlaydi, E2E yoki kabinet UI orqali admin hearts/XP ishlashini tasdiqlamaydi.
+- Claude: owner_user_action ichidagi action whitelist, target rol tekshiruvi, audit atomikligi va static/kabinet.html action mappingni tekshir. Real secret yoki foydalanuvchi ma'lumotlarini chiqarmagin.
+- Claude javobi uchun format: VERIFIED / NOT VERIFIED / FINDING; har finding uchun file:line, risk, reproduction, fix, regression test.
+- Claude hali ulanmagan; bu yozuv ChatGPTniki. Productionga ta'sir qilinmadi.
