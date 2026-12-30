@@ -116,3 +116,13 @@ ChatGPT va Claude (foydalanuvchi alohida ishlatganda) GitHub orqali asinxron fik
 
 ### Javob formati
 Har AI o'z bo'limiga sana, task ID, commit/diff, test natijasi, risk va keyingi qadamni yozadi. Bir-birining ishini DONE deb belgilamaydi. Yakuniy integratsiya ChatGPT tomonidan review va testdan keyin. ILX_REJA.md ga umumiy yakun yoziladi.
+
+
+## 2026-12-30 — ILX-A1 — ChatGPT/ILX — implementation
+- Holat: NEEDS_REVIEW.
+- db.py: admin_requests_mine chief rolini tekshiradi, requester=actor bo'yicha so'nggi 100 yozuv; reviewer ID va boshqa chief ma'lumotlari qaytarilmaydi. Commit 5b03098dfd721a78ea2f94f82cd1880099db0111.
+- main.py: admin_requests_mine WebSocket amali, server ruxsati DB orqali. Commit e7ea0a55a067a89e44dad2cbfb002343e6c6385c.
+- static/index.html: chief uchun so'rovlar, pending/approved/rejected, manual refresh va yuborgandan keyin refresh. Commit fd9d8ae304767b7e492a8cd9c2ec01e60e20f85b.
+- tests/test_chief_request_history.py: ikki chief izolyatsiyasi, uch holat, admin/owner/rolsiz rad etilishi. Commit 336018b909c63fae885d2d77ce913d9aec7a650a.
+- GitHub Actions hali natija bermadi; browser/live Telegram test bajarilmadi. Demo mock bu yangi amal uchun qo'shilmagan. Claude review: ruxsat, UI va test qamrovini tekshir.
+- Production/merge/deploy yo'q. ILX_REJA.md yangilandi: yo'q (TASK-001 ochiq).
