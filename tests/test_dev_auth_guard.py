@@ -1,6 +1,8 @@
 """Unsigned browser-test identities must never be accepted on Railway."""
+import asyncio
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN")
@@ -42,6 +44,21 @@ class DevAuthenticationGuardTests(unittest.TestCase):
             user = main.check_init_data("dev:local-test")
         self.assertEqual(user["first_name"], "local-test")
         self.assertGreater(user["id"], 0)
+
+    def test_websocket_origin_uses_guarded_dev_flag(self):
+        request = SimpleNamespace(headers={"Origin": "http://localhost:8080"})
+        with patch.object(main, "DEV", True), patch.object(main, "DEV_AUTH", False):
+            with patch.object(main.security, "websocket_origin_allowed", return_value=False) as origin_check:
+                response = asyncio.run(main.ws_handler(request))
+        self.assertEqual(response.status, 403)
+        origin_check.assert_called_once_with("http://localhost:8080", main.WEBAPP_URL, dev=False)
+
+    def test_owner_origin_uses_guarded_dev_flag(self):
+        request = SimpleNamespace(headers={"Origin": "http://localhost:8080"})
+        with patch.object(main, "DEV", True), patch.object(main, "DEV_AUTH", False):
+            with patch.object(main.security, "websocket_origin_allowed", return_value=False) as origin_check:
+                self.assertFalse(main.owner_origin_ok(request))
+        origin_check.assert_called_once_with("http://localhost:8080", main.WEBAPP_URL, dev=False)
 
 
 if __name__ == "__main__":
