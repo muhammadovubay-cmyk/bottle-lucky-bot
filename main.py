@@ -973,7 +973,7 @@ async def handle_admin(ws, uid: int, data: dict):
     await out(err="Noma'lum amal")
 
 async def ws_handler(request):
-    if not security.websocket_origin_allowed(request.headers.get("Origin", ""), WEBAPP_URL, dev=DEV):
+    if not security.websocket_origin_allowed(request.headers.get("Origin", ""), WEBAPP_URL, dev=DEV_AUTH):
         return web.Response(status=403, text="Origin ruxsat etilmagan")
 
     ws = web.WebSocketResponse(
@@ -1553,7 +1553,7 @@ def owner_origin_ok(request):
     return security.websocket_origin_allowed(
         request.headers.get("Origin", ""),
         WEBAPP_URL,
-        dev=DEV,
+        dev=DEV_AUTH,
     )
 
 
