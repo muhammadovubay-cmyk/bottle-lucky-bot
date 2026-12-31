@@ -12,6 +12,85 @@ import missions
 import clans
 
 
+class MissionEdgeCaseTests(unittest.TestCase):
+    def setUp(self):
+        db._db.execute("DELETE FROM mission_progress")
+        db._db.execute("DELETE FROM users")
+        db._db.commit()
+
+    def _user(self, uid):
+        db.touch_user(uid, "Mission %s" % uid, "")
+
+    def test_record_ignores_invalid_inputs(self):
+        missions.record(True, "spin", now=1_800_000_000)
+        missions.record(501, "unknown", now=1_800_000_000)
+        missions.record(501, "spin", n=True, now=1_800_000_000)
+        missions.record(501, "spin", n=0, now=1_800_000_000)
+        missions.record(501, "spin", n=1.5, now=1_800_000_000)
+        self.assertEqual(
+            db._db.execute("SELECT COUNT(*) FROM mission_progress").fetchone()[0],
+            0,
+        )
+
+    def test_progress_is_capped_and_daily_weekly_periods_roll_independently(self):
+        uid, now = 502, 1_800_000_000
+        self._user(uid)
+        missions.record(uid, "spin", n=100, now=now)
+        state = missions.info(uid, now=now)["missions"]
+        daily = next(m for m in state if m["id"] == "d_spin")
+        weekly = next(m for m in state if m["id"] == "w_spin")
+        self.assertEqual(daily["progress"], daily["goal"])
+        self.assertEqual(weekly["progress"], weekly["goal"])
+
+        next_day = (now // missions.DAY + 1) * missions.DAY
+        next_week = missions.week_start(now) + missions.WEEK
+        self.assertEqual(
+            next(m for m in missions.info(uid, now=next_day)["missions"] if m["id"] == "d_spin")["progress"],
+            0,
+        )
+        self.assertEqual(
+            next(m for m in missions.info(uid, now=next_day)["missions"] if m["id"] == "w_spin")["progress"],
+            weekly["goal"],
+        )
+        self.assertEqual(
+            next(m for m in missions.info(uid, now=next_week)["missions"] if m["id"] == "w_spin")["progress"],
+            0,
+        )
+
+    def test_claim_rejects_invalid_ids_and_incomplete_missions(self):
+        self._user(503)
+        self.assertEqual(missions.claim(True, "d_spin")[1], "Missiya topilmadi")
+        self.assertEqual(missions.claim(503, "not_a_mission")[1], "Missiya topilmadi")
+        self.assertEqual(missions.claim(503, "d_spin")[1], "Missiya hali bajarilmagan")
+
+    def test_missing_user_claim_rolls_back_claimed_flag(self):
+        uid, now = 504, 1_800_000_000
+        missions.record(uid, "spin", n=5, now=now)
+        reward, error = missions.claim(uid, "d_spin", now=now)
+        self.assertIsNone(reward)
+        self.assertEqual(error, "O'yinchi topilmadi")
+        row = db._db.execute(
+            "SELECT claimed FROM mission_progress WHERE uid=? AND mid=?",
+            (uid, "d_spin"),
+        ).fetchone()
+        self.assertEqual(row["claimed"], 0)
+
+    def test_purge_old_removes_only_rows_past_retention_window(self):
+        old_now, now = 1_700_000_000, 1_800_000_000
+        self._user(505)
+        missions.record(505, "spin", now=old_now)
+        missions.record(505, "spin", now=now)
+        removed = missions.purge_old(now=now, keep_days=30)
+        self.assertEqual(removed, 2)
+        rows = db._db.execute(
+            "SELECT ts FROM mission_progress WHERE uid=505"
+        ).fetchall()
+        self.assertEqual([r["ts"] for r in rows], [now, now])
+
+    def test_week_start_is_monday_utc(self):
+        self.assertEqual(missions.week_start(4 * missions.DAY), 4 * missions.DAY)
+
+
 class SeasonalLeagueTests(unittest.TestCase):
     def setUp(self):
         c = db._db
