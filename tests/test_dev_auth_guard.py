@@ -1,6 +1,10 @@
 """Unsigned browser-test identities must never be accepted on Railway."""
+import os
 import unittest
 from unittest.mock import patch
+
+os.environ.setdefault("BOT_TOKEN", "123456:TEST_TOKEN")
+os.environ.setdefault("WEBAPP_URL", "https://example.test")
 
 import main
 
