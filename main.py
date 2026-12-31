@@ -53,6 +53,21 @@ BOT_TOKEN = need("BOT_TOKEN")
 WEBAPP_URL = need("WEBAPP_URL")  # https://... manzil
 PORT = int(os.getenv("PORT", "8080"))
 DEV = os.getenv("DEV") == "1"  # brauzerda sinash uchun
+
+
+def _dev_auth_enabled(dev_flag: bool, environ=None) -> bool:
+    """Unsigned dev identities are allowed only outside Railway deployments."""
+    env = os.environ if environ is None else environ
+    railway_markers = (
+        "RAILWAY_ENVIRONMENT",
+        "RAILWAY_ENVIRONMENT_NAME",
+        "RAILWAY_PUBLIC_DOMAIN",
+        "RAILWAY_STATIC_URL",
+    )
+    return bool(dev_flag) and not any(str(env.get(key, "")).strip() for key in railway_markers)
+
+
+DEV_AUTH = _dev_auth_enabled(DEV)
 MAX_SEATS = 6  # bitta stolda eng ko'pi bilan 6 o'yinchi
 SPIN_SECONDS = 5
 PHOTO_PREFIX = "https://t.me/i/userpic/"
@@ -217,7 +232,7 @@ def check_init_data(init_data: str):
     if not isinstance(init_data, str) or not init_data:
         return None
 
-    if DEV and init_data.startswith("dev:"):
+    if DEV_AUTH and init_data.startswith("dev:"):
         name = init_data[4:][:20] or "Mehmon"
         return {
             "id": zlib.crc32(name.encode()),
@@ -958,7 +973,7 @@ async def handle_admin(ws, uid: int, data: dict):
     await out(err="Noma'lum amal")
 
 async def ws_handler(request):
-    if not security.websocket_origin_allowed(request.headers.get("Origin", ""), WEBAPP_URL, dev=DEV):
+    if not security.websocket_origin_allowed(request.headers.get("Origin", ""), WEBAPP_URL, dev=DEV_AUTH):
         return web.Response(status=403, text="Origin ruxsat etilmagan")
 
     ws = web.WebSocketResponse(
@@ -1538,7 +1553,7 @@ def owner_origin_ok(request):
     return security.websocket_origin_allowed(
         request.headers.get("Origin", ""),
         WEBAPP_URL,
-        dev=DEV,
+        dev=DEV_AUTH,
     )
 
 
@@ -2027,7 +2042,10 @@ async def main():
         raise
 
     if DEV:
-        log.warning("DEV=1 yoqilgan! Productionda o'chiring (dev: orqali kirish mumkin).")
+        if DEV_AUTH:
+            log.warning("DEV=1 yoqilgan: lokal dev autentifikatsiyasi faol.")
+        else:
+            log.warning("DEV=1 yoqilgan, ammo Railway muhiti aniqlandi: soxta dev: autentifikatsiyasi bloklandi.")
 
     if YT_API_KEY:
         log.info("YouTube API kaliti topildi (region: %s)", YT_REGION)
