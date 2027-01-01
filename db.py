@@ -729,6 +729,8 @@ def add_admin(uid: int, by: int) -> bool:
         actor_role = role_of(by)
         if actor_role != "owner":
             raise PermissionError("Sizda admin tayinlash huquqi yo'q")
+        if not user_exists(uid):
+            raise ValueError("Admin nomzodi avval botda ro'yxatdan o'tgan bo'lishi kerak")
 
         cur = _db.execute(
             """
@@ -761,6 +763,8 @@ def set_chief_admin(uid: int, by: int) -> bool:
         _db.execute("BEGIN IMMEDIATE")
         if role_of(by) != "owner":
             raise PermissionError("Faqat OWNER bosh admin tayinlay oladi")
+        if not user_exists(uid):
+            raise ValueError("Bosh admin nomzodi avval botda ro'yxatdan o'tgan bo'lishi kerak")
         cur = _db.execute(
             "UPDATE admins SET role='chief' WHERE id=? AND role='admin'",
             (uid,)
@@ -2031,6 +2035,8 @@ def admin_request_submit(actor, target, action, reason):
         if role_of(actor)!="chief":
             raise PermissionError("Faqat bosh admin so'rov yuboradi")
         role=role_of(target)
+        if action == "add" and not user_exists(target):
+            raise ValueError("Admin nomzodi avval botda ro'yxatdan o'tgan bo'lishi kerak")
         if target in OWNER_IDS or target==actor or (action=="add" and role is not None) or (action=="remove" and role!="admin"):
             raise ValueError("Hisob holati bu amalga mos emas")
         if _db.execute("SELECT 1 FROM admin_requests WHERE target=? AND status='pending'",(target,)).fetchone():
@@ -2086,6 +2092,8 @@ def admin_request_review(actor, request_id, decision):
             if role_of(row["requester"]) != "chief":
                 raise ValueError("So'rovchi endi bosh admin emas; so'rovni rad eting")
             target,action=row["target"],row["action"]
+            if action == "add" and not user_exists(target):
+                raise ValueError("Nomzod endi botda ro'yxatdan o'tmagan; so'rovni rad eting")
             if target in OWNER_IDS or (action=="add" and role_of(target) is not None) or (action=="remove" and role_of(target)!="admin"):
                 raise ValueError("Hisob holati o'zgargan; so'rovni rad eting")
             if action=="add":
