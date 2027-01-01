@@ -1920,6 +1920,66 @@ async def owner_api_limits(request):
         return web.json_response({"error": "Limitlarni saqlash vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
+async def owner_api_staff(request):
+    """EGA-only staff directory and role/balance management."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    if not owner_origin_ok(request):
+        return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
+    try:
+        if request.method == "GET":
+            if db.role_of(uid) != "owner":
+                raise PermissionError("Faqat EGA xodimlarni boshqaradi")
+            staff = []
+            for item in db.list_admins():
+                profile = db.user_detail(item["id"]) or {}
+                staff.append({
+                    "id": item["id"], "role": item["role"],
+                    "name": profile.get("name") or ("ID " + str(item["id"])),
+                    "hearts": profile.get("hearts", 0), "xp": profile.get("xp", 0),
+                    "added_at": item.get("added_at"),
+                })
+            return web.json_response({"staff": staff}, headers={"Cache-Control": "no-store"})
+
+        data = await security.read_json_object(request)
+        action = data.get("action")
+        target = data.get("target")
+        if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
+            raise ValueError("Telegram ID noto'g'ri")
+        if action == "add":
+            changed = db.add_admin(target, uid)
+        elif action == "appoint_chief":
+            changed = db.set_chief_admin(target, uid)
+        elif action == "remove":
+            changed = db.remove_admin(target, uid)
+        elif action in ("set_hearts", "set_xp"):
+            reason = data.get("reason", "")
+            if not isinstance(reason, str) or not 3 <= len(reason.strip()) <= 100:
+                raise ValueError("Sabab 3–100 belgi bo'lishi kerak")
+            value = data.get("value")
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
+                raise ValueError("Balans 0–100000000 oralig'ida bo'lishi kerak")
+            if not db.user_exists(target):
+                raise ValueError("Xodim botda ro'yxatdan o'tmagan")
+            db.owner_user_action(uid, target, action, reason, value=value)
+            try:
+                await refresh_online(target)
+            except Exception:
+                log.exception("EGA xodim balansi saqlandi, online yangilash bajarilmadi (uid=%s)", target)
+            changed = True
+        else:
+            raise ValueError("Noma'lum xodim boshqaruv amali")
+        return web.json_response({"ok": True, "changed": bool(changed)}, headers={"Cache-Control": "no-store"})
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA xodim boshqaruvi xatosi")
+        return web.json_response({"error": "Xodim amali vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
+
+
 async def owner_api_admin_requests(request):
     uid = owner_session_uid(request)
     if uid is None:
@@ -2065,6 +2125,8 @@ async def main():
     app.router.add_post("/kabinet/api/user/action", owner_api_user_action)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
+    app.router.add_get("/kabinet/api/staff", owner_api_staff)
+    app.router.add_post("/kabinet/api/staff", owner_api_staff)
     app.router.add_get("/kabinet/api/admin-requests", owner_api_admin_requests)
     app.router.add_post("/kabinet/api/admin-requests", owner_api_admin_requests)
     app.router.add_post("/kabinet/api/logout", owner_api_logout)
