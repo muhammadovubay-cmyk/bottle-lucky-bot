@@ -44,6 +44,7 @@ class OwnerAdminRequestApiTests(unittest.IsolatedAsyncioTestCase):
         db._db.commit()
         db.touch_user(self.OWNER, "API Test Owner", "")
         db.touch_user(self.CHIEF, "API Test Chief", "")
+        db.touch_user(self.TARGET, "API Test Target", "")
         self.auth = patch.object(main, "owner_session_uid", return_value=self.OWNER)
         self.origin = patch.object(main, "owner_origin_ok", return_value=True)
         self.auth.start()
@@ -70,6 +71,19 @@ class OwnerAdminRequestApiTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(main, "owner_origin_ok", return_value=False):
             response = await main.owner_api_admin_requests(request)
         self.assertEqual(response.status, 403)
+
+    async def test_unregistered_target_cannot_be_requested_or_approved(self):
+        with self.assertRaisesRegex(ValueError, "ro'yxatdan o'tgan"):
+            db.admin_request_submit(self.CHIEF, 991299, "add", "Unregistered target")
+
+        request_id = db.admin_request_submit(
+            self.CHIEF, self.TARGET, "add", "Registered target"
+        )
+        db._db.execute("DELETE FROM users WHERE id=?", (self.TARGET,))
+        db._db.commit()
+        with self.assertRaisesRegex(ValueError, "ro'yxatdan o'tmagan"):
+            db.admin_request_review(self.OWNER, request_id, "approve")
+        self.assertIsNone(db.role_of(self.TARGET))
 
     async def test_only_owner_can_list_and_approve_requests(self):
         request_id = db.admin_request_submit(
