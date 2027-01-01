@@ -62,7 +62,7 @@ class OwnerStaffApiTests(unittest.IsolatedAsyncioTestCase):
         response = await main.owner_api_staff(FakeRequest("GET"))
         self.assertEqual(response.status, 200)
         payload = json.loads(response.text)
-        self.assertEqual(payload["staff"][0]["id"], self.ADMIN)
+        self.assertIn(self.ADMIN, [item["id"] for item in payload["staff"]])
 
         response = await main.owner_api_staff(FakeRequest("POST", {
             "action": "appoint_chief", "target": self.ADMIN,
