@@ -37,6 +37,8 @@ import db
 db._db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(2,1,0,'chief')")
 db._db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(3,1,0,'admin')")
 db._db.commit()
+for uid in [4,6,*range(1000,1101)]:
+    db.touch_user(uid, str(uid), "")
 def denied(fn):
     try: fn()
     except (ValueError,PermissionError): return
