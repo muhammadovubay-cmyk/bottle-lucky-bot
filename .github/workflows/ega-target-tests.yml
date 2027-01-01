@@ -16,3 +16,5 @@ jobs:
           python-version: '3.13'
       - name: Run isolated authorization tests
         run: python -m unittest discover -s tests -p 'test_owner_target*.py' -v
+      - name: Run EGA admin request API tests
+        run: python -m unittest discover -s tests -p 'test_owner_admin_requests_api.py' -v
