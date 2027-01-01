@@ -308,6 +308,7 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
 <nav class="nav" id="cabinetNav" aria-label="Kabinet navigatsiyasi">
  <button class="nav-btn active" data-view="overview" aria-current="page"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10h-6v-6H9v6H3z"/></svg></span><span>Bosh sahifa</span></button>
  <button class="nav-btn" data-view="players"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5v1"/></svg></span><span>O'yinchilar</span></button>
+ <button class="nav-btn" data-view="staff"><span aria-hidden="true">♛</span><span>Xodimlar</span></button>
  <button class="nav-btn" data-view="limits"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></svg></span><span>Limitlar</span></button>
  <button class="nav-btn" data-view="pending"><span aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><span>Tasdiqlar</span></button>
  <button class="nav-btn" data-view="history"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"/></svg></span><span>Xodimlar jurnali</span></button>
@@ -322,6 +323,16 @@ footer{padding-top:20px;border-top:1px solid rgba(132,157,193,.12);letter-spacin
  </div>
  <div id="userResults" class="rows" style="margin-top:12px"><div class="empty">Qidiruv uchun ism yoki ID kiriting.</div></div>
  <div id="userDetail" style="margin-top:12px"></div>
+</section>
+<section class="section card nav-panel" data-panel="staff" id="staff-panel">
+ <div class="section-head"><h2 tabindex="-1">🛡️ Xodimlar boshqaruvi</h2><span class="hint">Adminlar · BOSH ADMIN · balanslar</span></div>
+ <div class="limits" style="grid-template-columns:minmax(0,1fr) auto">
+  <div class="field"><label for="staffCandidate">Admin tayinlash uchun Telegram ID</label><input id="staffCandidate" type="number" inputmode="numeric" min="1" placeholder="Botda ro'yxatdan o'tgan ID"></div>
+  <button class="btn gold" id="staffAdd">Admin tayinlash</button>
+ </div>
+ <p class="hint" style="margin:8px 0 16px">Nomzod avval botda ro'yxatdan o'tgan bo'lishi shart. BOSH ADMIN tayinlash va lavozimdan olish faqat EGA tomonidan bajariladi.</p>
+ <div class="section-head"><h2>Faol xodimlar</h2><button class="btn" id="staffRefresh">↻ Ro'yxatni yangilash</button></div>
+ <div id="staffList" class="rows"><div class="empty">Xodimlar yuklanmoqda…</div></div>
 </section>
 <section class="section card nav-panel" data-panel="limits" id="limits-panel">
  <div class="section-head"><h2 tabindex="-1">⚙️ Xodimlar kunlik limitlari</h2><span class="hint">UTC kuni bo'yicha</span></div>
@@ -392,6 +403,7 @@ async function api(path,options={}){if(!overviewGate.active())throw new Error("S
 const CABINET_VIEWS=Object.freeze({
  overview:{panels:["metrics","overview-quick","overview-summary"]},
  players:{panels:["players-panel"]},
+ staff:{panels:["staff-panel"]},
  limits:{panels:["limits-panel"]},
  pending:{panels:["pending-panel"]},
  history:{panels:["history-panel"]},
@@ -435,6 +447,7 @@ function createCabinetNavigation(nav,panels,handlers){
 // EGA_NAVIGATION_END
 const cabinetNavigation=createCabinetNavigation($("cabinetNav"),document.querySelectorAll("[data-panel]"),{
  players:()=>searchUsers(),
+ staff:()=>loadStaff(),
  economy:()=>{loadEconomy(true);loadSystemEconomy(true);}
 });
 function showView(view){return cabinetNavigation?cabinetNavigation.show(view):false;}
@@ -743,6 +756,55 @@ const economyRead=createLatestRead(()=>overviewGate.active());
 const systemEconomyRead=createLatestRead(()=>overviewGate.active());
 let lastOverviewSuccess=null,refreshTimer=null;
 let adminRequestSeq=0;
+let staffSeq=0;
+async function staffAction(payload,confirmText){
+ if(confirmText&&!window.confirm(confirmText))return;
+ try{
+  await api("staff",{method:"POST",body:JSON.stringify(payload)});
+  message("Xodim boshqaruvi amali bajarildi.");
+  await loadStaff();
+ }catch(e){message(e.message,true)}
+}
+async function loadStaff(){
+ const seq=++staffSeq,box=$("staffList");
+ try{
+  const data=await api("staff");
+  if(seq!==staffSeq)return;
+  box.textContent="";
+  const items=data.staff||[];
+  if(!items.length){box.append(el("div","empty","Hozircha adminlar tayinlanmagan."));return}
+  items.forEach(item=>{
+   const row=el("div","row"),left=el("div","row-main");
+   left.append(el("div","row-title",item.name+" · "+(item.role==="chief"?"BOSH ADMIN":"ADMIN")));
+   left.append(el("div","row-sub","Telegram ID: "+item.id+" · ❤️ "+number(item.hearts)+" · ⭐ "+number(item.xp)));
+   const actions=el("div","row-actions");
+   if(item.role==="admin"){
+    const chief=el("button","btn gold","BOSH ADMIN tayinlash");
+    chief.addEventListener("click",()=>staffAction({action:"appoint_chief",target:item.id},"Ushbu adminni BOSH ADMIN etib tayinlaysizmi?"));
+    actions.append(chief);
+   }
+   const remove=el("button","btn red","Lavozimdan olish");
+   remove.addEventListener("click",()=>staffAction({action:"remove",target:item.id},"Ushbu xodimning admin huquqini olib tashlaysizmi?"));
+   actions.append(remove);
+   const balance=el("div","row-actions");
+   const hearts=el("input","");hearts.type="number";hearts.min="0";hearts.max="100000000";hearts.value=String(item.hearts);hearts.setAttribute("aria-label","Yurak balansi");
+   const xp=el("input","");xp.type="number";xp.min="0";xp.max="100000000";xp.value=String(item.xp);xp.setAttribute("aria-label","XP balansi");
+   const reason=el("input","");reason.type="text";reason.maxLength=100;reason.placeholder="Balans o'zgarishi sababi";reason.setAttribute("aria-label","Sabab");
+   [hearts,xp,reason].forEach(input=>{input.style.cssText="width:min(100%,150px);min-height:42px;padding:9px;background:#081321;color:var(--text);border:1px solid var(--line);border-radius:9px;font:inherit";balance.append(input)});
+   const setHearts=el("button","btn","❤️ Saqlash"),setXp=el("button","btn","⭐ Saqlash");
+   setHearts.addEventListener("click",()=>{const value=Number(hearts.value);if(!Number.isSafeInteger(value)||value<0||value>100000000||reason.value.trim().length<3){message("Yurak balansi yoki sabab noto'g'ri.",true);return}staffAction({action:"set_hearts",target:item.id,value,reason:reason.value.trim()})});
+   setXp.addEventListener("click",()=>{const value=Number(xp.value);if(!Number.isSafeInteger(value)||value<0||value>100000000||reason.value.trim().length<3){message("XP balansi yoki sabab noto'g'ri.",true);return}staffAction({action:"set_xp",target:item.id,value,reason:reason.value.trim()})});
+   balance.append(setHearts,setXp);
+   left.append(actions,balance);row.append(left);box.append(row);
+  });
+ }catch(e){if(seq===staffSeq){box.textContent="";box.append(el("div","empty","Xodimlar ro'yxati yuklanmadi: "+e.message))}}
+}
+$("staffAdd").addEventListener("click",()=>{
+ const target=Number($("staffCandidate").value);
+ if(!Number.isSafeInteger(target)||target<=0){message("Telegram ID noto'g'ri.",true);return}
+ staffAction({action:"add",target},"Ro'yxatdan o'tgan foydalanuvchini admin etib tayinlaysizmi?");
+});
+$("staffRefresh").addEventListener("click",loadStaff);
 async function loadAdminRequests(){
  const seq=++adminRequestSeq,box=$("adminRequests");
  try{
