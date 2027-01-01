@@ -14,6 +14,8 @@ for uid in (2, 3):
     db._db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(?,1,0,'chief')",(uid,))
 db._db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(4,1,0,'admin')")
 db._db.commit()
+for uid in [10,11,12,*range(1000,1102)]:
+    db.touch_user(uid, str(uid), "")
 def denied(fn):
     try: fn()
     except PermissionError: return
