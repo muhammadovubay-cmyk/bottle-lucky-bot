@@ -2036,8 +2036,7 @@ function admAdmins(body) {
       const r=userRow({id:a.id,name:a.name||"Noma'lum",role:a.role},"ID "+a.id);r.onclick=null;
       if(chief&&a.role==="admin"){
         const x=ah("button","abtn red",chief?"EGAga chetlatish so'rovi":"Olib tashlash");
-        if(chief)x.onclick=()=>{const reason=prompt("Chetlatish sababini yozing (5–200 belgi):");if(reason===null)return;send("admin_del",a.id,reason)};
-        else confirmBtn(x,()=>send("admin_del",a.id));
+        x.onclick=()=>{const reason=prompt("Chetlatish sababini yozing (5–200 belgi):");if(reason===null)return;send("admin_del",a.id,reason)};
         r.appendChild(x);
       }
       box.appendChild(r);
