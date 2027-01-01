@@ -20,3 +20,5 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_owner_target*.py' -v
       - name: Run EGA admin request API tests
         run: python -m unittest discover -s tests -p 'test_owner_admin_requests_api.py' -v
+      - name: Run EGA staff management API tests
+        run: python -m unittest discover -s tests -p 'test_owner_staff_api.py' -v
