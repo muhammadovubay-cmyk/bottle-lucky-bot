@@ -1,0 +1,24 @@
+name: EGA target tests
+on:
+  pull_request:
+  push:
+    branches:
+      - feat/ega-player-controls-audit
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install application dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run isolated authorization tests
+        run: python -m unittest discover -s tests -p 'test_owner_target*.py' -v
+      - name: Run EGA admin request API tests
+        run: python -m unittest discover -s tests -p 'test_owner_admin_requests_api.py' -v
+      - name: Run EGA staff management API tests
+        run: python -m unittest discover -s tests -p 'test_owner_staff_api.py' -v

@@ -82,6 +82,28 @@ _AVATAR_CACHE = {}
 _AVATAR_CACHE_TTL = 300
 
 
+async def notify_owner_admin_request(request_id, requester, target, action, reason):
+    """Best effort: a failed Telegram delivery never reverses the saved request."""
+    if BOT is None:
+        log.warning("Admin request %s saved but Telegram bot is unavailable", request_id)
+        return
+    text = (
+        "🛡️ Adminlik so'rovi #" + str(request_id) + "\n"
+        + ("Amal: Admin qo'shish" if action == "add" else "Amal: Adminni chetlatish")
+        + "\nSo'rovchi ID: " + str(requester)
+        + "\nNomzod ID: " + str(target)
+        + "\nSabab: " + reason
+        + "\nQaror: EGA kabineti → Tasdiqlar"
+    )
+    results = await asyncio.gather(
+        *(BOT.send_message(owner_id, text) for owner_id in db.OWNER_IDS),
+        return_exceptions=True,
+    )
+    for owner_id, result in zip(db.OWNER_IDS, results):
+        if isinstance(result, Exception):
+            log.warning("Admin request %s Telegram delivery failed for owner %s: %s", request_id, owner_id, type(result).__name__)
+
+
 async def refresh_telegram_profile(uid: int) -> bool:
     """Telegram Bot API'dan hozirgi ism/avatarni oladi; initData'ga qayta ishonmaydi."""
     now = time.monotonic()
@@ -889,6 +911,26 @@ async def handle_admin(ws, uid: int, data: dict):
                 r.players[u]["hearts"], r.players[u]["xp"] = st["hearts"], st["xp"]
             await r.broadcast(r.state())
         return await out(ok=True, count=count)
+    if a in ("admin_add", "admin_del") and role == "chief":
+        try:
+            target = data.get("id")
+            reason = data.get("reason")
+            request_id = db.admin_request_submit(uid, target, "add" if a == "admin_add" else "remove", reason)
+            asyncio.create_task(notify_owner_admin_request(request_id, uid, target, "add" if a == "admin_add" else "remove", reason))
+            return await out(ok=True, pending=True, request_id=request_id)
+        except (ValueError, TypeError, PermissionError) as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Admin so'rovi saqlanmadi")
+            return await out(err="So'rov vaqtincha saqlanmadi")
+    if a == "admin_requests_mine":
+        try:
+            return await out(items=db.admin_requests_mine(uid))
+        except PermissionError as e:
+            return await out(err=str(e))
+        except Exception:
+            log.exception("Chief request history failed")
+            return await out(err="So'rovlar vaqtincha yuklanmadi")
     if a == "admins":
         return await out(admins=db.list_admins())
         
@@ -1662,8 +1704,8 @@ async def owner_api_user_action(request):
             raise ValueError("Har bir amal uchun 3–100 belgili sabab kiriting")
         if not db.user_exists(target):
             return web.json_response({"error": "O'yinchi topilmadi"}, status=404, headers={"Cache-Control": "no-store"})
-        if target in db.OWNER_IDS or db.role_of(target) in ("owner", "chief", "admin"):
-            return web.json_response({"error": "EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi"}, status=403, headers={"Cache-Control": "no-store"})
+        if target in db.OWNER_IDS or db.role_of(target) == "owner":
+            return web.json_response({"error": "EGA akkauntiga bu bo'limdan amal bajarilmaydi"}, status=403, headers={"Cache-Control": "no-store"})
         db.owner_user_action(
             owner_uid, target, action, reason,
             value=data.get("value"), minutes=data.get("minutes"),
@@ -1893,6 +1935,87 @@ async def owner_api_limits(request):
         return web.json_response({"error": "Limitlarni saqlash vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
 
 
+async def owner_api_staff(request):
+    """EGA-only staff directory and role/balance management."""
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error": "unauthorized"}, status=401, headers={"Cache-Control": "no-store"})
+    if not owner_origin_ok(request):
+        return web.json_response({"error": "origin"}, status=403, headers={"Cache-Control": "no-store"})
+    try:
+        if request.method == "GET":
+            if db.role_of(uid) != "owner":
+                raise PermissionError("Faqat EGA xodimlarni boshqaradi")
+            staff = []
+            for item in db.list_admins():
+                profile = db.user_detail(item["id"]) or {}
+                staff.append({
+                    "id": item["id"], "role": item["role"],
+                    "name": profile.get("name") or ("ID " + str(item["id"])),
+                    "hearts": profile.get("hearts", 0), "xp": profile.get("xp", 0),
+                    "added_at": item.get("added_at"),
+                })
+            return web.json_response({"staff": staff}, headers={"Cache-Control": "no-store"})
+
+        data = await security.read_json_object(request)
+        action = data.get("action")
+        target = data.get("target")
+        if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
+            raise ValueError("Telegram ID noto'g'ri")
+        if action == "add":
+            changed = db.add_admin(target, uid)
+        elif action == "appoint_chief":
+            changed = db.set_chief_admin(target, uid)
+        elif action == "remove":
+            changed = db.remove_admin(target, uid)
+        elif action in ("set_hearts", "set_xp"):
+            reason = data.get("reason", "")
+            if not isinstance(reason, str) or not 3 <= len(reason.strip()) <= 100:
+                raise ValueError("Sabab 3–100 belgi bo'lishi kerak")
+            value = data.get("value")
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100000000:
+                raise ValueError("Balans 0–100000000 oralig'ida bo'lishi kerak")
+            if not db.user_exists(target):
+                raise ValueError("Xodim botda ro'yxatdan o'tmagan")
+            db.owner_user_action(uid, target, action, reason, value=value)
+            try:
+                await refresh_online(target)
+            except Exception:
+                log.exception("EGA xodim balansi saqlandi, online yangilash bajarilmadi (uid=%s)", target)
+            changed = True
+        else:
+            raise ValueError("Noma'lum xodim boshqaruv amali")
+        return web.json_response({"ok": True, "changed": bool(changed)}, headers={"Cache-Control": "no-store"})
+    except PermissionError as e:
+        return web.json_response({"error": str(e)}, status=403, headers={"Cache-Control": "no-store"})
+    except (ValueError, TypeError, OverflowError) as e:
+        return web.json_response({"error": str(e)}, status=400, headers={"Cache-Control": "no-store"})
+    except Exception:
+        log.exception("EGA xodim boshqaruvi xatosi")
+        return web.json_response({"error": "Xodim amali vaqtincha bajarilmadi"}, status=500, headers={"Cache-Control": "no-store"})
+
+
+async def owner_api_admin_requests(request):
+    uid = owner_session_uid(request)
+    if uid is None:
+        return web.json_response({"error":"unauthorized"},status=401,headers={"Cache-Control":"no-store"})
+    if not owner_origin_ok(request):
+        return web.json_response({"error":"origin"},status=403,headers={"Cache-Control":"no-store"})
+    try:
+        if request.method == "GET":
+            return web.json_response({"requests":db.admin_requests_list(uid)},headers={"Cache-Control":"no-store"})
+        data=await security.read_json_object(request)
+        result=db.admin_request_review(uid,data.get("request_id"),data.get("decision"))
+        return web.json_response({"ok":True,"result":result},headers={"Cache-Control":"no-store"})
+    except PermissionError as e:
+        return web.json_response({"error":str(e)},status=403,headers={"Cache-Control":"no-store"})
+    except (ValueError,TypeError,OverflowError) as e:
+        return web.json_response({"error":str(e)},status=400,headers={"Cache-Control":"no-store"})
+    except Exception:
+        log.exception("Admin so'rovini ko'rib chiqish xatosi")
+        return web.json_response({"error":"So'rov vaqtincha bajarilmadi"},status=500,headers={"Cache-Control":"no-store"})
+
+
 async def owner_api_review(request):
     uid = owner_session_uid(request)
     if uid is None:
@@ -2017,6 +2140,10 @@ async def main():
     app.router.add_post("/kabinet/api/user/action", owner_api_user_action)
     app.router.add_post("/kabinet/api/limits", owner_api_limits)
     app.router.add_post("/kabinet/api/review", owner_api_review)
+    app.router.add_get("/kabinet/api/staff", owner_api_staff)
+    app.router.add_post("/kabinet/api/staff", owner_api_staff)
+    app.router.add_get("/kabinet/api/admin-requests", owner_api_admin_requests)
+    app.router.add_post("/kabinet/api/admin-requests", owner_api_admin_requests)
     app.router.add_post("/kabinet/api/logout", owner_api_logout)
     app.router.add_get("/api/avatar/{uid}", user_avatar)
     app.router.add_get("/api/yt/popular", yt_popular)

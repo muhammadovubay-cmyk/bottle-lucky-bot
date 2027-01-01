@@ -82,6 +82,8 @@ _db.execute("""CREATE TABLE IF NOT EXISTS staff_awards(
     reviewed_by INTEGER,
     reviewed_at INTEGER
 )""")
+_db.execute("""CREATE TABLE IF NOT EXISTS admin_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,ts INTEGER NOT NULL,requester INTEGER NOT NULL,target INTEGER NOT NULL,action TEXT NOT NULL CHECK(action IN ('add','remove')),reason TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),reviewed_by INTEGER,reviewed_at INTEGER)""")
+_db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_request_pending ON admin_requests(target) WHERE status='pending'")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_day ON staff_awards(staff_id, ts, kind, status)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_staff_awards_status ON staff_awards(status, ts)")
 
@@ -725,8 +727,10 @@ def add_admin(uid: int, by: int) -> bool:
     try:
         _db.execute("BEGIN IMMEDIATE")
         actor_role = role_of(by)
-        if actor_role not in ("owner", "chief"):
+        if actor_role != "owner":
             raise PermissionError("Sizda admin tayinlash huquqi yo'q")
+        if not user_exists(uid):
+            raise ValueError("Admin nomzodi avval botda ro'yxatdan o'tgan bo'lishi kerak")
 
         cur = _db.execute(
             """
@@ -759,6 +763,8 @@ def set_chief_admin(uid: int, by: int) -> bool:
         _db.execute("BEGIN IMMEDIATE")
         if role_of(by) != "owner":
             raise PermissionError("Faqat OWNER bosh admin tayinlay oladi")
+        if not user_exists(uid):
+            raise ValueError("Bosh admin nomzodi avval botda ro'yxatdan o'tgan bo'lishi kerak")
         cur = _db.execute(
             "UPDATE admins SET role='chief' WHERE id=? AND role='admin'",
             (uid,)
@@ -773,7 +779,7 @@ def set_chief_admin(uid: int, by: int) -> bool:
 
 
 def remove_admin(uid: int, by: int) -> bool:
-    """OWNER barcha adminlarni, CHIEF esa faqat oddiy adminni o'chiradi."""
+    """Faqat OWNER adminlarni o'chiradi."""
 
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
         raise ValueError("Admin ID noto'g'ri")
@@ -788,9 +794,7 @@ def remove_admin(uid: int, by: int) -> bool:
         if actor_role == "owner":
             if target_role == "owner":
                 raise PermissionError("OWNER huquqini o'chirib bo'lmaydi")
-        elif actor_role == "chief":
-            if target_role != "admin":
-                raise PermissionError("CHIEF faqat oddiy adminni o'chira oladi")
+
         else:
             raise PermissionError("Sizda admin o'chirish huquqi yo'q")
 
@@ -1520,8 +1524,9 @@ def owner_user_action(admin: int, target: int, action: str, reason: str,
         # asosida moderatsiya yoki balans o'zgarishi bajarilmasin.
         if role_of(admin) != "owner":
             raise PermissionError("O'yinchi boshqaruvi faqat EGA uchun")
-        if target in OWNER_IDS or role_of(target) in ("owner", "chief", "admin"):
-            raise PermissionError("EGA va xodimlar hisobiga bu bo'limdan amal bajarilmaydi")
+        # Faqat boshqa EGA akkauntlari himoyalanadi; owner xodimlarni boshqarishi mumkin.
+        if target in OWNER_IDS or role_of(target) == "owner":
+            raise PermissionError("EGA akkauntiga bu bo'limdan amal bajarilmaydi")
         row = _db.execute("SELECT hearts,xp FROM users WHERE id=?", (target,)).fetchone()
         if row is None:
             raise ValueError("O'yinchi topilmadi")
@@ -2018,3 +2023,88 @@ def set_staff_limits(actor_id: int, hearts: int, xp: int) -> dict:
     _settings["staff_daily_hearts"] = hearts
     _settings["staff_daily_xp"] = xp
     return {"hearts": hearts, "xp": xp}
+
+def admin_request_submit(actor, target, action, reason):
+    if isinstance(target,bool) or not isinstance(target,int) or target<=0 or action not in ("add","remove"):
+        raise ValueError("So'rov noto'g'ri")
+    if not isinstance(reason,str) or not 5<=len(reason.strip())<=200:
+        raise ValueError("Sabab 5–200 belgi bo'lsin")
+    reason=reason.strip()
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor)!="chief":
+            raise PermissionError("Faqat bosh admin so'rov yuboradi")
+        role=role_of(target)
+        if action == "add" and not user_exists(target):
+            raise ValueError("Admin nomzodi avval botda ro'yxatdan o'tgan bo'lishi kerak")
+        if target in OWNER_IDS or target==actor or (action=="add" and role is not None) or (action=="remove" and role!="admin"):
+            raise ValueError("Hisob holati bu amalga mos emas")
+        if _db.execute("SELECT 1 FROM admin_requests WHERE target=? AND status='pending'",(target,)).fetchone():
+            raise ValueError("Bu hisob bo'yicha so'rov kutilmoqda")
+        cur=_db.execute("INSERT INTO admin_requests(ts,requester,target,action,reason) VALUES(?,?,?,?,?)",(int(time.time()),actor,target,action,reason))
+        _insert_admin_log(actor,"admin_request_"+action,target,reason)
+        _db.commit()
+        return cur.lastrowid
+    except Exception:
+        _db.rollback()
+        raise
+
+
+def admin_requests_list(actor):
+    if role_of(actor)!="owner":
+        raise PermissionError("Faqat EGA so'rovlarni ko'radi")
+    # Never hide pending approvals behind a bounded history page.
+    base = "SELECT r.*,u.name AS target_name,s.name AS requester_name FROM admin_requests r LEFT JOIN users u ON u.id=r.target LEFT JOIN users s ON s.id=r.requester "
+    pending = _db.execute(base + "WHERE r.status='pending' ORDER BY r.id DESC").fetchall()
+    history = _db.execute(base + "WHERE r.status!='pending' ORDER BY r.id DESC LIMIT 100").fetchall()
+    return [dict(r) for r in (*pending, *history)]
+
+
+def admin_requests_mine(actor):
+    """Chief sees only their own requests, without reviewer or other staff data."""
+    if role_of(actor) != "chief":
+        raise PermissionError("Faqat bosh admin o'z so'rovlarini ko'radi")
+    fields = "SELECT id, ts, target, action, reason, status, reviewed_at FROM admin_requests "
+    pending = _db.execute(
+        fields + "WHERE requester=? AND status='pending' ORDER BY id DESC",
+        (actor,),
+    ).fetchall()
+    history = _db.execute(
+        fields + "WHERE requester=? AND status!='pending' ORDER BY id DESC LIMIT 100",
+        (actor,),
+    ).fetchall()
+    return [dict(row) for row in (*pending, *history)]
+
+
+def admin_request_review(actor, request_id, decision):
+    if isinstance(request_id,bool) or not isinstance(request_id,int) or request_id<=0 or decision not in ("approve","reject"):
+        raise ValueError("Qaror noto'g'ri")
+    try:
+        _db.execute("BEGIN IMMEDIATE")
+        if role_of(actor)!="owner":
+            raise PermissionError("Faqat EGA tasdiqlaydi")
+        row=_db.execute("SELECT * FROM admin_requests WHERE id=? AND status='pending'",(request_id,)).fetchone()
+        if row is None:
+            raise ValueError("So'rov topilmadi yoki ko'rib chiqilgan")
+        if decision=="approve":
+            # A former chief cannot authorize staff changes through an old request.
+            # EGA can still explicitly reject and close it.
+            if role_of(row["requester"]) != "chief":
+                raise ValueError("So'rovchi endi bosh admin emas; so'rovni rad eting")
+            target,action=row["target"],row["action"]
+            if action == "add" and not user_exists(target):
+                raise ValueError("Nomzod endi botda ro'yxatdan o'tmagan; so'rovni rad eting")
+            if target in OWNER_IDS or (action=="add" and role_of(target) is not None) or (action=="remove" and role_of(target)!="admin"):
+                raise ValueError("Hisob holati o'zgargan; so'rovni rad eting")
+            if action=="add":
+                _db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(?,?,?,'admin')",(target,actor,int(time.time())))
+            else:
+                _db.execute("DELETE FROM admins WHERE id=? AND role='admin'",(target,))
+        status="approved" if decision=="approve" else "rejected"
+        _db.execute("UPDATE admin_requests SET status=?,reviewed_by=?,reviewed_at=? WHERE id=?",(status,actor,int(time.time()),request_id))
+        _insert_admin_log(actor,"admin_request_"+status,row["target"],row["reason"])
+        _db.commit()
+        return {"status":status,"target":row["target"]}
+    except Exception:
+        _db.rollback()
+        raise

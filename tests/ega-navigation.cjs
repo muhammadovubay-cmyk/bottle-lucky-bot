@@ -3,12 +3,23 @@ const vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync("static/kabinet.html","utf8");
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const gameHtml=fs.readFileSync("static/index.html","utf8");
+const adminStart=gameHtml.indexOf("function admAdmins(body) {");
+const adminEnd=gameHtml.indexOf("// --- 💼 Xodimlar va EGA hisoboti",adminStart);
+assert.ok(adminStart>=0&&adminEnd>adminStart,"Legacy admin panel source must exist");
+const adminSource=gameHtml.slice(adminStart,adminEnd);
+assert.ok(adminSource.includes('if(chief&&a.role==="admin")'),"Chief may only submit removal requests");
+assert.ok(adminSource.includes('else if(owner){')&&adminSource.includes("/kabinet bo'limida amalga oshiriladi"),"Owner staff management must point to EGA cabinet");
+assert.ok(!adminSource.includes('confirmBtn(x,()=>send("admin_del"'),"Owner must not remove staff from the game admin panel");
+assert.ok(!adminSource.includes('CHIEF qilish'),"Owner must appoint chief only in EGA cabinet");
+assert.ok(adminSource.includes('if(chief){')&&adminSource.includes('EGAga qo\'shish so\'rovi'),"Chief may submit approval requests only");
+
 new vm.Script(script);
 const source=script.split("// EGA_NAVIGATION_START")[1].split("// EGA_NAVIGATION_END")[0];
 const create=vm.runInNewContext(source+";createCabinetNavigation");
 function node(view,id){const attrs={};const classes=new Set();return {id,dataset:view?{view,panel:view}:{},hidden:false,attrs,classes,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)},setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]};}
-const keys=["overview","players","limits","pending","history","economy"];
-const ids={overview:["metrics","overview-quick","overview-summary"],players:["players-panel"],limits:["limits-panel"],pending:["pending-panel"],history:["history-panel"],economy:["economy-panel"]};
+const keys=["overview","players","staff","limits","pending","history","economy"];
+const ids={overview:["metrics","overview-quick","overview-summary"],players:["players-panel"],staff:["staff-panel"],limits:["limits-panel"],pending:["pending-panel"],history:["history-panel"],economy:["economy-panel"]};
 function setup(){const buttons=keys.map(k=>{const n=node();n.dataset.view=k;return n});const panels=keys.flatMap(k=>ids[k].map(id=>{const n=node(k,id);delete n.dataset.view;return n}));const nav={querySelectorAll:()=>buttons,addEventListener:(e,fn)=>nav.click=fn};let calls=[];const c=create(nav,panels,{players:()=>calls.push("players"),economy:()=>calls.push("economy")});return {buttons,panels,nav,c,calls};}
 const t=setup();assert.ok(t.c);assert.equal(t.c.show("overview"),true);assert.equal(t.c.getCurrent(),"overview");assert.equal(t.panels.filter(p=>!p.hidden).length,3);assert.equal(t.buttons.filter(b=>b.attrs["aria-current"]==="page").length,1);
 for(const k of keys){assert.equal(t.c.show(k),true);assert.equal(t.c.getCurrent(),k);assert.ok(t.panels.filter(p=>!p.hidden).every(p=>p.dataset.panel===k));assert.equal(t.buttons.filter(b=>b.attrs["aria-current"]==="page").length,1);}
