@@ -13,6 +13,7 @@ import db
 db._db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(2,1,0,'chief')")
 db._db.execute("INSERT INTO admins(id,added_by,added_at,role) VALUES(3,1,0,'admin')")
 db._db.commit()
+db.touch_user(10, "Target", "")
 add=db.admin_request_submit(2,10,'add','valid reason')
 remove=db.admin_request_submit(2,3,'remove','valid reason')
 db._db.execute("DELETE FROM admins WHERE id=2")
