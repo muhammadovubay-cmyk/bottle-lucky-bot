@@ -8,6 +8,10 @@ from unittest.mock import patch
 os.environ.setdefault("BOT_TOKEN", "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi")
 os.environ.setdefault("WEBAPP_URL", "https://example.test")
 
+from test_db_isolation import ensure_isolated_db
+
+ensure_isolated_db()
+
 import db
 import main
 
