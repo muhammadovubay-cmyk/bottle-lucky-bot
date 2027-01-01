@@ -2034,26 +2034,27 @@ function admAdmins(body) {
     if(m.err){box.appendChild(emptyMsg(m.err));return}
     (m.admins||[]).forEach(a=>{
       const r=userRow({id:a.id,name:a.name||"Noma'lum",role:a.role},"ID "+a.id);r.onclick=null;
-      if((owner&&(a.role==="admin"||a.role==="chief"))||(chief&&a.role==="admin")){
+      if(chief&&a.role==="admin"){
         const x=ah("button","abtn red",chief?"EGAga chetlatish so'rovi":"Olib tashlash");
         if(chief)x.onclick=()=>{const reason=prompt("Chetlatish sababini yozing (5–200 belgi):");if(reason===null)return;send("admin_del",a.id,reason)};
         else confirmBtn(x,()=>send("admin_del",a.id));
         r.appendChild(x);
-      }
-      if(owner&&a.role==="admin"){
-        const p=ah("button","abtn green","👑 CHIEF qilish");
-        confirmBtn(p,()=>aSend("admin_chief",{id:a.id},res=>{if(res.err)return admFlash(res.err,true);admFlash("Bosh admin tayinlandi ✔");load()}));r.appendChild(p);
       }
       box.appendChild(r);
     });
   });
   load();
   if(!owner&&!chief){body.appendChild(ah("div","mnote","Adminlarni boshqarish faqat EGA va bosh admin uchun."));return}
-  const c=ah("div","acard"),r=ah("div","arow"),i=ah("input","ain"),b=ah("button","abtn green",chief?"EGAga qo'shish so'rovi":"➕ Admin qo'shish");
-  c.appendChild(ah("h4",null,chief?"Yangi admin uchun EGA tasdig'i":"Telegram ID raqami bo'yicha admin qo'shish"));
-  i.type="number";i.min="1";i.placeholder="Masalan: 123456789";r.append(i,b);c.append(r,ah("div","mnote",chief?"EGA tasdiqlamaguncha hisob o'zgarmaydi.":"ID ni bilish uchun odam botga /id deb yozsin."));
-  b.onclick=()=>{const id=Number(i.value);if(!Number.isSafeInteger(id)||id<=0)return admFlash("ID noto'g'ri",true);let reason;if(chief){reason=prompt("Qo'shish sababini yozing (5–200 belgi):");if(reason===null)return}send("admin_add",id,reason);if(!chief)i.value=""};
-  body.appendChild(c);
+  if(chief){
+    const c=ah("div","acard"),r=ah("div","arow"),i=ah("input","ain"),b=ah("button","abtn green","EGAga qo'shish so'rovi");
+    c.appendChild(ah("h4",null,"Yangi admin uchun EGA tasdig'i"));
+    i.type="number";i.min="1";i.placeholder="Ro'yxatdan o'tgan foydalanuvchi Telegram ID";r.append(i,b);
+    c.append(r,ah("div","mnote","Nomzod botda ro'yxatdan o'tgan bo'lishi shart. EGA tasdiqlamaguncha lavozim berilmaydi."));
+    b.onclick=()=>{const id=Number(i.value);if(!Number.isSafeInteger(id)||id<=0)return admFlash("ID noto'g'ri",true);const reason=prompt("Qo'shish sababini yozing (5–200 belgi):");if(reason===null)return;send("admin_add",id,reason)};
+    body.appendChild(c);
+  } else if(owner){
+    body.appendChild(ah("div","mnote","Xodimlarni tayinlash, BOSH ADMIN belgilash va lavozimdan olish /kabinet bo'limida amalga oshiriladi."));
+  }
 }
 
 // --- 💼 Xodimlar va EGA hisoboti
