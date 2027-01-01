@@ -3,6 +3,17 @@ const vm=require("node:vm");
 const assert=require("node:assert/strict");
 const html=fs.readFileSync("static/kabinet.html","utf8");
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const gameHtml=fs.readFileSync("static/index.html","utf8");
+const adminStart=gameHtml.indexOf("function admAdmins(body) {");
+const adminEnd=gameHtml.indexOf("// --- 💼 Xodimlar va EGA hisoboti",adminStart);
+assert.ok(adminStart>=0&&adminEnd>adminStart,"Legacy admin panel source must exist");
+const adminSource=gameHtml.slice(adminStart,adminEnd);
+assert.ok(adminSource.includes('if(chief&&a.role==="admin")'),"Chief may only submit removal requests");
+assert.ok(adminSource.includes('else if(owner){')&&adminSource.includes("/kabinet bo'limida amalga oshiriladi"),"Owner staff management must point to EGA cabinet");
+assert.ok(!adminSource.includes('confirmBtn(x,()=>send("admin_del"'),"Owner must not remove staff from the game admin panel");
+assert.ok(!adminSource.includes('CHIEF qilish'),"Owner must appoint chief only in EGA cabinet");
+assert.ok(adminSource.includes('if(chief){')&&adminSource.includes('EGAga qo\'shish so\'rovi'),"Chief may submit approval requests only");
+
 new vm.Script(script);
 const source=script.split("// EGA_NAVIGATION_START")[1].split("// EGA_NAVIGATION_END")[0];
 const create=vm.runInNewContext(source+";createCabinetNavigation");
